@@ -15,7 +15,8 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "audit:cli": "tsx scripts/audit-cli.ts"
+    "audit:cli": "tsx scripts/audit-cli.ts",
+    "strategy": "tsx scripts/strategy-cli.ts"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"

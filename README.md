@@ -1,18 +1,16 @@
 # OC SEO
 
-Automated technical SEO auditing. Point it at any website; it crawls the pages,
-checks them against the on-page and technical factors that affect search
-visibility, and returns a prioritised list of what to fix — with the evidence
-for each finding.
+Automated technical SEO auditing, plus a strategy engine that ranks what to do
+next. Point it at any website; it crawls the pages, checks them against the
+on-page and technical factors that affect search visibility, and returns a
+prioritised list of what to fix — with the evidence for each finding.
 
 Built to be run against our own site first (`techiadigital.com`), then sold.
 
 ## What it does and does not do
 
-**Does:** technical and on-page auditing — titles, meta descriptions,
-canonicals, headings, indexability, structured data, social preview tags,
-thin content, broken internal links, robots.txt and sitemap health, image
-accessibility and layout-shift risk.
+**Does:** technical and on-page auditing, plus a ranked opportunity analysis
+from your own Search Console data. See "Part 2" below for the strategy engine.
 
 **Does not:** promise rankings. Ranking depends on content quality,
 competition and links, none of which we can verify from page source. The tool
@@ -61,7 +59,7 @@ The optional second argument caps how many pages to crawl (default 25).
 | `src/lib/audit/url.ts` | URL normalisation, robots-aware path filtering, archive detection |
 | `src/lib/audit/extract.ts` | HTML → `PageFacts`. Pure, no I/O |
 | `src/lib/audit/rules.ts` | The checks. Each is a pure function returning findings |
-| `src/lib/audit/scoring.ts` | Findings → 0–100 score |
+| `src/lib/audit/scoring.ts` | Findings → 0-100 score |
 | `src/lib/audit/crawler.ts` | Network I/O, queue, robots.txt, sitemaps |
 | `src/lib/audit/service.ts` | Persists a crawl as an immutable snapshot |
 | `src/lib/audit/input.ts` | Zod validation + SSRF guards |
@@ -93,27 +91,126 @@ real findings under noise. Because a slug list cannot cover every language, the
 rule also falls back to a structural signal: low word count plus many distinct
 internal outbound links.
 
-## Tests
+## Cost
+
+Zero recurring infrastructure cost at pilot scale: local Postgres, and the audit
+uses only first-party Google APIs (Search Console, PageSpeed Insights) once
+connected. No paid data provider is required for anything currently built.
+
+---
+
+# Part 2 — the strategy engine
+
+An audit tells you what is wrong. It does not tell you what to do, in what
+order, or whether it is worth doing. That second half is what a client pays for,
+so it gets its own layer.
+
+## The backlink question, answered honestly
+
+**Google has never exposed a Links API.** The Links report in Search Console is
+UI-only; there is no `searchconsole.googleapis.com/links` endpoint. So backlink
+data cannot be obtained from Google for free, ever.
+
+The competitors that do have it — Ahrefs, Semrush, Majestic — cost $99-199/month
+because they crawl the entire web. That is not a cost we can optimise away; it
+is the product. **Building a cheap Ahrefs clone would be a worse, smaller,
+more expensive-to-run version of the same thing.**
+
+What is available for free is far more useful than a link count:
+
+| Question | Paid index | Free, first-party |
+| --- | --- | --- |
+| Which pages need links most? | Link gap analysis | Search Console position + impressions |
+| Why is this page not ranking? | DR, TF, backlink counts | CTR deficit vs position |
+| Is the page worth pushing? | Traffic estimates | Impressions and current CTR |
+| What should we do first? | Consultant judgement | Scored opportunity list |
+
+So the engine never answers "how many backlinks do you have". It answers
+"which page gets the most traffic from the least work", which is the question
+that was being asked all along.
+
+## What it detects
+
+Run against Search Console data (`src/lib/intel/`):
+
+- **CTR deficit** — ranks top 5, clicks far below what the position should
+  yield. *The cheapest win in SEO:* Google has already decided the page is
+  relevant, so a title rewrite needs no content, no links, and no crawl wait.
+- **Striking distance** — positions 5-20 with real impressions. One good push
+  reaches page 1.
+- **Cannibalisation** — several pages competing for one query, splitting
+  signals. Fixed by consolidating and 301ing, not by tweaking.
+- **Zero-click** — high impressions, near-zero clicks. Usually a featured
+  snippet or AI Overview intercepting above the fold.
+
+Every finding carries a `basis` string showing the arithmetic, and estimated
+upside is marked as an estimate. Zero-click deliberately reports *no* upside
+because position data cannot model it.
+
+### Scoring
+
+Impressions are log-scaled so a 10,000-impression page at position 8 outranks a
+20-impression one without volume alone dominating. Striking-distance scores are
+capped below 100 so they never tie with a CTR deficit worth more traffic. One
+page yields at most one recommendation — contradictory prescriptions for the
+same URL destroy trust in the whole report.
+
+## Running it
 
 ```bash
-npm test          # 46 tests
-npm run typecheck
+npm run strategy -- https://techiadigital.com data/sample-gsc.csv "We build websites for SMEs"
 ```
 
-The suite covers URL normalisation, HTML extraction, every rule family,
-scoring behaviour, robots.txt precedence and the SSRF guards.
+The input is a Search Console export (Performance → Export). A sample is in
+`data/sample-gsc.csv`. With `OPENAI_API_KEY` set, it also generates the written
+strategy report.
+
+```bash
+npx tsx scripts/test-strategy-mock.ts   # verify the AI path without an API key
+```
+
+## The AI layer
+
+`src/lib/intel/report.ts` builds the prompt and validates the response;
+`src/lib/intel/strategy.ts` only does I/O. That split keeps the parts that
+decide what we are willing to *say* separate from the parts that talk to a
+network, and it makes the interesting logic testable without an API key.
+
+The prompt is deliberately constrained. An LLM asked to "improve my SEO" will
+produce a 40-point plan full of unlinkable tactics. Three requirements turn it
+into an analyst:
+
+1. **Rank by traffic per hour of effort.** A title rewrite recovering 300
+   clicks/month outranks any link-building campaign.
+2. **Cite only observed URLs.** Every brief is filtered against the URLs that
+   actually appeared in the crawl or Search Console data. A hallucinated URL is
+   stripped; if *every* brief cites invented URLs, the whole report is rejected
+   rather than returned half-empty.
+3. **List what you are not recommending.** A tool that only ever says "do more"
+   is a content farm generator. Declining to recommend things is what makes the
+   rest trustworthy — the sample run declines "build a backlink campaign" on the
+   grounds that no link data exists and on-page fixes cost nothing.
+
+Structured outputs (JSON schema, strict mode) are used rather than free-form
+JSON, so the shape is enforced by the API rather than hoped for.
 
 ## Known limitations
 
 - Keyword volume and difficulty are not included. Google Keyword Planner needs
   an active Ads account; the paid alternatives start around $50. We do not
   invent these numbers — the `TargetKeyword` model leaves them null.
-- Rank tracking and Search Console integration are not wired up yet.
+- Search Console is read from a CSV/JSON export, not the live API. OAuth is not
+  wired up yet; the analysis layer does not care which path the data arrives on.
 - `og:image` dimensions are recommended but not measured.
 - Sitemap following is capped at one level of index.
 
-## Cost
+## Tests
 
-Zero recurring infrastructure cost at pilot scale: local Postgres, and the audit
-uses only first-party Google APIs (Search Console, PageSpeed Insights) once
-connected. No paid data provider is required for anything currently built.
+100 total. The regression tests are the ones worth reading — each pins a bug
+found during development:
+
+- fractional average positions (`2.3`) must interpolate the CTR curve, or no
+  CTR deficit is ever detected
+- one page never yields two recommendations
+- a cheap CTR win outranks a striking-distance page
+- hallucinated URLs never survive
