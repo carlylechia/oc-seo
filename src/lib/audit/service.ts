@@ -36,7 +36,7 @@ export async function runAndSaveAudit(request: AuditRequest): Promise<{
       maxPages: request.maxPages,
     });
 
-    await persistReport(crawlRun.id, report.pages, report.issues, {
+    await persistReport(crawlRun.id, report.pageFacts, report.issues, {
       score: report.score,
       pagesCrawled: report.pagesCrawled,
       pagesFailed: report.pagesFailed,
@@ -147,7 +147,12 @@ export async function loadReport(crawlRunId: string) {
     include: {
       site: true,
       pages: { orderBy: { url: "asc" } },
-      issues: { orderBy: [{ severity: "asc" }, { ruleCode: "asc" }] },
+      // `page` must be explicitly included, otherwise findings come back
+      // without the URL they belong to.
+      issues: {
+        include: { page: { select: { url: true } } },
+        orderBy: [{ severity: "asc" }, { ruleCode: "asc" }],
+      },
     },
   });
   return run;

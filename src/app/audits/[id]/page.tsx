@@ -54,6 +54,13 @@ export default async function AuditResultsPage({
 
   // Group by rule code so a repeated issue reads as one actionable item
   // rather than forty identical lines.
+  interface RuleGroup {
+    ruleCode: string;
+    count: number;
+    /** The most severe instance, used as the representative example. */
+    example: ReportIssue;
+  }
+
   const byRule = new Map<string, ReportIssue[]>();
   for (const issue of issues) {
     const list = byRule.get(issue.ruleCode) ?? [];
@@ -61,20 +68,21 @@ export default async function AuditResultsPage({
     byRule.set(issue.ruleCode, list);
   }
 
-  const grouped = [...byRule.entries()]
-    .map(([ruleCode, list]) => ({
-      ruleCode,
-      severity: list
-        .map((issue) => SEVERITY_ORDER.indexOf(issue.severity))
-        .reduce((best, current) => Math.min(best, current), Infinity)
-        .toString(),
-      count: list.length,
-      // Prefer the most severe instance as the representative example.
-      example: list.sort(
-        (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity),
-      )[0],
-    }))
-    .sort((a, b) => Number(a.severity) - Number(b.severity) || b.count - a.count);
+  const grouped: RuleGroup[] = [];
+  for (const [ruleCode, list] of byRule) {
+    const example = list.reduce((worst, current) =>
+      SEVERITY_ORDER.indexOf(current.severity) < SEVERITY_ORDER.indexOf(worst.severity)
+        ? current
+        : worst,
+    );
+    grouped.push({ ruleCode, count: list.length, example });
+  }
+
+  grouped.sort(
+    (a, b) =>
+      SEVERITY_ORDER.indexOf(a.example.severity) - SEVERITY_ORDER.indexOf(b.example.severity) ||
+      b.count - a.count,
+  );
 
   return (
     <>

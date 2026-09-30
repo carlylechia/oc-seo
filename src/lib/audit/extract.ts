@@ -23,6 +23,17 @@ function collapse(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Read an attribute as `string | null`.
+ *
+ * node-html-parser returns `undefined` for an absent attribute, but our schema
+ * models "absent" as `null`. Normalising here keeps every call site simple and
+ * stops schema validation from failing on ordinary pages.
+ */
+function attr(element: HTMLElement, name: string): string | null {
+  return element.getAttribute(name) ?? null;
+}
+
 /** Read a meta tag's content by name, else by property (Open Graph). */
 function metaContent(
   root: HTMLElement,
@@ -36,15 +47,13 @@ function metaContent(
 
 /** Find the charset declared in the meta tag, case-insensitively. */
 function readCharset(root: HTMLElement): string | null {
-  const el = root.querySelector('meta[charset]');
-  const attr = el?.getAttribute("charset");
-  if (attr?.trim()) return attr.trim();
+  const declared = root.querySelector("meta[charset]")?.getAttribute("charset");
+  if (declared?.trim()) return declared.trim();
 
-  const httpEquiv = root.querySelector('meta[http-equiv="content-type" i]');
-  const content = httpEquiv?.getAttribute("content");
+  const content = root.querySelector('meta[http-equiv="content-type" i]')?.getAttribute("content");
   if (!content) return null;
   const match = /charset=([\w-]+)/i.exec(content);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 /**
@@ -144,9 +153,15 @@ function collectLinks(root: HTMLElement, baseUrl: string): PageFacts["links"] {
       const href = el.getAttribute("href");
       if (!href) return null;
 
+      // `new URL` happily resolves mailto:, tel: and javascript:, but those are
+      // not crawlable pages. Leave absoluteUrl null so the crawler skips them
+      // while `href` still preserves the evidence for link rules.
       let absoluteUrl: string | null = null;
       try {
-        absoluteUrl = new URL(href, baseUrl).toString();
+        const resolved = new URL(href, baseUrl);
+        if (resolved.protocol === "http:" || resolved.protocol === "https:") {
+          absoluteUrl = resolved.toString();
+        }
       } catch {
         absoluteUrl = null;
       }
@@ -154,7 +169,7 @@ function collectLinks(root: HTMLElement, baseUrl: string): PageFacts["links"] {
       return {
         href: collapse(href),
         absoluteUrl,
-        rel: el.getAttribute("rel"),
+        rel: attr(el, "rel"),
         text: collapse(el.text ?? ""),
       };
     })
@@ -163,13 +178,13 @@ function collectLinks(root: HTMLElement, baseUrl: string): PageFacts["links"] {
 
 function collectImages(root: HTMLElement): PageFacts["images"] {
   return root.querySelectorAll("img").map((el) => ({
-    src: el.getAttribute("src") ?? el.getAttribute("data-src") ?? "",
+    src: attr(el, "src") ?? attr(el, "data-src") ?? "",
     // A bare `alt=""` is a deliberate decorative marker; only a *missing*
     // alt attribute counts as a missing description.
-    alt: el.getAttribute("alt") ?? null,
+    alt: attr(el, "alt"),
     hasWidth: el.hasAttribute("width"),
     hasHeight: el.hasAttribute("height"),
-    loading: el.getAttribute("loading"),
+    loading: attr(el, "loading"),
   }));
 }
 

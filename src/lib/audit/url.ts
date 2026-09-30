@@ -83,13 +83,18 @@ export function normalizeUrl(input: string, base?: string): string | null {
   url.search = "";
   for (const [key, value] of kept) url.searchParams.append(key, value);
 
-  // Collapse duplicate slashes, drop a trailing slash except at root.
+  // Collapse duplicate slashes, then strip a trailing slash.
   url.pathname = url.pathname.replace(/\/{2,}/g, "/");
-  if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
-    url.pathname = url.pathname.slice(0, -1);
-  }
 
-  return url.toString();
+  // The WHATWG URL parser forces an empty pathname back to "/", so the root
+  // slash has to be removed from the serialised string rather than from
+  // `pathname`. Without this the root page would normalise to
+  // "https://example.com/" and never match `toOrigin`.
+  const serialised = url.toString();
+  if (serialised.endsWith("/")) {
+    return serialised.slice(0, -1);
+  }
+  return serialised;
 }
 
 /**
@@ -131,15 +136,68 @@ export function isUnderPath(url: string, origin: string): boolean {
 }
 
 /**
+ * Strip a leading locale segment so path patterns can match regardless of
+ * whether the site is multilingual.
+ *
+ * Without this, a rule anchored on `/category/` silently stops matching on
+ * `https://example.com/en/category/...`, which is how your own blog URLs are
+ * shaped — the crawler's skip-list was missing every localised archive.
+ */
+export function stripLocalePrefix(pathname: string): string {
+  // The lookahead validates the segment without consuming the rest of the path,
+  // so we can slice off exactly the locale segment. It requires exactly two
+  // letters (optionally plus a region), so `/enquiries` is not a locale but
+  // `/en/about` and `/en-gb/tag/seo` are.
+  const match = /^\/[a-z]{2}(?:[-_][a-z]{2,4})?(?=\/|$)/i.exec(pathname);
+  if (!match) return pathname;
+
+  const rest = pathname.slice(match[0].length);
+  return rest === "" ? "/" : rest;
+}
+
+/** Path segments that mark a listing page rather than a content page. */
+const ARCHIVE_SEGMENTS = new Set([
+  "tag",
+  "tags",
+  "category",
+  "categories",
+  "author",
+  "authors",
+  "user",
+  "profile",
+  "archive",
+]);
+
+/** Split a path into its segments, locale prefix removed. */
+function pathSegments(pathname: string): string[] {
+  return stripLocalePrefix(pathname)
+    .toLowerCase()
+    .split("/")
+    .filter(Boolean);
+}
+
+/**
+ * True when any segment marks the page as an archive/listing.
+ *
+ * Segment matching rather than a regex anchored at the start, because real
+ * sites nest these under a section prefix: `techiadigital.com/en/blog/author/chia`.
+ */
+function hasArchiveSegment(pathname: string): boolean {
+  return pathSegments(pathname).some((segment) => ARCHIVE_SEGMENTS.has(segment));
+}
+
+/**
  * Registerable-host approximation: returns true for paths that are almost
  * always boilerplate rather than real content. Used to avoid crawling
- * pagination and date archives into the hundreds.
+ * pagination, archives and date pages into the hundreds.
  */
 export function isLikelyNonContentPath(pathname: string): boolean {
+  const path = stripLocalePrefix(pathname).toLowerCase();
+
+  // Archive listings, wherever they are nested.
+  if (hasArchiveSegment(pathname)) return true;
+
   return [
-    /^\/tag\//i,
-    /^\/category\//i,
-    /^\/author\//i,
     /^\/page\/\d+/i,
     /^\/\d{4}\/\d{2}/i,
     /^\/\d{4}\/\d{2}\/\d{2}/i,
@@ -153,7 +211,22 @@ export function isLikelyNonContentPath(pathname: string): boolean {
     /^\/wp-json/i,
     /^\/feed\b/i,
     /^\/rss\b/i,
-  ].some((pattern) => pattern.test(pathname));
+  ].some((pattern) => pattern.test(path));
+}
+
+/**
+ * True for archive and listing pages — author, category and tag indexes.
+ *
+ * These pages are *expected* to have little body copy; they are lists of links.
+ * Applying the thin-content rule to them produces noise that erodes trust in
+ * the whole report, so rules consult this and stand down.
+ */
+export function isArchivePage(url: string): boolean {
+  try {
+    return hasArchiveSegment(new URL(url).pathname);
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -101,9 +101,11 @@ export function isAllowedByRobots(robotsTxt: string | null, pathname: string, us
     const line = rawLine.replace(/#.*$/, "").trim();
     if (!line) continue;
 
-    const [rawKey, ...rest] = line.split(":");
-    const key = rawKey.trim().toLowerCase();
-    const value = rest.join(":").trim();
+    const separator = line.indexOf(":");
+    if (separator === -1) continue;
+
+    const key = line.slice(0, separator).trim().toLowerCase();
+    const value = line.slice(separator + 1).trim();
 
     if (key === "user-agent") {
       if (!current || !lastWasAgent) {
@@ -148,8 +150,9 @@ function sitemapsFromRobots(robotsTxt: string | null, origin: string): string[] 
   const urls: string[] = [];
   for (const line of robotsTxt.split(/\r?\n/)) {
     const match = /^\s*sitemap\s*:\s*(\S+)/i.exec(line);
-    if (!match) continue;
-    const absolute = safeAbsolute(match[1], origin);
+    const href = match?.[1];
+    if (!href) continue;
+    const absolute = safeAbsolute(href, origin);
     if (absolute) urls.push(absolute);
   }
   return urls;
@@ -159,7 +162,7 @@ function sitemapsFromRobots(robotsTxt: string | null, origin: string): string[] 
  * Extract <loc> entries from a sitemap or sitemap index, following one level
  * of index so a sitemap of sitemaps still resolves to page URLs.
  */
-async function readSitemap(
+export async function readSitemap(
   url: string,
   fetchImpl: typeof fetch,
   timeoutMs: number,
@@ -170,16 +173,23 @@ async function readSitemap(
   const { response, body } = result;
   if (!response.ok) return [];
 
+  // Extract <loc> values, dropping any that fail the regex capture.
+  const locs = (text: string): string[] =>
+    [...text.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)]
+      .map((match) => match[1])
+      .filter((value): value is string => Boolean(value));
+
   // A sitemap index points at more sitemaps rather than pages.
   if (/<sitemapindex/i.test(body)) {
-    const locs = [...body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((match) => match[1]);
     const nested = await Promise.all(
-      locs.slice(0, 5).map((loc) => readSitemap(loc, fetchImpl, timeoutMs)),
+      locs(body)
+        .slice(0, 5)
+        .map((loc) => readSitemap(loc, fetchImpl, timeoutMs)),
     );
     return nested.flat();
   }
 
-  return [...body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((match) => match[1]);
+  return locs(body);
 }
 
 /** Fetch robots.txt for a site. */
@@ -199,10 +209,15 @@ async function readRobots(
  * Queue strategy is breadth-first from the root. `maxPages` is a hard ceiling:
  * we stop even if there is more to fetch, so a large site cannot run away.
  */
+export interface CrawlOutcome extends AuditReport {
+  /** Parsed page facts, for callers that want the raw data (tests, CLI). */
+  pageFacts: PageFacts[];
+}
+
 export async function crawlAndAudit(
   startUrl: string,
   options: CrawlOptions = {},
-): Promise<AuditReport & { pages: PageFacts[] }> {
+): Promise<CrawlOutcome> {
   const {
     maxPages = DEFAULTS.maxPages,
     timeoutMs = DEFAULTS.timeoutMs,
@@ -216,9 +231,9 @@ export async function crawlAndAudit(
   if (!origin) throw new Error(`Not a crawlable URL: ${startUrl}`);
 
   const robotsTxt = await readRobots(origin, fetchImpl, timeoutMs);
-  const sitemapCandidates = sitemapsFromRobots(robotsTxt.body, origin);
+  const sitemapCandidates = sitemapsFromRobots(robotsTxt?.body ?? null, origin);
 
-  const sitemapUrls =
+  const sitemapUrls: string[] =
     sitemapCandidates.length > 0
       ? (await Promise.all(sitemapCandidates.slice(0, 3).map((url) => readSitemap(url, fetchImpl, timeoutMs)))).flat()
       : await readSitemap(`${origin}/sitemap.xml`, fetchImpl, timeoutMs);
@@ -322,5 +337,5 @@ export async function crawlAndAudit(
     pagesFailed,
   });
 
-  return { ...report, pages: facts };
+  return { ...report, pageFacts: facts };
 }

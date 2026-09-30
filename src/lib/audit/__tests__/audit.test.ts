@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { normalizeUrl, toOrigin, isSameSite, isLikelyNonContentPath } from "@/lib/audit/url";
+import {
+  normalizeUrl,
+  toOrigin,
+  isSameSite,
+  isLikelyNonContentPath,
+  isArchivePage,
+  stripLocalePrefix,
+} from "@/lib/audit/url";
 import { extractPageFacts } from "@/lib/audit/extract";
 import { auditPage, auditSite } from "@/lib/audit/rules";
 import { calculateScore } from "@/lib/audit/scoring";
@@ -85,6 +92,113 @@ describe("isLikelyNonContentPath", () => {
       expect(isLikelyNonContentPath(path)).toBe(false);
     }
   });
+
+  it("matches archives behind a locale prefix", () => {
+    // These are exactly the shapes on techiadigital.com, and the anchored
+    // patterns missed them until the locale prefix was stripped.
+    for (const path of [
+      "/en/blog/category/web-growth-solutions",
+      "/en/blog/author/chia",
+      "/fr/category/marketing",
+      "/en-gb/tag/seo",
+    ]) {
+      expect(isLikelyNonContentPath(path)).toBe(true);
+    }
+  });
+
+  it("does not mistake a longer word for a locale", () => {
+    expect(isLikelyNonContentPath("/enquiries/contact")).toBe(false);
+    expect(stripLocalePrefix("/enquiries")).toBe("/enquiries");
+    expect(stripLocalePrefix("/en/about")).toBe("/about");
+    expect(stripLocalePrefix("/about")).toBe("/about");
+  });
+});
+
+describe("isArchivePage", () => {
+  it("identifies listing pages by their slug", () => {
+    for (const url of [
+      "https://x.com/en/blog/author/chia",
+      "https://x.com/category/seo",
+      "https://x.com/tag/websites",
+      "https://x.com/fr/auteur/jean", // French slug: NOT detected by path
+    ]) {
+      const expected = !url.includes("auteur");
+      expect(isArchivePage(url)).toBe(expected);
+    }
+  });
+
+  it("does not treat real content pages as archives", () => {
+    for (const url of [
+      "https://x.com/",
+      "https://x.com/en/blog/website-vs-business-management-system",
+      "https://x.com/about",
+      "https://x.com/services/web-design",
+    ]) {
+      expect(isArchivePage(url)).toBe(false);
+    }
+  });
+});
+
+describe("listing detection", () => {
+  /** A page with little prose but many outbound internal links. */
+  const listingHtml = (links: number) => `
+    <html><body><h1>Articles</h1><p>short intro</p>
+      ${Array.from(
+        { length: links },
+        (_, i) => `<a href="/en/blog/post-${i}">Post ${i}</a>`,
+      ).join("")}
+    </body></html>`;
+
+  it("stands down on a link-heavy index page, whatever language", () => {
+    // French slug, so only the structural signal can save us here.
+    const codes = auditPage(
+      facts(listingHtml(15), {
+        url: `${BASE}/fr/auteur/jean`,
+        finalUrl: `${BASE}/fr/auteur/jean`,
+      }),
+      emptySite,
+    ).map((issue) => issue.ruleCode);
+
+    expect(codes).not.toContain("content.thin");
+  });
+
+  it("still flags a genuinely thin article that links out little", () => {
+    const codes = auditPage(
+      facts(listingHtml(2), {
+        url: `${BASE}/en/blog/an-article`,
+        finalUrl: `${BASE}/en/blog/an-article`,
+      }),
+      emptySite,
+    ).map((issue) => issue.ruleCode);
+
+    expect(codes).toContain("content.thin");
+  });
+});
+
+describe("archive pages", () => {
+  it("does not report a short category listing as thin content", () => {
+    const codes = auditPage(
+      facts(`<html><body><h1>Category</h1><p>short</p></body></html>`, {
+        url: `${BASE}/en/blog/category/seo`,
+        finalUrl: `${BASE}/en/blog/category/seo`,
+      }),
+      emptySite,
+    ).map((issue) => issue.ruleCode);
+
+    expect(codes).not.toContain("content.thin");
+  });
+
+  it("still reports thin content on a real article", () => {
+    const codes = auditPage(
+      facts(`<html><body><h1>Article</h1><p>short</p></body></html>`, {
+        url: `${BASE}/en/blog/an-article`,
+        finalUrl: `${BASE}/en/blog/an-article`,
+      }),
+      emptySite,
+    ).map((issue) => issue.ruleCode);
+
+    expect(codes).toContain("content.thin");
+  });
 });
 
 describe("extractPageFacts", () => {
@@ -116,8 +230,8 @@ describe("extractPageFacts", () => {
     expect(page.h1).toEqual(["Web design that ranks"]);
     expect(page.headings.map((h) => h.level)).toEqual([1, 2]);
     expect(page.openGraph?.image).toBe(`${BASE}/og.png`);
-    expect(page.jsonLd[0].type).toBe("Organization");
-    expect(page.jsonLd[0].error).toBeNull();
+    expect(page.jsonLd[0]?.type).toBe("Organization");
+    expect(page.jsonLd[0]?.error).toBeNull();
 
     // mailto must not become a crawlable link
     const hrefs = page.links.map((link) => link.absoluteUrl);
@@ -129,16 +243,18 @@ describe("extractPageFacts", () => {
     const page = facts(
       `<html><head><script type="application/ld+json">{ not: valid }</script></head><body></body></html>`,
     );
-    expect(page.jsonLd[0].error).not.toBeNull();
+    expect(page.jsonLd[0]?.error).not.toBeNull();
   });
 
   it("prefers the content container when counting words", () => {
-    // Same body text, but the second page buries it in chrome.
-    const article = `<main><article>${"real content ".repeat(40)}</article></main>
-      <nav>${"menu item ".repeat(200)}</nav>`;
-    const withArticle = facts(`<html><body>${article}</body></html>`);
+    // 80 words of article ("real content" x40), 200 words of nav chrome.
+    // Counting raw text would report 280 and make a thin page look substantial.
+    const withArticle = facts(
+      `<html><body><main><article>${"real content ".repeat(40)}</article></main>
+       <nav>${"menu item ".repeat(200)}</nav></body></html>`,
+    );
     expect(withArticle.wordCount).toBeLessThan(withArticle.rawWordCount);
-    expect(withArticle.wordCount).toBeGreaterThan(200);
+    expect(withArticle.wordCount).toBe(80);
   });
 
   it("treats a missing alt as an issue but ignores a deliberate alt=\"\"", () => {
@@ -237,8 +353,9 @@ describe("auditSite rules", () => {
       sitemapUrls: [],
     });
     const found = auditSite(site);
-    expect(found.map((issue) => issue.ruleCode)).toContain("sitemap.missing");
-    expect(found).toHaveLength(1);
+    const sitemapIssues = found.filter((issue) => issue.ruleCode === "sitemap.missing");
+    // The point of site-scoped rules: one report, not one per crawled page.
+    expect(sitemapIssues).toHaveLength(1);
   });
 
   it("flags a sitewide disallow as critical", () => {

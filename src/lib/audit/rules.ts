@@ -1,5 +1,5 @@
 import { Severity, type Issue, type PageFacts, type Rule, type SiteContext } from "./types";
-import { isSameSite, normalizeUrl, toOrigin } from "./url";
+import { isSameSite, normalizeUrl, toOrigin, isArchivePage } from "./url";
 
 /**
  * Thresholds, in one place so they can be tuned (and argued about) in a
@@ -195,6 +195,7 @@ export const headingRules: Rule[] = [
     for (let i = 1; i < levels.length; i += 1) {
       const previous = levels[i - 1];
       const current = levels[i];
+      if (previous === undefined || current === undefined) continue;
       if (current > previous + 1) jumps.add(previous);
     }
 
@@ -346,7 +347,7 @@ export const structuredDataRules: Rule[] = [
       return [
         issue("structured_data.invalid_json", Severity.HIGH, `${broken.length} of ${page.jsonLd.length} JSON-LD blocks are not valid JSON.`, {
           count: broken.length,
-          actual: broken[0].error ?? "Invalid JSON",
+          actual: broken[0]?.error ?? "Invalid JSON",
         }),
       ];
     }
@@ -354,9 +355,37 @@ export const structuredDataRules: Rule[] = [
   },
 ];
 
+/**
+ * Heuristic: does this page look like a listing rather than an article?
+ *
+ * A static slug list cannot cover every language — `/fr/auteur/jean` is just
+ * as much an author page as `/en/blog/author/chia`. Structure can: a real
+ * article is prose, while a listing is mostly links to other pages. So we
+ * combine a low word count with a high count of distinct internal targets.
+ */
+function looksLikeListing(page: PageFacts, site: SiteContext): boolean {
+  if (isArchivePage(page.url)) return true;
+
+  const distinctInternal = new Set(
+    page.links
+      .filter((link) => link.absoluteUrl && isSameSite(link.absoluteUrl, site.origin))
+      .map((link) => link.absoluteUrl as string),
+  );
+
+  // Fewer than 150 words but a dozen distinct internal targets: this is an
+  // index page that links to real content, and flagging it is noise.
+  return page.wordCount < 150 && distinctInternal.size >= 12;
+}
+
 export const contentRules: Rule[] = [
-  (page) => {
+  (page, site) => {
     if (page.statusCode !== 200) return [];
+
+    // Author, category and tag indexes are lists of links by design. Flagging
+    // them as thin content is technically true and practically useless — it
+    // buries the findings that matter under noise nobody can act on.
+    if (looksLikeListing(page, site)) return [];
+
     if (page.wordCount < THRESHOLDS.thinContentWords) {
       return [
         issue("content.thin", Severity.HIGH, `Page has thin content (${page.wordCount} words of body content).`, {
@@ -434,9 +463,9 @@ export const linkRules: Rule[] = [
 
     // nofollow on internal links wastes the equity they are meant to pass.
     const nofollowed = internal.filter((link) => link.rel?.toLowerCase().includes("nofollow"));
-    if (nofollow.length > 0) {
+    if (nofollowed.length > 0) {
       return [
-        issue("links.internal_nofollow", Severity.MEDIUM, `${nofollow.length} internal links are marked nofollow.`, {
+        issue("links.internal_nofollow", Severity.MEDIUM, `${nofollowed.length} internal links are marked nofollow.`, {
           count: nofollowed.length,
           actual: nofollowed[0]?.href ?? "unknown",
           expected: "Internal links should pass link equity; reserve nofollow for untrusted or paid links",
