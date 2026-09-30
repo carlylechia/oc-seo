@@ -1,0 +1,55 @@
+name: Sync Search Console
+
+# Nightly pull for every connected site.
+#
+# Why GitHub Actions rather than a hosted cron: it is free, it needs no paid
+# service, and the run history is visible. The only cost is that the database
+# must be reachable from the runner — see the note in the README about
+# DATABASE_URL needing a public host for this to work.
+#
+# The script exits non-zero on any failure, which is what fails this workflow
+# and makes the problem visible instead of silent.
+
+on:
+  schedule:
+    # 03:17 UTC. Deliberately not on the hour: every scheduled GitHub workflow
+    # in the world fires at :00, and the queue is measurably slower.
+    - cron: "17 3 * * *"
+  workflow_dispatch: # manual trigger from the Actions tab
+
+concurrency:
+  # Never let two syncs of the same repo run at once.
+  group: gsc-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Sync all connected sites
+        run: npm run sync:all
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Needed to decrypt stored refresh tokens. Changing it invalidates
+          # every connection, so it must match what the app is using.
+          GSC_TOKEN_SECRET: ${{ secrets.GSC_TOKEN_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REDIRECT_URI: ${{ secrets.GOOGLE_REDIRECT_URI }}

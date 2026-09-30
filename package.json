@@ -17,7 +17,8 @@
     "db:studio": "prisma studio",
     "audit:cli": "tsx scripts/audit-cli.ts",
     "strategy": "tsx scripts/strategy-cli.ts",
-    "seed:gsc": "tsx scripts/seed-gsc.ts"
+    "seed:gsc": "tsx scripts/seed-gsc.ts",
+    "sync:all": "tsx scripts/sync-all.ts"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"

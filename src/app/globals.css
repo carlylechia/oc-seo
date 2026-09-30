@@ -704,6 +704,228 @@ a:hover {
   font-weight: 600;
 }
 
+/* ---------- trend ---------- */
+
+.overview-grid-wide {
+  grid-template-columns: 1fr;
+  margin-bottom: 26px;
+}
+
+.trend-card {
+  margin-bottom: 0;
+}
+
+.trend-pill,
+.trend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 3px 11px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.trend-good {
+  color: var(--good);
+  border-color: #1e4433;
+  background: #12261c;
+}
+
+.trend-bad {
+  color: var(--critical);
+  border-color: #4d2323;
+  background: #241414;
+}
+
+.trend-flat {
+  color: var(--muted);
+}
+
+.trend-unknown {
+  color: var(--muted);
+  background: var(--surface-2);
+}
+
+.trend-stats {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin: 14px 0 4px;
+}
+
+.sparkline {
+  width: 100%;
+  height: 70px;
+  display: block;
+  margin: 14px 0 6px;
+}
+
+.trend-summary {
+  margin: 0;
+}
+
+.stat-trend {
+  justify-content: center;
+}
+
+/* ---------- staleness ---------- */
+
+.staleness {
+  border-radius: 8px;
+  padding: 11px 15px;
+  font-size: 14px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.staleness-failed {
+  border-color: #4d2323;
+  background: #241414;
+  color: #ffb3b3;
+}
+
+.staleness-stale {
+  border-color: #4a3a1c;
+  background: #241f10;
+  color: #ffdd94;
+}
+
+/* ---------- strategy report ---------- */
+
+.strategy-actions {
+  margin: 0 0 22px;
+}
+
+.strategy-report {
+  margin-bottom: 30px;
+}
+
+.strategy-report .summary {
+  font-size: 16.5px;
+  margin: 12px 0 8px;
+  max-width: 68ch;
+}
+
+.briefs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: brief;
+}
+
+.brief {
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
+}
+
+.brief:first-child {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.brief-head {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+}
+
+.brief-index {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  color: #dce7ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.brief h4 {
+  margin: 2px 0 0;
+  font-size: 15.5px;
+}
+
+.brief-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.confidence {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.brief-change {
+  margin: 11px 0 5px;
+  font-size: 14.5px;
+  max-width: 70ch;
+}
+
+.brief .basis ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- declined / gaps ---------- */
+
+.declined {
+  border-color: #3a2a2a;
+}
+
+.declined-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.declined-list li {
+  display: flex;
+  gap: 11px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+
+.declined-list li:first-child {
+  border-top: none;
+}
+
+.declined-mark {
+  color: var(--critical);
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.declined-list p {
+  margin: 4px 0 0;
+}
+
+.gaps {
+  border-color: #3a3320;
+}
+
+.gap-list {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.gap-list li {
+  margin-bottom: 7px;
+}
+
 .progress-note {
   color: var(--muted);
   font-size: 14px;

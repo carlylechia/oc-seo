@@ -28,6 +28,8 @@ model Site {
   /// and this reads better at the call site than `queryPerformance`.
   queryRows   QueryPerformance[]
   strategyReports StrategyReport[]
+  syncRuns    SyncRun[]
+  pageSnapshots PageSnapshot[]
 }
 
 /// OAuth connection to a verified Search Console property.
@@ -105,10 +107,69 @@ model StrategyReport {
   dataGaps    Json
   /// Number of opportunities that fed the model.
   opportunityCount Int @default(0)
+  /// Model used, recorded so an old report is not misread as a current one.
+  model       String?
 
   createdAt   DateTime @default(now())
 
   @@index([siteId, createdAt])
+}
+
+/// One execution of a Search Console pull.
+///
+/// Without this, a silent sync failure is indistinguishable from a site that
+/// simply stopped changing — the UI would show stale numbers as if they were
+/// current, which is worse than showing nothing.
+model SyncRun {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  status      SyncStatus @default(RUNNING)
+  startedAt   DateTime @default(now())
+  finishedAt  DateTime?
+
+  /// The window that was queried.
+  startDate   DateTime
+  endDate     DateTime
+
+  rowsFetched Int      @default(0)
+  error       String?
+
+  @@index([siteId, startedAt])
+}
+
+enum SyncStatus {
+  RUNNING
+  COMPLETE
+  FAILED
+}
+
+/// Per-page metrics for a single day.
+///
+/// This is the time series. `QueryPerformance` holds the detailed page+query
+/// rows for the current window, which is what the detectors read; a snapshot per
+/// day is what makes "is this page improving or declining?" answerable without
+/// re-querying Google every time someone opens the page.
+model PageSnapshot {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  page        String
+  /// UTC midnight of the day these metrics cover.
+  date        DateTime
+
+  clicks      Int      @default(0)
+  impressions Int      @default(0)
+  /// Impression-weighted average position.
+  position    Float
+  ctr         Float
+  /// Top query contributing to this page that day, for context.
+  topQuery    String?
+
+  @@unique([siteId, page, date])
+  @@index([siteId, date])
 }
 
 /// A single crawl of a site. Crawls are immutable snapshots so we can diff them.

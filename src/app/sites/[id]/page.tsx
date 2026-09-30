@@ -5,9 +5,19 @@ import {
   loadCombinedFindings,
   type CombinedFinding,
 } from "@/lib/site/overview";
+import { loadSiteTrend, loadPageTrends, loadSyncHealth } from "@/lib/site/trend";
+import { loadLatestReport } from "@/lib/intel/strategy-service";
+import { parseStoredReport, type StoredReport } from "./report-schema";
 import { scoreBand } from "@/lib/audit/scoring";
-import { SEVERITY_ORDER, type Severity } from "@/lib/audit/types";
 import { GscPanel } from "./gsc-panel";
+import {
+  TrendCard,
+  PageTrendBadge,
+  SyncStalenessBanner,
+  GenerateStrategyButton,
+  type TrendData,
+} from "./trend-parts";
+import { StrategyReport } from "./strategy-report";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +46,13 @@ function EffortBadge({ effort }: { effort: string }) {
   return <span className={`badge ${tone}`}>{effort.replace("_", " ").toLowerCase()}</span>;
 }
 
-function FindingCard({ finding, siteId }: { finding: CombinedFinding; siteId: string }) {
+function FindingCard({
+  finding,
+  trend,
+}: {
+  finding: CombinedFinding;
+  trend: TrendData | null;
+}) {
   const { opportunity, technicalIssues, compounded } = finding;
   const meta = OPPORTUNITY_LABELS[opportunity.type] ?? {
     label: opportunity.type,
@@ -74,6 +90,12 @@ function FindingCard({ finding, siteId }: { finding: CombinedFinding; siteId: st
           </span>
           <span className="stat-label">estimated/mo</span>
         </div>
+        {trend ? (
+          <div className="stat stat-trend">
+            <PageTrendBadge trend={trend} />
+            <span className="stat-label">last 14 days</span>
+          </div>
+        ) : null}
       </div>
 
       {opportunity.queries.length > 0 ? (
@@ -142,6 +164,21 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
 
   const hasData = findings.length > 0;
 
+  // Trend, staleness and the stored report are independent of the findings, so
+  // load them together rather than in sequence.
+  const [siteTrend, syncHealth, storedReportRow] = await Promise.all([
+    loadSiteTrend(id),
+    loadSyncHealth(id),
+    loadLatestReport(id),
+  ]);
+
+  const storedReport = storedReportRow ? parseStoredReport(storedReportRow) : null;
+
+  const pageTrends = await loadPageTrends(
+    id,
+    findings.map((finding) => finding.opportunity.pages[0]).filter((url): url is string => Boolean(url)),
+  );
+
   return (
     <>
       <div className="workspace-head">
@@ -158,6 +195,10 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
           </p>
         </div>
       </div>
+
+      {overview.gsc.connected ? (
+        <SyncStalenessBanner message={syncHealth.message} status={syncHealth.status} />
+      ) : null}
 
       <div className="overview-grid">
         <div className="card stat-card">
@@ -193,6 +234,25 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
         />
       </div>
 
+      {siteTrend ? (
+        <div className="overview-grid overview-grid-wide">
+          <TrendCard
+            trend={siteTrend.trend}
+            series={siteTrend.series}
+            recentClicks={siteTrend.recentClicks}
+            recentImpressions={siteTrend.recentImpressions}
+          />
+        </div>
+      ) : null}
+
+      <GenerateStrategyButton
+        siteId={overview.site.id}
+        hasApiKey={Boolean(process.env.OPENAI_API_KEY)}
+        hasReport={Boolean(storedReport)}
+      />
+
+      {storedReport ? <StrategyReport report={storedReport} /> : null}
+
       <section className="findings">
         <h3 className="section-title">What to do next</h3>
 
@@ -211,13 +271,17 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
               clicks are extrapolated from published CTR benchmarks, not measured
               outcomes.
             </p>
-            {findings.map((finding) => (
-              <FindingCard
-                key={`${finding.opportunity.type}-${finding.opportunity.pages[0]}-${finding.opportunity.score}`}
-                finding={finding}
-                siteId={overview.site.id}
-              />
-            ))}
+            {findings.map((finding) => {
+              const page = finding.opportunity.pages[0];
+              const trend = page ? (pageTrends.get(page) ?? null) : null;
+              return (
+                <FindingCard
+                  key={`${finding.opportunity.type}-${page ?? "x"}-${finding.opportunity.score}`}
+                  finding={finding}
+                  trend={trend}
+                />
+              );
+            })}
           </>
         )}
       </section>

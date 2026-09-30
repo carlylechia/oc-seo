@@ -10,8 +10,8 @@ Built to be run against our own site first (`techiadigital.com`), then sold.
 ## What it does and does not do
 
 **Does:** technical and on-page auditing, plus a ranked opportunity analysis
-from your own Search Console data. See Part 2 (Search Console integration) and
-Part 3 (the strategy engine) below.
+from your own Search Console data. See Part 2 (Search Console integration),
+Part 3 (scheduled sync and trend) and Part 4 (the strategy engine) below.
 
 **Does not:** promise rankings. Ranking depends on content quality,
 competition and links, none of which we can verify from page source. The tool
@@ -179,15 +179,68 @@ Then click "Connect Search Console" on a site page.
 ### Local testing without Google
 
 ```bash
-npx tsx scripts/seed-gsc.ts <siteId> [csvPath]
+npx tsx scripts/seed-gsc.ts <siteId> [csvPath]     # performance rows
+npx tsx scripts/seed-trend.ts <siteId> [days]     # snapshot history
 ```
 
-Runs sample data through the same normalisation as a real sync, so what appears
-on screen comes from production code rather than hand-written rows.
+Both run sample data through the same normalisation as a real sync, so what
+appears on screen comes from production code rather than hand-written rows.
 
 ---
 
-# Part 3 — the strategy engine
+# Part 3 — scheduled sync and trend
+
+## Nightly sync
+
+```bash
+npm run sync:all
+```
+
+Syncs every connected site sequentially and exits non-zero if any failed, so a
+scheduler surfaces the problem instead of reporting false success.
+
+`.github/workflows/sync.yml` runs it nightly at 03:17 UTC. Two deliberate
+choices: not on the hour (every scheduled workflow in the world fires at `:00`
+and the queue is measurably slower), and `concurrency` is set so two runs can
+never overlap.
+
+**Before relying on it:** the runner needs a reachable database, so
+`DATABASE_URL` must be a public host. It also needs the same `GSC_TOKEN_SECRET`
+the app uses, or it cannot decrypt the stored refresh tokens. The secrets live in
+the repository settings.
+
+## Trend
+
+A single Search Console number is close to useless. "42 clicks" tells you
+nothing; "42 clicks, up from 38" tells you whether the work is working.
+
+`PageSnapshot` stores per-page metrics per day, which is what makes trend
+answerable without re-querying Google every time someone opens the page.
+
+Two design decisions worth knowing:
+
+**Median, not sum.** The verdict compares median daily values across two
+14-day windows, not window totals. A single day of 1,000 clicks — a news
+mention, a bot spike — swings a 14-day sum by 700% and would let the tool
+declare IMPROVING off one outlier. This was a real bug, caught by a test.
+
+**Refuses to guess.** Below 14 days the direction is `UNKNOWN` rather than a
+guess. Search Console data is lumpy, and calling a two-day wobble a trend is how
+a tool convinces a client that their unmeasured work fixed something.
+
+**Snapshots are an approximation.** Search Console returns one aggregate per
+page+query for the whole window, not a day-by-day breakdown. A window total is
+spread evenly across the days it covers. That is enough for trend detection but
+is not per-day truth, and is commented as such in the code.
+
+### Staleness
+
+If a sync failed or data is more than three days old, the page says so. Showing
+stale numbers as if they were current is worse than showing nothing.
+
+---
+
+# Part 4 — the strategy engine
 
 An audit tells you what is wrong. It does not tell you what to do, in what
 order, or whether it is worth doing. That second half is what a client pays for,
@@ -282,6 +335,21 @@ into an analyst:
 Structured outputs (JSON schema, strict mode) are used rather than free-form
 JSON, so the shape is enforced by the API rather than hoped for.
 
+### In the UI
+
+"Generate strategy plan" on the site page writes a `StrategyReport`. Reports are
+persisted rather than generated-and-discarded, because the useful question six
+weeks later is "did we do what it said, and did it work?" — which needs the
+recommendation and the trend data side by side.
+
+The **declined** and **data-gap** sections get equal visual weight to the
+recommendations. That is the point: a report that only says what to do is a
+content farm generator, and the refusal to recommend things is what makes the
+rest credible.
+
+Without `OPENAI_API_KEY` the button is disabled and the ranked opportunities
+still render — the analysis layer never depended on the model.
+
 ## Known limitations
 
 - Keyword volume and difficulty are not included. Google Keyword Planner needs
@@ -295,7 +363,7 @@ JSON, so the shape is enforced by the API rather than hoped for.
 
 ## Tests
 
-100 total. The regression tests are the ones worth reading — each pins a bug
+173 total. The regression tests are the ones worth reading — each pins a bug
 found during development:
 
 - fractional average positions (`2.3`) must interpolate the CTR curve, or no
@@ -303,3 +371,5 @@ found during development:
 - one page never yields two recommendations
 - a cheap CTR win outranks a striking-distance page
 - hallucinated URLs never survive
+- a single outlier day must not be able to declare a trend IMPROVING
+- a stored report that does not parse is dropped, not rendered half-broken

@@ -137,6 +137,9 @@ export async function getAccessToken(
  *
  * Storing the rows rather than only computing a report is what makes
  * "is this page improving?" answerable later.
+ *
+ * Every run is recorded as a SyncRun. Without that, a silent failure is
+ * indistinguishable from a site that stopped changing.
  */
 export async function syncSite(siteId: string, input?: {
   days?: number;
@@ -146,69 +149,188 @@ export async function syncSite(siteId: string, input?: {
   if (!connection) throw new OAuthError("No Search Console connection for this site.");
 
   const fetchImpl = input?.fetchImpl ?? fetch;
-  const accessToken = await getAccessToken(siteId, fetchImpl);
-
   const end = new Date();
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - (input?.days ?? 90));
 
   const toApi = (date: Date) => date.toISOString().slice(0, 10);
-
-  const rows = await fetchPerformance(
-    accessToken,
-    connection.propertyUrl,
-    { startDate: toApi(start), endDate: toApi(end) },
-    { fetchImpl },
-  );
-
   const startDate = new Date(`${toApi(start)}T00:00:00Z`);
   const endDate = new Date(`${toApi(end)}T00:00:00Z`);
 
-  // Upsert so a re-sync updates rather than duplicating. Chunked because
-  // Postgres caps the parameter count in a single statement.
-  const chunkSize = 500;
-  for (let i = 0; i < rows.length; i += chunkSize) {
-    const chunk = rows.slice(i, i + chunkSize);
-    await prisma.$transaction(
-      chunk.map((row) =>
-        prisma.queryPerformance.upsert({
-          where: {
-            siteId_page_query_startDate: {
+  const syncRun = await prisma.syncRun.create({
+    data: { siteId, status: "RUNNING", startDate, endDate },
+  });
+
+  try {
+    const accessToken = await getAccessToken(siteId, fetchImpl);
+
+    const rows = await fetchPerformance(
+      accessToken,
+      connection.propertyUrl,
+      { startDate: toApi(start), endDate: toApi(end) },
+      { fetchImpl },
+    );
+
+    // Upsert so a re-sync updates rather than duplicating. Chunked because
+    // Postgres caps the parameter count in a single statement.
+    const chunkSize = 500;
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      await prisma.$transaction(
+        chunk.map((row) =>
+          prisma.queryPerformance.upsert({
+            where: {
+              siteId_page_query_startDate: {
+                siteId,
+                page: row.page,
+                query: row.query,
+                startDate,
+              },
+            },
+            create: {
               siteId,
               page: row.page,
               query: row.query,
+              position: row.position,
+              clicks: row.clicks,
+              impressions: row.impressions,
+              ctr: row.ctr,
               startDate,
+              endDate,
             },
-          },
-          create: {
-            siteId,
-            page: row.page,
-            query: row.query,
-            position: row.position,
-            clicks: row.clicks,
-            impressions: row.impressions,
-            ctr: row.ctr,
-            startDate,
-            endDate,
-          },
-          update: {
-            position: row.position,
-            clicks: row.clicks,
-            impressions: row.impressions,
-            ctr: row.ctr,
-            endDate,
-          },
-        }),
-      ),
-    );
+            update: {
+              position: row.position,
+              clicks: row.clicks,
+              impressions: row.impressions,
+              ctr: row.ctr,
+              endDate,
+            },
+          }),
+        ),
+      );
+    }
+
+    // The time series. Each day of the window becomes one snapshot per page, so
+    // a later query can reconstruct history without hitting Google again.
+    await writeSnapshots(siteId, rows, toApi(start), toApi(end));
+
+    await prisma.$transaction([
+      prisma.syncRun.update({
+        where: { id: syncRun.id },
+        data: {
+          status: "COMPLETE",
+          rowsFetched: rows.length,
+          finishedAt: new Date(),
+        },
+      }),
+      prisma.gscConnection.update({
+        where: { siteId },
+        data: { lastSyncAt: new Date(), lastError: null },
+      }),
+    ]);
+
+    return { rows: rows.length, opportunities: rows };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown sync failure";
+
+    // Record the failure so the UI can show stale data as stale rather than
+    // presenting old numbers as current.
+    await prisma.$transaction([
+      prisma.syncRun.update({
+        where: { id: syncRun.id },
+        data: { status: "FAILED", error: message.slice(0, 500), finishedAt: new Date() },
+      }),
+      prisma.gscConnection.update({
+        where: { siteId },
+        data: { lastError: message.slice(0, 500) },
+      }),
+    ]);
+
+    throw error;
+  }
+}
+
+/**
+ * Expand the per-query rows into a per-day, per-page snapshot.
+ *
+ * Search Console returns one aggregate per page+query for the whole window, not
+ * a day-by-day breakdown. Spreading a window total across each day in the
+ * window is an approximation, not a measurement — it gives a usable shape for
+ * trend detection without pretending to per-day truth.
+ *
+ * Replacing only the days this window covers means older history is preserved
+ * when a shorter window is synced.
+ */
+async function writeSnapshots(
+  siteId: string,
+  rows: QueryPerformance[],
+  startDate: string,
+  endDate: string,
+): Promise<void> {
+  if (rows.length === 0) return;
+
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  const days: Date[] = [];
+  for (let cursor = new Date(start); cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+    days.push(new Date(cursor));
+  }
+  if (days.length === 0) return;
+
+  // Aggregate the window's rows per page once, then stamp that value on each
+  // day in the window.
+  const perPage = new Map<string, { clicks: number; impressions: number; weightedPosition: number; topQuery: string | null; topImpressions: number }>();
+  for (const row of rows) {
+    const entry = perPage.get(row.page) ?? {
+      clicks: 0,
+      impressions: 0,
+      weightedPosition: 0,
+      topQuery: null,
+      topImpressions: -1,
+    };
+    entry.clicks += row.clicks;
+    entry.impressions += row.impressions;
+    entry.weightedPosition += row.position * row.impressions;
+    if (row.impressions > entry.topImpressions) {
+      entry.topImpressions = row.impressions;
+      entry.topQuery = row.query;
+    }
+    perPage.set(row.page, entry);
   }
 
-  await prisma.gscConnection.update({
-    where: { siteId },
-    data: { lastSyncAt: new Date(), lastError: null },
-  });
+  const chunkSize = 500;
+  for (let i = 0; i < days.length; i += chunkSize) {
+    const data = days.slice(i, i + chunkSize).flatMap((date) =>
+      [...perPage.entries()].map(([page, entry]) => ({
+        siteId,
+        page,
+        date,
+        clicks: Math.round(entry.clicks / days.length),
+        impressions: Math.round(entry.impressions / days.length),
+        position: entry.impressions > 0 ? entry.weightedPosition / entry.impressions : 0,
+        ctr: entry.impressions > 0 ? entry.clicks / entry.impressions : 0,
+        topQuery: entry.topQuery,
+      })),
+    );
 
-  return { rows: rows.length, opportunities: rows };
+    for (let j = 0; j < data.length; j += chunkSize) {
+      await prisma.$transaction(
+        data.slice(j, j + chunkSize).map((row) =>
+          prisma.pageSnapshot.upsert({
+            where: { siteId_page_date: { siteId, page: row.page, date: row.date } },
+            create: row,
+            update: {
+              clicks: row.clicks,
+              impressions: row.impressions,
+              position: row.position,
+              ctr: row.ctr,
+              topQuery: row.topQuery,
+            },
+          }),
+        ),
+      );
+    }
+  }
 }
 
 /** Remove a connection and the stored performance rows for that site. */
