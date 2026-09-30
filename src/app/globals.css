@@ -1,0 +1,336 @@
+/*
+ * Plain CSS rather than Tailwind.
+ *
+ * Tailwind 4 pulls in @tailwindcss/oxide and the browserslist chain, which
+ * timed out repeatedly on this network. Hand-written CSS keeps the dependency
+ * tree small and the install reliable. Revisit if styling becomes a chore.
+ */
+
+:root {
+  --bg: #0b0d12;
+  --surface: #141821;
+  --surface-2: #1b202b;
+  --border: #262d3a;
+  --text: #e7eaf0;
+  --muted: #8b95a8;
+  --accent: #5b8cff;
+  --accent-dim: #2f4d8f;
+
+  --critical: #ff5c5c;
+  --high: #ff9040;
+  --medium: #ffc93c;
+  --low: #4ec9f5;
+  --info: #8b95a8;
+  --good: #46d17f;
+
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.container {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ---------- layout ---------- */
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+  padding: 20px 0;
+  margin-bottom: 40px;
+}
+
+.site-header h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.site-header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.hero h2 {
+  font-size: 30px;
+  margin: 0 0 10px;
+  letter-spacing: -0.02em;
+}
+
+.hero p {
+  color: var(--muted);
+  margin: 0 0 26px;
+  max-width: 60ch;
+}
+
+/* ---------- form ---------- */
+
+.audit-form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.audit-form input[type="url"] {
+  flex: 1 1 340px;
+  padding: 13px 15px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.audit-form input[type="url"]:focus {
+  outline: 2px solid var(--accent-dim);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+.audit-form select {
+  padding: 13px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.button {
+  padding: 13px 22px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: #06101f;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  filter: brightness(1.08);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.form-error {
+  color: var(--critical);
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+
+.form-hint {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+/* ---------- cards ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.card h3 {
+  margin: 0 0 14px;
+  font-size: 17px;
+}
+
+/* ---------- score ---------- */
+
+.score-row {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  flex-wrap: wrap;
+}
+
+.score-figure {
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.score-band {
+  font-size: 15px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.tone-good {
+  color: var(--good);
+}
+.tone-warn {
+  color: var(--medium);
+}
+.tone-bad {
+  color: var(--critical);
+}
+
+.severity-summary {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sev-pill {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 15px;
+  font-size: 13px;
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+
+.sev-count {
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+/* ---------- issue list ---------- */
+
+.issue {
+  border-top: 1px solid var(--border);
+  padding: 15px 0;
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+}
+
+.issue:first-child {
+  border-top: none;
+}
+
+.sev-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 7px;
+  flex: 0 0 auto;
+}
+
+.sev-CRITICAL {
+  background: var(--critical);
+}
+.sev-HIGH {
+  background: var(--high);
+}
+.sev-MEDIUM {
+  background: var(--medium);
+}
+.sev-LOW {
+  background: var(--low);
+}
+.sev-INFO {
+  background: var(--info);
+}
+
+.issue-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.issue-message {
+  font-size: 15px;
+}
+
+.issue-meta {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}
+
+.issue-detail {
+  margin-top: 7px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  overflow-x: auto;
+}
+
+.issue-detail code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+}
+
+.rule-tag {
+  display: inline-block;
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 7px;
+  margin-top: 5px;
+}
+
+/* ---------- misc ---------- */
+
+.empty {
+  color: var(--muted);
+  padding: 18px 0;
+}
+
+.progress-note {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 14px;
+}
+
+footer.site-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 56px;
+  padding: 22px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+code.inline {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}

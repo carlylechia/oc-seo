@@ -1,0 +1,156 @@
+// OC SEO — data model
+// Postgres via Prisma. Local-first during development.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// A website under audit. One per registrable domain (origin + www normalised).
+model Site {
+  id          String   @id @default(cuid())
+  /// Normalised origin, e.g. "https://techiadigital.com" (no trailing slash)
+  origin      String   @unique
+  /// User-facing label
+  name        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  crawlRuns   CrawlRun[]
+  targets     TargetKeyword[]
+}
+
+/// A single crawl of a site. Crawls are immutable snapshots so we can diff them.
+model CrawlRun {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  status      CrawlStatus @default(PENDING)
+  startedAt   DateTime?
+  finishedAt  DateTime?
+
+  /// SEO health score, 0-100. Null until the crawl completes.
+  score       Int?
+  /// Total pages successfully fetched
+  pagesCrawled Int      @default(0)
+  /// Pages that failed to fetch (timeout, 4xx, 5xx)
+  pagesFailed  Int      @default(0)
+
+  /// Optional AI narrative over the findings
+  summary     String?
+  error       String?
+
+  createdAt   DateTime @default(now())
+
+  pages       Page[]
+  issues      Issue[]
+
+  @@index([siteId, createdAt])
+}
+
+enum CrawlStatus {
+  PENDING
+  RUNNING
+  COMPLETE
+  FAILED
+}
+
+/// A single URL discovered and fetched during a crawl.
+model Page {
+  id          String   @id @default(cuid())
+  crawlRunId  String
+  crawlRun    CrawlRun @relation(fields: [crawlRunId], references: [id], onDelete: Cascade)
+
+  url         String
+  /// URL after normalisation (lowercased host, fragments removed, sorted query)
+  normalizedUrl String
+  statusCode  Int?
+  /// Size of the HTML document in bytes
+  byteSize    Int?
+
+  /// Parsed document facts
+  title         String?
+  metaDescription String?
+  canonicalUrl  String?
+  lang          String?
+  charset       String?
+  isIndexable   Boolean  @default(true)
+  /// True when this page was reached by following an internal link
+  isInternalLinkTarget Boolean @default(false)
+  /// Number of inbound internal links discovered during the crawl
+  inboundInternalLinks  Int     @default(0)
+  /// Main-text word count after stripping scripts/styles/nav
+  wordCount     Int      @default(0)
+  /// JSON-LD blocks found, and whether all of them parsed
+  jsonLdValid   Boolean?
+
+  fetchedAt    DateTime @default(now())
+
+  issues       Issue[]
+
+  @@unique([crawlRunId, normalizedUrl])
+  @@index([crawlRunId])
+}
+
+/// One finding. `ruleCode` is stable and machine-readable; `detail` is the
+/// page-specific evidence. Grouping by ruleCode across a crawl gives the
+/// issue summary the UI renders.
+model Issue {
+  id          String   @id @default(cuid())
+  crawlRunId  String
+  crawlRun    CrawlRun @relation(fields: [crawlRunId], references: [id], onDelete: Cascade)
+
+  pageId      String?
+  page        Page?    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  /// e.g. "meta.title.missing"
+  ruleCode    String
+  severity    Severity
+  /// Human-readable explanation of what is wrong
+  message     String
+  /// Page-specific evidence: actual vs recommended length, offending value, etc.
+  detail      Json?
+  /// URL when the issue relates to something other than the page itself
+  relatedUrl  String?
+
+  createdAt   DateTime @default(now())
+
+  @@index([crawlRunId, severity])
+  @@index([ruleCode])
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+/// A keyword a site is trying to rank for.
+model TargetKeyword {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  phrase      String
+  /// Monthly search volume. Null until a volume source is connected
+  /// (Google Keyword Planner API or a paid provider) — we never invent it.
+  volume     Int?
+  /// 0-100 competition. Same caveat as volume.
+  difficulty Int?
+  /// Current position if we have rank data. Null when unknown.
+  position   Int?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([siteId, phrase])
+  @@index([siteId])
+}
