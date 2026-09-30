@@ -36,7 +36,10 @@ export function AuditForm() {
         return;
       }
 
-      router.push(`/audits/${data.crawlRunId}`);
+      // Land on the combined workspace rather than the raw audit: the technical
+      // findings are one half of the picture, and the GSC connect panel lives
+      // there. The audit is still reachable from that page.
+      router.push(data.siteId ? `/sites/${data.siteId}` : `/audits/${data.crawlRunId}`);
     } catch {
       setError("Could not reach the server. Is the app running?");
       setRunning(false);

@@ -312,6 +312,398 @@ a:hover {
   padding: 18px 0;
 }
 
+/* ---------- workspace ---------- */
+
+.workspace-head {
+  margin-bottom: 20px;
+}
+
+.workspace-head h2 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  margin-bottom: 34px;
+}
+
+.stat-card {
+  margin-bottom: 0;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.section-title {
+  font-size: 18px;
+  margin: 0 0 6px;
+}
+
+.section-note {
+  margin: 0 0 16px;
+}
+
+.findings {
+  margin-top: 8px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- findings ---------- */
+
+.finding {
+  margin-bottom: 18px;
+}
+
+.finding-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  margin-bottom: 6px;
+}
+
+.finding-head h3 {
+  margin: 8px 0 0;
+  font-size: 17px;
+}
+
+.finding-score {
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+.score-num {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.score-cap {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.rationale {
+  margin: 12px 0 16px;
+  font-size: 15px;
+}
+
+.stat-row {
+  display: flex;
+  gap: 26px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-value {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.queries {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+
+.queries-label {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.query-chip {
+  font-size: 12.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 11px;
+}
+
+.action {
+  margin-top: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 13px 15px;
+}
+
+.action-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.action p {
+  margin: 5px 0 0;
+  font-size: 14.5px;
+}
+
+.compounded {
+  margin-top: 16px;
+  border: 1px solid #4a3a1c;
+  background: #1e1a12;
+  border-radius: 8px;
+  padding: 13px 15px;
+  font-size: 14px;
+}
+
+.compounded strong {
+  color: var(--medium);
+}
+
+.compounded ul {
+  margin: 9px 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.compounded li {
+  margin-bottom: 4px;
+}
+
+.sev-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-right: 7px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: #0b0d12;
+}
+
+.sev-tag.sev-CRITICAL {
+  background: var(--critical);
+}
+.sev-tag.sev-HIGH {
+  background: var(--high);
+}
+.sev-tag.sev-MEDIUM {
+  background: var(--medium);
+}
+.sev-tag.sev-LOW {
+  background: var(--low);
+}
+.sev-tag.sev-INFO {
+  background: var(--info);
+}
+
+.finding-foot {
+  margin-top: 14px;
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+
+.basis {
+  margin-top: 14px;
+}
+
+.basis summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.basis p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- badges ---------- */
+
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.badge-good {
+  color: var(--good);
+  border-color: #1e4433;
+  background: #12261c;
+}
+
+.badge-warn {
+  color: var(--medium);
+  border-color: #4a3a1c;
+  background: #241f10;
+}
+
+.badge-muted {
+  color: var(--muted);
+}
+
+.badge-ctr_deficit {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+  background: #131c33;
+}
+
+.badge-striking_distance {
+  color: var(--low);
+  border-color: #1d4257;
+  background: #10222b;
+}
+
+.badge-cannibalisation {
+  color: var(--high);
+  border-color: #4d3222;
+  background: #241a13;
+}
+
+.badge-zero_click {
+  color: var(--medium);
+  border-color: #4a3a1c;
+  background: #241f10;
+}
+
+/* ---------- gsc panel ---------- */
+
+.gsc-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.gsc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.gsc-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.gsc-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.button-sm {
+  padding: 9px 15px;
+  font-size: 13.5px;
+  display: inline-block;
+}
+
+.button-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.button-ghost:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+/* ---------- site table ---------- */
+
+.site-list {
+  margin-top: 40px;
+}
+
+.table-card {
+  padding: 6px 22px 12px;
+  overflow-x: auto;
+}
+
+.sites {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.sites th {
+  text-align: left;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 14px 10px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sites td {
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.sites tr:last-child td {
+  border-bottom: none;
+}
+
+.site-link {
+  font-weight: 600;
+}
+
 .progress-note {
   color: var(--muted);
   font-size: 14px;

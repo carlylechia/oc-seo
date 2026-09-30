@@ -1,0 +1,226 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  loadSiteOverview,
+  loadCombinedFindings,
+  type CombinedFinding,
+} from "@/lib/site/overview";
+import { scoreBand } from "@/lib/audit/scoring";
+import { SEVERITY_ORDER, type Severity } from "@/lib/audit/types";
+import { GscPanel } from "./gsc-panel";
+
+export const dynamic = "force-dynamic";
+
+const OPPORTUNITY_LABELS: Record<string, { label: string; blurb: string }> = {
+  CTR_DEFICIT: {
+    label: "CTR deficit",
+    blurb: "Ranks well, is not being clicked. Usually a title problem, not an authority problem.",
+  },
+  STRIKING_DISTANCE: {
+    label: "One push from page 1",
+    blurb: "Positions 5-20 with real impressions.",
+  },
+  CANNIBALISATION: {
+    label: "Competing pages",
+    blurb: "Several pages chasing one query, splitting the signals.",
+  },
+  ZERO_CLICK: {
+    label: "Zero-click",
+    blurb: "Shown often, clicked almost never. Something is answering above the fold.",
+  },
+};
+
+function EffortBadge({ effort }: { effort: string }) {
+  const tone =
+    effort === "QUICK_WIN" ? "badge-good" : effort === "MODERATE" ? "badge-warn" : "badge-muted";
+  return <span className={`badge ${tone}`}>{effort.replace("_", " ").toLowerCase()}</span>;
+}
+
+function FindingCard({ finding, siteId }: { finding: CombinedFinding; siteId: string }) {
+  const { opportunity, technicalIssues, compounded } = finding;
+  const meta = OPPORTUNITY_LABELS[opportunity.type] ?? {
+    label: opportunity.type,
+    blurb: "",
+  };
+
+  return (
+    <article className="card finding">
+      <header className="finding-head">
+        <div>
+          <span className={`badge badge-${opportunity.type.toLowerCase()}`}>{meta.label}</span>
+          <h3>{opportunity.title}</h3>
+        </div>
+        <div className="finding-score">
+          <div className="score-num">{Math.round(opportunity.score)}</div>
+          <div className="score-cap">opportunity</div>
+        </div>
+      </header>
+
+      <p className="muted small">{meta.blurb}</p>
+      <p className="rationale">{opportunity.rationale}</p>
+
+      <div className="stat-row">
+        <div className="stat">
+          <span className="stat-value">{opportunity.impressions.toLocaleString()}</span>
+          <span className="stat-label">impressions/mo</span>
+        </div>
+        <div className="stat">
+          <span className="stat-value">{opportunity.clicks.toLocaleString()}</span>
+          <span className="stat-label">clicks now</span>
+        </div>
+        <div className="stat">
+          <span className="stat-value tone-good">
+            +{opportunity.estimatedMonthlyClicks.toLocaleString()}
+          </span>
+          <span className="stat-label">estimated/mo</span>
+        </div>
+      </div>
+
+      {opportunity.queries.length > 0 ? (
+        <div className="queries">
+          <span className="queries-label">Top queries</span>
+          {opportunity.queries.map((query) => (
+            <span className="query-chip" key={query}>
+              {query}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {compounded ? (
+        <div className="compounded">
+          <strong>
+            Also flagged by the technical audit ({technicalIssues.length} issue
+            {technicalIssues.length === 1 ? "" : "s"} on this page)
+          </strong>
+          <ul>
+            {technicalIssues.slice(0, 4).map((issue, index) => (
+              <li key={`${issue.ruleCode}-${index}`}>
+                <span className={`sev-tag sev-${issue.severity}`}>{issue.severity}</span>
+                {issue.message}
+              </li>
+            ))}
+          </ul>
+          <p className="small muted">
+            Fixing only one half of this is likely to show no result. Start with the
+            technical issue, then the opportunity above.
+          </p>
+        </div>
+      ) : null}
+
+      <div className="action">
+        <span className="action-label">Do this</span>
+        <p>{opportunity.action}</p>
+      </div>
+
+      <footer className="finding-foot">
+        <div className="pages">
+          {opportunity.pages.map((page) => (
+            <Link key={page} href={page} target="_blank" className="page-link">
+              {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+            </Link>
+          ))}
+        </div>
+      </footer>
+
+      <details className="basis">
+        <summary>How this was calculated</summary>
+        <p>{opportunity.basis}</p>
+      </details>
+    </article>
+  );
+}
+
+export default async function SiteWorkspace({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  const overview = await loadSiteOverview(id);
+  if (!overview) notFound();
+
+  const findings = await loadCombinedFindings(id);
+  const band = scoreBand(overview.latestCrawl?.score ?? 0);
+
+  const hasData = findings.length > 0;
+
+  return (
+    <>
+      <div className="workspace-head">
+        <div>
+          <h2>{new URL(overview.site.origin).hostname}</h2>
+          <p className="muted small">
+            <Link href="/">All sites</Link>
+            {overview.latestCrawl ? (
+              <>
+                {" · "}
+                <Link href={`/audits/${overview.latestCrawl.id}`}>Technical audit</Link>
+              </>
+            ) : null}
+          </p>
+        </div>
+      </div>
+
+      <div className="overview-grid">
+        <div className="card stat-card">
+          <div className={`score-figure tone-${band.tone}`}>
+            {overview.latestCrawl?.score ?? "—"}
+          </div>
+          <div className="stat-label">
+            technical score{overview.latestCrawl ? ` · ${band.label}` : " · not yet audited"}
+          </div>
+          {overview.latestCrawl ? (
+            <p className="small muted">
+              {overview.latestCrawl.pagesCrawled} pages ·{" "}
+              {overview.latestCrawl.createdAt.toLocaleDateString()}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="card stat-card">
+          <div className="score-figure">{findings.length}</div>
+          <div className="stat-label">prioritised opportunities</div>
+          <p className="small muted">
+            {overview.queryRows.toLocaleString()} Search Console rows analysed
+          </p>
+        </div>
+
+        <GscPanel
+          siteId={overview.site.id}
+          connected={overview.gsc.connected}
+          propertyUrl={overview.gsc.propertyUrl}
+          accountEmail={overview.gsc.accountEmail}
+          lastSyncAt={overview.gsc.lastSyncAt ? overview.gsc.lastSyncAt.toISOString() : null}
+          lastError={overview.gsc.lastError}
+        />
+      </div>
+
+      <section className="findings">
+        <h3 className="section-title">What to do next</h3>
+
+        {!hasData ? (
+          <div className="card">
+            <p className="muted">
+              No opportunities yet. Connect Search Console below to pull real
+              performance data — impressions, positions and clicks. That is what
+              turns this from a checklist into a prioritised plan.
+            </p>
+          </div>
+        ) : (
+          <>
+            <p className="muted small section-note">
+              Ranked by expected traffic recovered per hour of work. Estimated
+              clicks are extrapolated from published CTR benchmarks, not measured
+              outcomes.
+            </p>
+            {findings.map((finding) => (
+              <FindingCard
+                key={`${finding.opportunity.type}-${finding.opportunity.pages[0]}-${finding.opportunity.score}`}
+                finding={finding}
+                siteId={overview.site.id}
+              />
+            ))}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

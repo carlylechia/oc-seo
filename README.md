@@ -10,7 +10,8 @@ Built to be run against our own site first (`techiadigital.com`), then sold.
 ## What it does and does not do
 
 **Does:** technical and on-page auditing, plus a ranked opportunity analysis
-from your own Search Console data. See "Part 2" below for the strategy engine.
+from your own Search Console data. See Part 2 (Search Console integration) and
+Part 3 (the strategy engine) below.
 
 **Does not:** promise rankings. Ranking depends on content quality,
 competition and links, none of which we can verify from page source. The tool
@@ -99,7 +100,94 @@ connected. No paid data provider is required for anything currently built.
 
 ---
 
-# Part 2 — the strategy engine
+## The workspace
+
+One page per site combining both halves, at `/sites/[id]`:
+
+```
+┌─────────────────┬─────────────────┬──────────────────┐
+│ technical score │ opportunities   │ Search Console   │
+│ 67/100          │ 12 prioritised  │ connect / sync   │
+└─────────────────┴─────────────────┴──────────────────┘
+   "What to do next" — ranked findings
+     badge · score · evidence · stats · queries
+     [compounded] also flagged by the technical audit
+     "Do this" → the concrete change
+     "How this was calculated" → the arithmetic
+```
+
+The compounded panel is the reason the two halves live together: when a page
+carries both a CTR deficit and a technical issue, fixing only one half will show
+no result, and a client who spends an hour on the title and sees nothing will
+conclude the tool is wrong.
+
+`/` is a dashboard of all sites with their score, connection state and row count.
+
+---
+
+# Part 2 — Search Console integration
+
+Pulls performance data automatically instead of a manual CSV export.
+
+## Setup
+
+1. Google Cloud console → enable **Search Console API**
+2. OAuth client (Web application), redirect URI:
+   `http://localhost:3000/api/gsc/callback`
+3. Put the values in `.env`:
+
+```bash
+GOOGLE_CLIENT_ID="..."
+GOOGLE_CLIENT_SECRET="..."
+GOOGLE_REDIRECT_URI="http://localhost:3000/api/gsc/callback"
+GSC_TOKEN_SECRET="$(openssl rand -base64 32)"
+```
+
+Then click "Connect Search Console" on a site page.
+
+## Security posture
+
+- **Read-only.** `webmasters.readonly` is the only Search Console scope that
+  exists, and we add just `userinfo.email` to record which account authorised
+  the connection. We never request write access to a client's property.
+- **Refresh tokens are encrypted at rest** with AES-256-GCM (`src/lib/gsc/crypto.ts`).
+  A database dump, backup or leaked query does not hand over the credential. The
+  auth tag means a tampered token fails loudly rather than decrypting to garbage.
+- **CSRF-protected.** The `state` value is stored in an httpOnly cookie and
+  compared in constant time. Without it, an attacker could trick a user into
+  connecting the attacker's Search Console account to their site record.
+- **Verified before storage.** The property is checked for read access before
+  anything is written, so a failed connect leaves no half-initialised row.
+- **Disconnect deletes everything** — the token and all stored performance
+  rows. No soft delete.
+- **Changing `GSC_TOKEN_SECRET` invalidates every stored connection.** You will
+  have to reconnect each site. This is intentional; the alternative is accepting
+  the new key while old ciphertext silently fails to decrypt.
+
+## Notes
+
+- The property is chosen at Google's consent screen, not by us. That is one less
+  moving part and cannot present a property the user cannot read.
+- `prompt=consent` is set deliberately: without it Google only returns a refresh
+  token on first consent, and a reconnect would produce a connection that dies
+  after an hour with no way to recover.
+- Search Console retains 16 months. Windows are clamped rather than sending an
+  over-long range that Google rejects with an opaque 400.
+- Performance rows are stored, not just aggregated, so "is this page
+  improving?" stays answerable without re-querying Google and losing history.
+
+### Local testing without Google
+
+```bash
+npx tsx scripts/seed-gsc.ts <siteId> [csvPath]
+```
+
+Runs sample data through the same normalisation as a real sync, so what appears
+on screen comes from production code rather than hand-written rows.
+
+---
+
+# Part 3 — the strategy engine
 
 An audit tells you what is wrong. It does not tell you what to do, in what
 order, or whether it is worth doing. That second half is what a client pays for,
@@ -199,8 +287,9 @@ JSON, so the shape is enforced by the API rather than hoped for.
 - Keyword volume and difficulty are not included. Google Keyword Planner needs
   an active Ads account; the paid alternatives start around $50. We do not
   invent these numbers — the `TargetKeyword` model leaves them null.
-- Search Console is read from a CSV/JSON export, not the live API. OAuth is not
-  wired up yet; the analysis layer does not care which path the data arrives on.
+- Search Console data is now pulled automatically over OAuth (see Part 2). A
+  CSV export path is retained in `src/lib/intel/gsc.ts` for offline analysis and
+  for sites you cannot connect.
 - `og:image` dimensions are recommended but not measured.
 - Sitemap following is capped at one level of index.
 

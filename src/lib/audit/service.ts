@@ -14,6 +14,7 @@ import { Prisma } from "@/generated/prisma";
  */
 export async function runAndSaveAudit(request: AuditRequest): Promise<{
   crawlRunId: string;
+  siteId: string;
   origin: string;
 }> {
   const origin = toOrigin(request.url);
@@ -43,7 +44,7 @@ export async function runAndSaveAudit(request: AuditRequest): Promise<{
       summary: summarise(report.issues),
     });
 
-    return { crawlRunId: crawlRun.id, origin };
+    return { crawlRunId: crawlRun.id, siteId: site.id, origin };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown crawl failure";
     await prisma.crawlRun.update({

@@ -23,6 +23,92 @@ model Site {
 
   crawlRuns   CrawlRun[]
   targets     TargetKeyword[]
+  gscConnection GscConnection?
+  /// Named `queryRows` because Prisma derives the delegate name from the model
+  /// and this reads better at the call site than `queryPerformance`.
+  queryRows   QueryPerformance[]
+  strategyReports StrategyReport[]
+}
+
+/// OAuth connection to a verified Search Console property.
+///
+/// Refresh tokens are encrypted at rest with GSC_TOKEN_SECRET. Search Console
+/// grants no scope that identifies the property itself, so the user picks the
+/// property explicitly and we verify access against the sites list before
+/// storing it.
+model GscConnection {
+  id          String   @id @default(cuid())
+  siteId      String   @unique
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  /// Search Console site URL, e.g. "sc-domain:techiadigital.com" or an
+  /// "https://" URL-prefix property.
+  propertyUrl String
+  /// Email of the Google account that granted access.
+  accountEmail String?
+
+  /// AES-256-GCM ciphertext. Never store the refresh token in plaintext.
+  refreshTokenEnc String
+  /// Expiry of the current access token, ISO-8601.
+  expiresAt       DateTime
+
+  scopes      String?
+  connectedAt DateTime @default(now())
+  lastSyncAt  DateTime?
+  lastError   String?
+
+  @@index([siteId])
+}
+
+/// Search Console performance rows, normalised per page+query.
+///
+/// Storing the raw performance data is what makes trend analysis possible
+/// later ("is this page improving or declining?") without re-querying Google
+/// and losing history.
+model QueryPerformance {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  page        String
+  query       String
+  position    Float
+  clicks      Int
+  impressions Int
+  ctr         Float
+
+  /// The date range this row covers.
+  startDate   DateTime
+  endDate     DateTime
+
+  syncedAt    DateTime @default(now())
+
+  @@unique([siteId, page, query, startDate])
+  @@index([siteId, startDate])
+}
+
+/// A generated strategy report, stored so it can be reviewed later and diffed
+/// against the next run.
+model StrategyReport {
+  id          String   @id @default(cuid())
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  /// Optional link to the crawl the opportunity analysis was combined with.
+  crawlRunId  String?
+
+  summary     String
+  /// Briefs, declined items and data gaps as JSON. Shape is validated by
+  /// StrategicReportSchema on write.
+  briefs      Json
+  declined    Json
+  dataGaps    Json
+  /// Number of opportunities that fed the model.
+  opportunityCount Int @default(0)
+
+  createdAt   DateTime @default(now())
+
+  @@index([siteId, createdAt])
 }
 
 /// A single crawl of a site. Crawls are immutable snapshots so we can diff them.

@@ -49,8 +49,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { crawlRunId, origin } = await runAndSaveAudit(validated.data);
-    return NextResponse.json({ crawlRunId, origin }, { status: 201 });
+    const { crawlRunId, siteId, origin } = await runAndSaveAudit(validated.data);
+    return NextResponse.json({ crawlRunId, siteId, origin }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Audit failed";
     return NextResponse.json({ error: message }, { status: 500 });
