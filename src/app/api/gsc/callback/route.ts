@@ -2,51 +2,72 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { completeConnection, syncSite } from "@/lib/gsc/service";
+import { completeConnection, syncSite, exchangeCode, readConfig } from "@/lib/gsc/service";
 import { consumeOAuthState } from "@/lib/gsc/oauth-state";
 import { OAuthError } from "@/lib/gsc/oauth";
 import { safeEqual } from "@/lib/gsc/crypto";
 import { normalizeSiteUrl } from "@/lib/gsc/property-url";
+import { listSites, matchPropertyForOrigin, verifyAccess } from "@/lib/gsc/search-console";
 
 export const dynamic = "force-dynamic";
 
 const PropertySchema = z.string().min(1).max(2048);
 
 /**
+ * Redirect the user back to the app, carrying any failure in the query string.
+ *
+ * `NextResponse.redirect` only accepts real redirect statuses (301/302/303/
+ * 307/308). Passing an error status such as 400 or 403 throws a RangeError
+ * before the response is built — which is what turned every failure in this
+ * handler into an opaque 500. So we always redirect with 303 and carry the
+ * original status as a parameter the result page can read.
+ */
+function redirectTo(
+  origin: string,
+  params: Record<string, string | number | undefined>,
+  status: 303 = 303,
+): NextResponse {
+  const target = new URL("/gsc/connected", origin);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) target.searchParams.set(key, String(value));
+  }
+  return NextResponse.redirect(target, { status });
+}
+
+/**
  * OAuth callback.
  *
  * Verifies `state` against the httpOnly cookie before exchanging anything. If
- * the state does not match, the request did not originate from our own connect
- * flow and must be rejected outright.
+ * it does not match, the request did not originate from our own connect flow and
+ * must be rejected outright.
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const store = await cookies();
   const returnTo = store.get("gsc_return_to")?.value ?? "/";
   store.delete("gsc_return_to");
+  void returnTo;
 
-  function fail(message: string, status = 400): NextResponse {
-    return NextResponse.redirect(new URL(`/gsc/connected?error=${encodeURIComponent(message)}`, url.origin), {
-      status,
-    });
-  }
+  const fail = (message: string, status = 400) =>
+    redirectTo(url.origin, { error: message, status });
 
-  const error = url.searchParams.get("error");
-  if (error) {
+  const denied = url.searchParams.get("error");
+  if (denied) {
     return fail(
-      url.searchParams.get("error_description") ?? `Google returned: ${error}`,
+      url.searchParams.get("error_description") ?? `Google returned: ${denied}`,
     );
   }
 
   const code = url.searchParams.get("code");
   const returnedState = url.searchParams.get("state");
-  const property = url.searchParams.get("property");
 
-  if (!code || !returnedState) return fail("Google did not return an authorization code.");
+  if (!code || !returnedState) {
+    return fail("Google did not return an authorization code.");
+  }
 
   const stored = await consumeOAuthState();
   if (!stored) {
-    return fail("The connection expired or was already used. Start again from the site page.", 400);
+    return fail("The connection expired or was already used. Start again from the site page.");
   }
 
   // Constant-time compare so the state cannot be recovered by timing.
@@ -54,16 +75,66 @@ export async function GET(request: Request) {
     return fail("Security check failed: the request did not come from this app.", 403);
   }
 
-  const parsedProperty = PropertySchema.safeParse(property);
-  if (!parsedProperty.success) {
-    return fail("No Search Console property was selected.");
-  }
+  const site = await prisma.site.findUnique({
+    where: { id: stored.siteId },
+    select: { id: true, origin: true },
+  });
+  if (!site) return fail("This site no longer exists.");
 
   try {
-    const normalised = normalizeSiteUrl(parsedProperty.data);
+    // The property is NOT taken from the callback URL. Google redirects to the
+    // exact redirect URI registered in the console, with only the standard
+    // OAuth parameters — it will never echo a custom `property` param back.
+    // So we resolve it ourselves from the account that just consented.
+    let propertyUrl = url.searchParams.get("property");
+    let accessToken: string | null = null;
+    let refreshToken: string | undefined;
+
+    if (propertyUrl) {
+      const parsed = PropertySchema.safeParse(propertyUrl);
+      if (!parsed.success) return fail("No Search Console property was selected.");
+      propertyUrl = normalizeSiteUrl(parsed.data);
+    } else {
+      const config = readConfig();
+      const tokens = await exchangeCode(config, code);
+      accessToken = tokens.access_token;
+      refreshToken = tokens.refresh_token;
+
+      const sites = await listSites(tokens.access_token);
+      const match = matchPropertyForOrigin(sites, site.origin);
+
+      if (!match) {
+        return fail(
+          `The Google account you connected has no Search Console property for ` +
+            `${new URL(site.origin).hostname}. Add the property in Search Console, ` +
+            `or connect the account that owns it.`,
+          409,
+        );
+      }
+
+      propertyUrl = normalizeSiteUrl(match.siteUrl);
+    }
+
+    const readable = accessToken
+      ? await verifyAccess(accessToken, propertyUrl)
+      : true;
+    if (!readable) {
+      return fail(
+        `The connected Google account cannot read ${propertyUrl}. Check that it is ` +
+          "an owner or full user on that property.",
+        403,
+      );
+    }
+
+    // When we resolved the property ourselves we already hold a valid access
+    // token; re-exchanging the code would fail because codes are single-use.
     const { siteId } = await completeConnection({
       code,
-      propertyUrl: normalised,
+      propertyUrl,
+      // Hand the already-issued tokens over so they are not fetched twice.
+      tokens: accessToken && refreshToken
+        ? { accessToken, refreshToken }
+        : undefined,
     });
 
     // Sync immediately so the user lands on real data rather than an empty
@@ -73,20 +144,18 @@ export async function GET(request: Request) {
       await syncSite(siteId);
     } catch (syncError) {
       console.error("Initial Search Console sync failed:", syncError);
-      return NextResponse.redirect(
-        new URL(
-          `/gsc/connected?siteId=${siteId}&sync=failed`,
-          url.origin,
-        ),
-      );
+      return redirectTo(url.origin, { siteId, sync: "failed" });
     }
 
-    return NextResponse.redirect(
-      new URL(`/gsc/connected?siteId=${siteId}&sync=ok`, url.origin),
-    );
+    return redirectTo(url.origin, { siteId, sync: "ok" });
   } catch (caught) {
     const message =
-      caught instanceof OAuthError ? caught.message : "Could not complete the Search Console connection.";
+      caught instanceof OAuthError
+        ? caught.message
+        : caught instanceof Error
+          ? caught.message
+          : "Could not complete the Search Console connection.";
+
     console.error("OAuth callback failed:", caught);
     return fail(message, caught instanceof OAuthError ? 400 : 500);
   }

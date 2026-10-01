@@ -6,6 +6,7 @@ import {
   fetchUserEmail,
   readConfig,
   OAuthError,
+  type TokenResponse,
 } from "./oauth";
 import { fetchPerformance, listSites, verifyAccess, matchPropertyForOrigin } from "./search-console";
 import type { QueryPerformance } from "@/lib/intel/opportunities";
@@ -33,17 +34,32 @@ function tokenSecret(): string {
  *
  * The property is verified *before* anything is written, so a failed connect
  * leaves no half-initialised row behind.
+ *
+ * `tokens` lets the caller hand over tokens it already obtained. The callback
+ * needs that when it resolves the property itself, because an authorization
+ * code is single-use — re-exchanging it would fail.
  */
 export async function completeConnection(input: {
   code: string;
   propertyUrl: string;
   accountEmail?: string;
   fetchImpl?: typeof fetch;
+  tokens?: { accessToken: string; refreshToken: string };
 }): Promise<{ siteId: string; origin: string }> {
   const config = readConfig();
   const fetchImpl = input.fetchImpl ?? fetch;
 
-  const tokens = await exchangeCode(config, input.code, fetchImpl);
+  // Normalise to the same shape the exchange returns, so the rest of this
+  // function does not branch on where the tokens came from.
+  const tokens: TokenResponse = input.tokens
+    ? {
+        access_token: input.tokens.accessToken,
+        refresh_token: input.tokens.refreshToken,
+        // The caller already holds a live access token; treat it as fresh for an
+        // hour, which is Google's default lifetime.
+        expires_in: 3600,
+      }
+    : await exchangeCode(config, input.code, fetchImpl);
 
   // Google only returns a refresh token on first consent. Without it the
   // connection would work for an hour and then break with no way to recover.
@@ -415,3 +431,6 @@ export async function availableProperties(
     recommended: best?.siteUrl ?? null,
   };
 }
+// Re-exported so the OAuth callback can resolve the property without reaching
+// into the low-level OAuth module directly.
+export { exchangeCode, readConfig };
