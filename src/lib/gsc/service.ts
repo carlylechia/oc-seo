@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { encryptToken, decryptToken } from "./crypto";
+import { encryptToken, decryptToken, TokenEncryptionError } from "./crypto";
 import {
   exchangeCode,
   refreshAccessToken,
@@ -94,6 +94,32 @@ export async function completeConnection(input: {
 }
 
 /**
+ * The stored credential cannot be used and only reconnecting will fix it.
+ *
+ * Distinct from a generic failure because it changes what the user should do:
+ * retrying is pointless, and the UI should offer "Reconnect" rather than
+ * "Try again".
+ */
+export class ReauthenticationRequiredError extends Error {
+  constructor(
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "ReauthenticationRequiredError";
+  }
+}
+
+/** True when a failure means the user must reconnect rather than retry. */
+export function needsReauthentication(error: unknown): boolean {
+  return error instanceof ReauthenticationRequiredError;
+}
+
+/** Human-readable note shown on the connection panel. */
+export const RECONNECT_HINT =
+  "Your Google access was revoked or expired. Reconnect to resume syncing.";
+
+/**
  * Turn a property into a site origin.
  *
  * `sc-domain:example.com` becomes `https://example.com`; a URL-prefix property
@@ -114,7 +140,24 @@ export async function getAccessToken(
   const connection = await prisma.gscConnection.findUnique({ where: { siteId } });
   if (!connection) throw new OAuthError("No Search Console connection for this site.");
 
-  const refreshToken = decryptToken(connection.refreshTokenEnc, tokenSecret());
+  // A token that cannot be decrypted is almost always a stale row rather than
+  // a real attack: the secret was rotated, the row was written by an older
+  // version, or the OAuth grant was revoked. "Stored token is malformed" tells
+  // a user nothing and cannot be acted on, so translate it into the one thing
+  // they can actually do.
+  let refreshToken: string;
+  try {
+    refreshToken = decryptToken(connection.refreshTokenEnc, tokenSecret());
+  } catch (error) {
+    if (error instanceof TokenEncryptionError) {
+      throw new ReauthenticationRequiredError(
+        "This site's Search Console connection is no longer valid. " +
+          "Reconnect it to resume syncing.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 
   // Access tokens are short-lived and are not cached: the refresh exchange is
   // cheap, and the encrypted refresh token is the only credential persisted.
@@ -122,7 +165,24 @@ export async function getAccessToken(
   // the call, since a cached token would go stale silently if the clock drifted.
   void connection.expiresAt;
 
-  const tokens = await refreshAccessToken(readConfig(), refreshToken, fetchImpl);
+  let tokens;
+  try {
+    tokens = await refreshAccessToken(readConfig(), refreshToken, fetchImpl);
+  } catch (error) {
+    // Google returns 400 with `invalid_grant` when a refresh token has been
+    // revoked or has expired — including the 7-day expiry that applies while an
+    // OAuth app sits in "Testing" status. That is a reconnection problem, not a
+    // transient network failure, and retrying will not fix it.
+    const status = error instanceof OAuthError ? error.status : undefined;
+    if (status === 400 || status === 401) {
+      throw new ReauthenticationRequiredError(
+        "Google has revoked this site's Search Console access. " +
+          "Reconnect it to resume syncing.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 
   await prisma.gscConnection.update({
     where: { siteId },

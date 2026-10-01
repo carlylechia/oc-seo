@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { syncSite } from "@/lib/gsc/service";
+import { syncSite, needsReauthentication } from "@/lib/gsc/service";
 import { findOpportunities } from "@/lib/intel/opportunities";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +53,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Sync failed";
+    const requiresReconnect = needsReauthentication(error);
 
     // Record the failure so the UI can show it instead of silently going stale.
     await prisma.gscConnection.update({
@@ -60,6 +61,12 @@ export async function POST(request: Request) {
       data: { lastError: message.slice(0, 500) },
     });
 
-    return NextResponse.json({ error: message }, { status: 502 });
+    // 401 rather than 502: the request was fine, our credential is not. The
+    // client shows a "Reconnect" affordance instead of a retry button, because
+    // retrying a revoked grant never succeeds.
+    return NextResponse.json(
+      { error: message, requiresReconnect },
+      { status: requiresReconnect ? 401 : 502 },
+    );
   }
 }

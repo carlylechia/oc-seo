@@ -31,6 +31,9 @@ export function GscPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(lastError);
+  // Set when the last failure was a revoked credential. Retrying is pointless
+  // in that case, so the panel offers "Reconnect" instead of "Try again".
+  const [needsReconnect, setNeedsReconnect] = useState(false);
 
   async function sync() {
     setBusy(true);
@@ -48,9 +51,11 @@ export function GscPanel({
 
       if (!response.ok) {
         setError(data.error ?? "Sync failed.");
+        setNeedsReconnect(Boolean(data.requiresReconnect));
         return;
       }
 
+      setNeedsReconnect(false);
       setMessage(
         `Pulled ${data.rows.toLocaleString()} rows and found ${data.opportunityCount} opportunities.`,
       );
@@ -91,6 +96,13 @@ export function GscPanel({
 
       {connected ? (
         <>
+          {needsReconnect ? (
+            <p className="small tone-bad">
+              Your Google access has expired or been revoked. Reconnect to resume
+              syncing.
+            </p>
+          ) : null}
+
           <p className="small mono truncate" title={propertyUrl ?? undefined}>
             {propertyUrl}
           </p>
@@ -100,9 +112,20 @@ export function GscPanel({
           </p>
 
           <div className="gsc-actions">
-            <button className="button button-sm" onClick={sync} disabled={busy}>
-              {busy ? "Syncing…" : "Sync now"}
-            </button>
+            {needsReconnect ? (
+              // Retrying a revoked grant cannot succeed, so offer the only
+              // action that works.
+              <a
+                className="button button-sm"
+                href={`/api/gsc/connect?siteId=${encodeURIComponent(siteId)}`}
+              >
+                Reconnect Search Console
+              </a>
+            ) : (
+              <button className="button button-sm" onClick={sync} disabled={busy}>
+                {busy ? "Syncing…" : "Sync now"}
+              </button>
+            )}
             <button className="button button-sm button-ghost" onClick={disconnect} disabled={busy}>
               Disconnect
             </button>
