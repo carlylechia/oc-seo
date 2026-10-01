@@ -62,6 +62,70 @@ export type StrategicReport = z.infer<typeof StrategicReportSchema>;
 export const MAX_BRIEFS = 12;
 
 /**
+ * Turn an OpenAI error body into something a user can act on.
+ *
+ * Raw JSON in the UI tells the reader nothing about what to change. The cases
+ * worth naming are a retired or mistyped model, a bad key, and an exhausted
+ * quota — each has a different fix.
+ */
+export function explainOpenAiError(raw: string, model: string): string {
+  let message = raw.trim();
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "object" && parsed !== null) {
+      const error = (parsed as { error?: { message?: unknown } }).error;
+      if (error && typeof error.message === "string") {
+        message = error.message;
+      }
+    }
+  } catch {
+    // Not JSON; use the raw body.
+  }
+
+  const lower = message.toLowerCase();
+
+  if (lower.includes("unsupported parameter") && lower.includes("reasoning")) {
+    return (
+      `The configured model "${model}" does not support reasoning settings. ` +
+      `Set OPENAI_STRATEGY_MODEL to a reasoning model such as gpt-6.1-sol, ` +
+      `or unset it to use the default. (${message})`
+    );
+  }
+
+  if (
+    lower.includes("does not exist") ||
+    lower.includes("model_not_found") ||
+    lower.includes("retired") ||
+    lower.includes("deprecat")
+  ) {
+    return (
+      `The model "${model}" is not available on this API key. It may have been ` +
+      `retired or mistyped. gpt-6.1-sol is a safe default; gpt-6-luna is cheaper. (${message})`
+    );
+  }
+
+  if (lower.includes("api key")) {
+    return `OpenAI rejected the API key. Check OPENAI_API_KEY is current. (${message})`;
+  }
+
+  if (
+    lower.includes("insufficient_quota") ||
+    lower.includes("billing") ||
+    lower.includes("quota") ||
+    lower.includes("credit")
+  ) {
+    return `The OpenAI account has no remaining credit. Check billing at platform.openai.com. (${message})`;
+  }
+
+  if (lower.includes("rate limit") || lower.includes("429")) {
+    return `OpenAI rate-limited this request. Wait a moment and try again. (${message})`;
+  }
+
+  return message.slice(0, 400);
+}
+
+/**
  * Pull the text payload out of the OpenAI Responses API envelope.
  *
  * The API can return structured content or a convenience `output_text` field

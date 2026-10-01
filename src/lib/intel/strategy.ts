@@ -3,6 +3,7 @@ import {
   buildPrompt,
   normaliseReport,
   extractOutputText,
+  explainOpenAiError,
   MAX_BRIEFS,
   type StrategicReport,
 } from "./report";
@@ -16,7 +17,46 @@ import type { Opportunity } from "./opportunities";
  * say separate from the parts that talk to a network.
  */
 
-const MODEL = process.env.OPENAI_STRATEGY_MODEL ?? "gpt-4o";
+/**
+ * Default model for strategy generation.
+ *
+ * Deliberately NOT gpt-4o, which was retired in June 2026 and also never
+ * supported `reasoning.effort`. gpt-6.1-sol is the cost/capability balance
+ * OpenAI recommends for work of this shape; gpt-6-luna is much cheaper if you
+ * serve a lot of clients.
+ */
+const DEFAULT_MODEL = "gpt-6.1-sol";
+
+/** Reasoning effort used when the model supports it. */
+const DEFAULT_EFFORT = "medium";
+
+/**
+ * Model families that accept a `reasoning.effort` parameter.
+ *
+ * Sending it to a model that does not support it is a hard 400 from the API, not
+ * a warning — so the capability is detected from the model name rather than
+ * assumed. Matching is on the family prefix so it keeps working as new point
+ * releases ship (gpt-6.2-sol, o5-preview, …).
+ */
+const REASONING_MODEL_PREFIXES = ["gpt-6", "gpt-5", "o1", "o3", "o4", "o5"];
+
+export function supportsReasoningEffort(model: string): boolean {
+  const normalised = model.trim().toLowerCase();
+
+  // Match a family prefix only when it is followed by a real version boundary,
+  // so `gpt-6.1-sol` matches but a hypothetical `gpt-60` does not.
+  return REASONING_MODEL_PREFIXES.some((prefix) => {
+    if (!normalised.startsWith(prefix)) return false;
+
+    const next = normalised.charAt(prefix.length);
+    // `o1`/`o3` are followed by a hyphen or are the whole name; `gpt-6` is
+    // followed by a dot or hyphen. Anything else is a different model.
+    if (next === "") return true;
+    return next === "." || next === "-";
+  });
+}
+
+const MODEL = process.env.OPENAI_STRATEGY_MODEL ?? DEFAULT_MODEL;
 
 export const StrategicResponseSchema = z.object({
   summary: z.string(),
@@ -115,34 +155,37 @@ export async function generateStrategy(
     businessContext: options.businessContext,
   });
 
+  const body: Record<string, unknown> = {
+    model: MODEL,
+    input: prompt,
+    text: {
+      format: {
+        type: "json_schema",
+        name: JSON_SCHEMA.name,
+        strict: JSON_SCHEMA.strict,
+        schema: JSON_SCHEMA.schema,
+      },
+    },
+  };
+
+  // Only sent to models that accept it. This runs on a schedule or on demand,
+  // not per page view, so trading latency for analysis quality is worthwhile.
+  if (supportsReasoningEffort(MODEL)) {
+    body.reasoning = { effort: DEFAULT_EFFORT };
+  }
+
   const response = await fetchImpl("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
       authorization: `Bearer ${apiKey}`,
       "content-type": "application/json",
     },
-    body: JSON.stringify({
-      model: MODEL,
-      input: prompt,
-      text: {
-        format: {
-          type: "json_schema",
-          name: JSON_SCHEMA.name,
-          strict: JSON_SCHEMA.strict,
-          schema: JSON_SCHEMA.schema,
-        },
-      },
-      // Reasoning effort is tuned for analysis quality over latency. This runs
-      // on a schedule or on demand, not per page view.
-      reasoning: { effort: "medium" },
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(
-      `OpenAI request failed (${response.status}). ${detail.slice(0, 400)}`,
-    );
+    throw new Error(`OpenAI request failed (${response.status}). ${explainOpenAiError(detail, MODEL)}`);
   }
 
   const payload: unknown = await response.json();
