@@ -27,14 +27,16 @@ export default async function GscConnected({
     const isPermission = status === "403" || status === "409";
 
     // Split the "That account can only see: …" clause out so the list of
-    // properties renders as a list rather than buried in a paragraph.
-    const propertyListMatch = /can only see: (.+?)\.\s*Check/s.exec(error);
+    // properties renders as a list rather than buried in a paragraph. The
+    // lookahead keeps the following "Check that…" sentence intact — consuming
+    // it left a broken sentence starting with a lowercase "that".
+    const propertyListMatch = /That account can only see: (.+?)\.\s*(?=Check)/s.exec(error);
     const properties = propertyListMatch?.[1]
       ?.split(/,\s*/)
       .map((entry) => entry.trim())
       .filter(Boolean) ?? [];
     const headline = propertyListMatch
-      ? error.replace(/That account can only see:.+?\.\s*Check/s, "").trim()
+      ? error.replace(propertyListMatch[0], "").trim()
       : error;
 
     return (
