@@ -32,6 +32,10 @@ export interface SiteOverview {
     lastSyncAt: Date | null;
     lastError: string | null;
     note: string | null;
+    /** Consent now lives on the site, not the account. */
+    aiConsentGranted: boolean;
+    aiConsentAt: Date | null;
+    aiConsentBy: string | null;
   };
   /** How many query rows we hold, so the UI can warn about thin data. */
   queryRows: number;
@@ -41,13 +45,10 @@ export async function loadSiteOverview(siteId: string): Promise<SiteOverview | n
   const site = await prisma.site.findUnique({
     where: { id: siteId },
     include: {
-      gscConnection: {
+      propertyAccess: {
         select: {
           propertyUrl: true,
-          accountEmail: true,
-          lastSyncAt: true,
-          lastError: true,
-          note: true,
+          account: { select: { email: true, lastError: true } },
         },
       },
     },
@@ -70,16 +71,26 @@ export async function loadSiteOverview(siteId: string): Promise<SiteOverview | n
 
   const queryRows = await prisma.queryPerformance.count({ where: { siteId } });
 
+  // Last successful sync, so the panel can show recency without a second query.
+  const lastRun = await prisma.syncRun.findFirst({
+    where: { siteId, status: "COMPLETE" },
+    orderBy: { startedAt: "desc" },
+    select: { startedAt: true },
+  });
+
   return {
     site: { id: site.id, origin: site.origin, name: site.name },
     latestCrawl,
     gsc: {
-      connected: Boolean(site.gscConnection),
-      propertyUrl: site.gscConnection?.propertyUrl ?? null,
-      accountEmail: site.gscConnection?.accountEmail ?? null,
-      lastSyncAt: site.gscConnection?.lastSyncAt ?? null,
-      lastError: site.gscConnection?.lastError ?? null,
-      note: site.gscConnection?.note ?? null,
+      connected: Boolean(site.propertyAccess),
+      propertyUrl: site.propertyAccess?.propertyUrl ?? null,
+      accountEmail: site.propertyAccess?.account.email ?? null,
+      lastSyncAt: lastRun?.startedAt ?? null,
+      lastError: site.propertyAccess?.account.lastError ?? null,
+      note: site.syncNote,
+      aiConsentGranted: site.aiConsentGranted,
+      aiConsentAt: site.aiConsentAt,
+      aiConsentBy: site.aiConsentBy,
     },
     queryRows,
   };
@@ -180,7 +191,7 @@ export async function loadAllSites() {
         take: 1,
         select: { id: true, score: true, status: true, createdAt: true, pagesCrawled: true },
       },
-      gscConnection: { select: { lastSyncAt: true } },
+      propertyAccess: { select: { account: { select: { lastUsedAt: true } } } },
       _count: { select: { queryRows: true } },
     },
   });
@@ -190,8 +201,8 @@ export async function loadAllSites() {
     origin: site.origin,
     name: site.name,
     latestCrawl: site.crawlRuns[0] ?? null,
-    gscConnected: Boolean(site.gscConnection),
-    lastSyncAt: site.gscConnection?.lastSyncAt ?? null,
+    gscConnected: Boolean(site.propertyAccess),
+    lastSyncAt: site.propertyAccess?.account.lastUsedAt ?? null,
     queryRows: site._count.queryRows,
   }));
 }

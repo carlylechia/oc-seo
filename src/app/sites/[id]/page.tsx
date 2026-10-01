@@ -7,6 +7,7 @@ import {
 } from "@/lib/site/overview";
 import { loadSiteTrend, loadPageTrends, loadSyncHealth } from "@/lib/site/trend";
 import { loadLatestReport, loadConsentState } from "@/lib/intel/strategy-service";
+import { listAccounts } from "@/lib/gsc/service";
 import { parseStoredReport, type StoredReport } from "./report-schema";
 import { scoreBand } from "@/lib/audit/scoring";
 import { GscPanel } from "./gsc-panel";
@@ -160,6 +161,10 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
   const overview = await loadSiteOverview(id);
   if (!overview) notFound();
 
+  // Every Google account we hold, so the panel can offer attaching a property
+  // that is already authorised instead of running a fresh consent flow.
+  const accounts = await listAccounts();
+
   const findings = await loadCombinedFindings(id);
   const band = scoreBand(overview.latestCrawl?.score ?? 0);
 
@@ -234,6 +239,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
           lastSyncAt={overview.gsc.lastSyncAt ? overview.gsc.lastSyncAt.toISOString() : null}
           lastError={overview.gsc.lastError}
           note={overview.gsc.note}
+          accounts={accounts}
         />
       </div>
 

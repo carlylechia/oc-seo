@@ -8,17 +8,24 @@ import {
   OAuthError,
   type TokenResponse,
 } from "./oauth";
-import { fetchPerformance, listSites, verifyAccess, matchPropertyForOrigin } from "./search-console";
+import {
+  fetchPerformance,
+  listSites,
+  verifyAccess,
+  matchPropertyForOrigin,
+  type GscSite,
+} from "./search-console";
 import type { QueryPerformance } from "@/lib/intel/opportunities";
 
 /**
- * Search Console connection lifecycle.
+ * Search Console access, modelled as accounts holding properties.
  *
- * Responsibilities kept here rather than in the API routes so the same logic
- * serves both an interactive connect and a scheduled re-sync.
+ * The unit of OAuth is a Google *account*, not a property. One consent covers
+ * every property that login can read, which is what makes this usable for an
+ * agency: connect once, then link each client's property as it comes in,
+ * instead of running a consent flow per client.
  */
 
-/** Throw a clear configuration error rather than a confusing crypto failure. */
 function tokenSecret(): string {
   const secret = process.env.GSC_TOKEN_SECRET;
   if (!secret || secret.length < 16) {
@@ -27,86 +34,6 @@ function tokenSecret(): string {
     );
   }
   return secret;
-}
-
-/**
- * Complete an OAuth callback: exchange the code, verify the property, store.
- *
- * The property is verified *before* anything is written, so a failed connect
- * leaves no half-initialised row behind.
- *
- * `tokens` lets the caller hand over tokens it already obtained. The callback
- * needs that when it resolves the property itself, because an authorization
- * code is single-use — re-exchanging it would fail.
- */
-export async function completeConnection(input: {
-  code: string;
-  propertyUrl: string;
-  accountEmail?: string;
-  fetchImpl?: typeof fetch;
-  tokens?: { accessToken: string; refreshToken: string };
-}): Promise<{ siteId: string; origin: string }> {
-  const config = readConfig();
-  const fetchImpl = input.fetchImpl ?? fetch;
-
-  // Normalise to the same shape the exchange returns, so the rest of this
-  // function does not branch on where the tokens came from.
-  const tokens: TokenResponse = input.tokens
-    ? {
-        access_token: input.tokens.accessToken,
-        refresh_token: input.tokens.refreshToken,
-        // The caller already holds a live access token; treat it as fresh for an
-        // hour, which is Google's default lifetime.
-        expires_in: 3600,
-      }
-    : await exchangeCode(config, input.code, fetchImpl);
-
-  // Google only returns a refresh token on first consent. Without it the
-  // connection would work for an hour and then break with no way to recover.
-  if (!tokens.refresh_token) {
-    throw new OAuthError(
-      "Google did not return a refresh token. Revoke the app's access and " +
-        "reconnect so consent is granted again.",
-    );
-  }
-
-  const readable = await verifyAccess(tokens.access_token, input.propertyUrl, fetchImpl);
-  if (!readable) {
-    throw new OAuthError(
-      `The connected Google account cannot read ${input.propertyUrl}. ` +
-        "Check that the account is an owner or full user on that property.",
-    );
-  }
-
-  const email = input.accountEmail ?? (await fetchUserEmail(tokens.access_token, fetchImpl));
-  const origin = originFromProperty(input.propertyUrl);
-
-  const site = await prisma.site.upsert({
-    where: { origin },
-    create: { origin, name: new URL(origin).hostname },
-    update: {},
-  });
-
-  await prisma.gscConnection.upsert({
-    where: { siteId: site.id },
-    create: {
-      siteId: site.id,
-      propertyUrl: input.propertyUrl,
-      accountEmail: email ?? null,
-      refreshTokenEnc: encryptToken(tokens.refresh_token, tokenSecret()),
-      expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-      scopes: tokens.scope ?? null,
-    },
-    update: {
-      propertyUrl: input.propertyUrl,
-      accountEmail: email ?? null,
-      refreshTokenEnc: encryptToken(tokens.refresh_token, tokenSecret()),
-      expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-      lastError: null,
-    },
-  });
-
-  return { siteId: site.id, origin };
 }
 
 /**
@@ -131,7 +58,6 @@ export function needsReauthentication(error: unknown): boolean {
   return error instanceof ReauthenticationRequiredError;
 }
 
-/** Human-readable note shown on the connection panel. */
 export const RECONNECT_HINT =
   "Your Google access was revoked or expired. Reconnect to resume syncing.";
 
@@ -140,79 +66,207 @@ export const RECONNECT_HINT =
  *
  * `sc-domain:example.com` becomes `https://example.com`; a URL-prefix property
  * becomes its origin, which is how the audit layer identifies a site too.
+ *
+ * `www` is stripped so `www.example.com` and `example.com` resolve to the same
+ * site. Without that, linking a www-prefix property would create a second Site
+ * record for one website, splitting its crawl and performance history in two.
  */
 export function originFromProperty(propertyUrl: string): string {
   if (propertyUrl.startsWith("sc-domain:")) {
     return `https://${propertyUrl.slice("sc-domain:".length).toLowerCase()}`;
   }
-  return new URL(propertyUrl).origin.toLowerCase();
+
+  const url = new URL(propertyUrl);
+  url.protocol = "https:";
+  url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+  url.port = "";
+  url.pathname = "/";
+  url.search = "";
+  url.hash = "";
+
+  const serialised = url.toString();
+  return serialised.endsWith("/") ? serialised.slice(0, -1) : serialised;
 }
 
-/** Get a valid access token, refreshing if the cached one has expired. */
-export async function getAccessToken(
-  siteId: string,
+/**
+ * Record or update the Google account behind a successful consent.
+ *
+ * Keyed on email so reconnecting updates the existing row instead of piling up
+ * duplicate accounts for the same login.
+ */
+export async function upsertAccount(input: {
+  email: string;
+  tokens: TokenResponse;
+}): Promise<string> {
+  if (!input.tokens.refresh_token) {
+    throw new OAuthError(
+      "Google did not return a refresh token. Revoke the app's access and " +
+        "reconnect so consent is granted again.",
+    );
+  }
+
+  const account = await prisma.googleAccount.upsert({
+    where: { email: input.email },
+    create: {
+      email: input.email,
+      refreshTokenEnc: encryptToken(input.tokens.refresh_token, tokenSecret()),
+      expiresAt: new Date(Date.now() + input.tokens.expires_in * 1000),
+      scopes: input.tokens.scope ?? null,
+    },
+    update: {
+      refreshTokenEnc: encryptToken(input.tokens.refresh_token, tokenSecret()),
+      expiresAt: new Date(Date.now() + input.tokens.expires_in * 1000),
+      scopes: input.tokens.scope ?? null,
+      lastError: null,
+    },
+    select: { id: true },
+  });
+
+  return account.id;
+}
+
+/**
+ * Link a Search Console property to a local site.
+ *
+ * Verifies read access before writing, so a failed link leaves nothing behind.
+ */
+export async function linkProperty(input: {
+  accountId: string;
+  accessToken: string;
+  propertyUrl: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{ siteId: string; created: boolean }> {
+  const readable = await verifyAccess(
+    input.accessToken,
+    input.propertyUrl,
+    input.fetchImpl,
+  );
+  if (!readable) {
+    throw new OAuthError(
+      `The connected Google account cannot read ${input.propertyUrl}.`,
+    );
+  }
+
+  const origin = originFromProperty(input.propertyUrl);
+
+  const site = await prisma.site.upsert({
+    where: { origin },
+    create: { origin, name: new URL(origin).hostname },
+    update: {},
+    select: { id: true },
+  });
+
+  const existing = await prisma.propertyAccess.findUnique({
+    where: { siteId: site.id },
+    select: { id: true, accountId: true },
+  });
+
+  await prisma.propertyAccess.upsert({
+    where: { siteId: site.id },
+    create: {
+      siteId: site.id,
+      accountId: input.accountId,
+      propertyUrl: input.propertyUrl,
+    },
+    update: {
+      accountId: input.accountId,
+      propertyUrl: input.propertyUrl,
+    },
+  });
+
+  return { siteId: site.id, created: existing === null };
+}
+
+/**
+ * List the properties a connected account can read that are not yet linked.
+ *
+ * This is what turns the consent flow into an agency workflow: connect once,
+ * then pick from the properties already available rather than re-authorising.
+ */
+export async function listUnlinkedProperties(accountId: string): Promise<GscSite[]> {
+  const accessToken = await getAccountAccessToken(accountId);
+  const sites = await listSites(accessToken);
+
+  const linked = await prisma.propertyAccess.findMany({
+    where: { accountId },
+    select: { propertyUrl: true },
+  });
+
+  const linkedSet = new Set(linked.map((entry) => entry.propertyUrl.toLowerCase()));
+
+  return sites.filter((site) => !linkedSet.has(site.siteUrl.toLowerCase()));
+}
+
+/** Get a valid access token for a Google account, refreshing as needed. */
+export async function getAccountAccessToken(
+  accountId: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
-  const connection = await prisma.gscConnection.findUnique({ where: { siteId } });
-  if (!connection) throw new OAuthError("No Search Console connection for this site.");
+  const account = await prisma.googleAccount.findUnique({ where: { id: accountId } });
+  if (!account) throw new OAuthError("No connected Google account found.");
 
   // A token that cannot be decrypted is almost always a stale row rather than
-  // a real attack: the secret was rotated, the row was written by an older
-  // version, or the OAuth grant was revoked. "Stored token is malformed" tells
-  // a user nothing and cannot be acted on, so translate it into the one thing
-  // they can actually do.
+  // a real attack: the secret was rotated or the OAuth grant was revoked.
+  // "Stored token is malformed" tells a user nothing and cannot be acted on.
   let refreshToken: string;
   try {
-    refreshToken = decryptToken(connection.refreshTokenEnc, tokenSecret());
+    refreshToken = decryptToken(account.refreshTokenEnc, tokenSecret());
   } catch (error) {
     if (error instanceof TokenEncryptionError) {
       throw new ReauthenticationRequiredError(
-        "This site's Search Console connection is no longer valid. " +
-          "Reconnect it to resume syncing.",
+        "This Google account's connection is no longer valid. Reconnect it to resume syncing.",
         { cause: error },
       );
     }
     throw error;
   }
 
-  // Access tokens are short-lived and are not cached: the refresh exchange is
-  // cheap, and the encrypted refresh token is the only credential persisted.
-  // `expiresAt` is retained on the row for observability rather than to skip
-  // the call, since a cached token would go stale silently if the clock drifted.
-  void connection.expiresAt;
-
-  let tokens;
+  let tokens: TokenResponse;
   try {
     tokens = await refreshAccessToken(readConfig(), refreshToken, fetchImpl);
   } catch (error) {
     // Google returns 400 with `invalid_grant` when a refresh token has been
-    // revoked or has expired — including the 7-day expiry that applies while an
+    // revoked or expired — including the 7-day expiry that applies while an
     // OAuth app sits in "Testing" status. That is a reconnection problem, not a
     // transient network failure, and retrying will not fix it.
     const status = error instanceof OAuthError ? error.status : undefined;
     if (status === 400 || status === 401) {
       throw new ReauthenticationRequiredError(
-        "Google has revoked this site's Search Console access. " +
-          "Reconnect it to resume syncing.",
+        "Google has revoked this account's access. Reconnect it to resume syncing.",
         { cause: error },
       );
     }
     throw error;
   }
 
-  await prisma.gscConnection.update({
-    where: { siteId },
-    data: { expiresAt: new Date(Date.now() + tokens.expires_in * 1000) },
+  await prisma.googleAccount.update({
+    where: { id: accountId },
+    data: {
+      expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
+      lastUsedAt: new Date(),
+      lastError: null,
+    },
   });
 
   return tokens.access_token;
 }
 
+/** Access token for whichever account reaches a given site. */
+export async function getSiteAccessToken(
+  siteId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const access = await prisma.propertyAccess.findUnique({
+    where: { siteId },
+    select: { accountId: true },
+  });
+  if (!access) throw new OAuthError("This site is not connected to Search Console.");
+
+  return getAccountAccessToken(access.accountId, fetchImpl);
+}
+
 /**
- * Pull performance data for a connected site and store it.
- *
- * Storing the rows rather than only computing a report is what makes
- * "is this page improving?" answerable later.
+ * Pull performance data for a site and store it.
  *
  * Every run is recorded as a SyncRun. Without that, a silent failure is
  * indistinguishable from a site that stopped changing.
@@ -221,8 +275,11 @@ export async function syncSite(siteId: string, input?: {
   days?: number;
   fetchImpl?: typeof fetch;
 }): Promise<{ rows: number; opportunities: QueryPerformance[] }> {
-  const connection = await prisma.gscConnection.findUnique({ where: { siteId } });
-  if (!connection) throw new OAuthError("No Search Console connection for this site.");
+  const access = await prisma.propertyAccess.findUnique({
+    where: { siteId },
+    select: { accountId: true, propertyUrl: true },
+  });
+  if (!access) throw new OAuthError("This site is not connected to Search Console.");
 
   const fetchImpl = input?.fetchImpl ?? fetch;
   const end = new Date();
@@ -238,17 +295,15 @@ export async function syncSite(siteId: string, input?: {
   });
 
   try {
-    const accessToken = await getAccessToken(siteId, fetchImpl);
+    const accessToken = await getAccountAccessToken(access.accountId, fetchImpl);
 
     const rows = await fetchPerformance(
       accessToken,
-      connection.propertyUrl,
+      access.propertyUrl,
       { startDate: toApi(start), endDate: toApi(end) },
       { fetchImpl },
     );
 
-    // Upsert so a re-sync updates rather than duplicating. Chunked because
-    // Postgres caps the parameter count in a single statement.
     const chunkSize = 500;
     for (let i = 0; i < rows.length; i += chunkSize) {
       const chunk = rows.slice(i, i + chunkSize);
@@ -286,9 +341,16 @@ export async function syncSite(siteId: string, input?: {
       );
     }
 
-    // The time series. Each day of the window becomes one snapshot per page, so
-    // a later query can reconstruct history without hitting Google again.
     await writeSnapshots(siteId, rows, toApi(start), toApi(end));
+
+    // An empty result is a valid outcome, not a failure, but it needs a clear
+    // explanation: "0 rows" alone would read as a bug.
+    const note =
+      rows.length === 0
+        ? `Search Console returned no data for this property between ${toApi(start)} and ${toApi(end)}. ` +
+          `This is normal for a newly added property or a site with no impressions in the window. ` +
+          `Check that the property is the right one and that Performance → Queries shows data.`
+        : null;
 
     await prisma.$transaction([
       prisma.syncRun.update({
@@ -299,21 +361,7 @@ export async function syncSite(siteId: string, input?: {
           finishedAt: new Date(),
         },
       }),
-      prisma.gscConnection.update({
-        where: { siteId },
-        // An empty result is a valid outcome, not a failure, but it needs a
-        // clear explanation: "0 rows" alone would read as a bug.
-        data: {
-          lastSyncAt: new Date(),
-          lastError: null,
-          note:
-            rows.length === 0
-              ? `Search Console returned no data for this property between ${toApi(start)} and ${toApi(end)}. ` +
-                `This is normal for a newly added property or a site with no impressions in the window. ` +
-                `Check that the property is the right one and that Performance → Queries shows data.`
-              : null,
-        },
-      }),
+      prisma.site.update({ where: { id: siteId }, data: { syncNote: note } }),
     ]);
 
     return { rows: rows.length, opportunities: rows };
@@ -322,16 +370,24 @@ export async function syncSite(siteId: string, input?: {
 
     // Record the failure so the UI can show stale data as stale rather than
     // presenting old numbers as current.
-    await prisma.$transaction([
-      prisma.syncRun.update({
-        where: { id: syncRun.id },
-        data: { status: "FAILED", error: message.slice(0, 500), finishedAt: new Date() },
-      }),
-      prisma.gscConnection.update({
-        where: { siteId },
+    await prisma.syncRun.update({
+      where: { id: syncRun.id },
+      data: { status: "FAILED", error: message.slice(0, 500), finishedAt: new Date() },
+    });
+
+    // A revoked credential is recorded on the account, not the site, because
+    // the fix is to reconnect the login rather than the site.
+    if (needsReauthentication(error)) {
+      await prisma.googleAccount.updateMany({
+        where: { id: access.accountId },
         data: { lastError: message.slice(0, 500) },
-      }),
-    ]);
+      });
+    } else {
+      await prisma.site.update({
+        where: { id: siteId },
+        data: { syncNote: message.slice(0, 500) },
+      });
+    }
 
     throw error;
   }
@@ -344,9 +400,6 @@ export async function syncSite(siteId: string, input?: {
  * a day-by-day breakdown. Spreading a window total across each day in the
  * window is an approximation, not a measurement — it gives a usable shape for
  * trend detection without pretending to per-day truth.
- *
- * Replacing only the days this window covers means older history is preserved
- * when a shorter window is synced.
  */
 async function writeSnapshots(
   siteId: string,
@@ -364,9 +417,10 @@ async function writeSnapshots(
   }
   if (days.length === 0) return;
 
-  // Aggregate the window's rows per page once, then stamp that value on each
-  // day in the window.
-  const perPage = new Map<string, { clicks: number; impressions: number; weightedPosition: number; topQuery: string | null; topImpressions: number }>();
+  const perPage = new Map<
+    string,
+    { clicks: number; impressions: number; weightedPosition: number; topQuery: string | null; topImpressions: number }
+  >();
   for (const row of rows) {
     const entry = perPage.get(row.page) ?? {
       clicks: 0,
@@ -420,28 +474,88 @@ async function writeSnapshots(
   }
 }
 
-/** Remove a connection and the stored performance rows for that site. */
-export async function disconnectSite(siteId: string): Promise<void> {
+/** Remove a site's property link and its stored performance data. */
+export async function unlinkSite(siteId: string): Promise<void> {
   await prisma.$transaction([
-    prisma.gscConnection.deleteMany({ where: { siteId } }),
+    prisma.propertyAccess.deleteMany({ where: { siteId } }),
     prisma.queryPerformance.deleteMany({ where: { siteId } }),
+    prisma.pageSnapshot.deleteMany({ where: { siteId } }),
   ]);
 }
 
-/** Properties the given access token can read, with the best match flagged. */
-export async function availableProperties(
-  accessToken: string,
-  origin: string,
-  fetchImpl: typeof fetch = fetch,
-) {
-  const sites = await listSites(accessToken, fetchImpl);
-  const best = matchPropertyForOrigin(sites, origin);
+/**
+ * Remove a Google account and every property it was reaching.
+ *
+ * Used when reconnecting: stale links left behind would silently keep pointing
+ * at a credential that no longer exists.
+ */
+export async function removeAccount(accountId: string): Promise<void> {
+  const links = await prisma.propertyAccess.findMany({
+    where: { accountId },
+    select: { siteId: true },
+  });
+
+  await prisma.$transaction([
+    prisma.propertyAccess.deleteMany({ where: { accountId } }),
+    prisma.queryPerformance.deleteMany({ where: { siteId: { in: links.map((l) => l.siteId) } } }),
+    prisma.pageSnapshot.deleteMany({ where: { siteId: { in: links.map((l) => l.siteId) } } }),
+  ]);
+
+  await prisma.site.updateMany({
+    where: { id: { in: links.map((l) => l.siteId) } },
+    data: { syncNote: "Search Console access was removed. Reconnect to resume." },
+  });
+}
+
+/** Every connected Google account with the properties it reaches. */
+export async function listAccounts() {
+  const accounts = await prisma.googleAccount.findMany({
+    include: {
+      properties: {
+        select: {
+          siteId: true,
+          propertyUrl: true,
+          site: { select: { origin: true } },
+        },
+      },
+    },
+    orderBy: { connectedAt: "asc" },
+  });
+
+  return accounts.map((account) => ({
+    id: account.id,
+    email: account.email,
+    connectedAt: account.connectedAt,
+    lastUsedAt: account.lastUsedAt,
+    lastError: account.lastError,
+    properties: account.properties.map((property) => ({
+      siteId: property.siteId,
+      propertyUrl: property.propertyUrl,
+      origin: property.site.origin,
+    })),
+  }));
+}
+
+/** The account reaching a given site, if any. */
+export async function siteConnection(siteId: string) {
+  const access = await prisma.propertyAccess.findUnique({
+    where: { siteId },
+    include: {
+      account: {
+        select: { id: true, email: true, lastUsedAt: true, lastError: true },
+      },
+    },
+  });
+
+  if (!access) return null;
 
   return {
-    sites,
-    recommended: best?.siteUrl ?? null,
+    accountId: access.account.id,
+    email: access.account.email,
+    propertyUrl: access.propertyUrl,
+    lastSyncAt: null as Date | null,
+    lastError: access.account.lastError,
   };
 }
-// Re-exported so the OAuth callback can resolve the property without reaching
-// into the low-level OAuth module directly.
+
 export { exchangeCode, readConfig };

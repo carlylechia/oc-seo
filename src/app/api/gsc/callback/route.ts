@@ -2,12 +2,18 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { completeConnection, syncSite, exchangeCode, readConfig } from "@/lib/gsc/service";
+import {
+  upsertAccount,
+  linkProperty,
+  syncSite,
+  exchangeCode,
+  readConfig,
+} from "@/lib/gsc/service";
 import { consumeOAuthState } from "@/lib/gsc/oauth-state";
 import { OAuthError, fetchUserEmail } from "@/lib/gsc/oauth";
 import { safeEqual } from "@/lib/gsc/crypto";
 import { normalizeSiteUrl } from "@/lib/gsc/property-url";
-import { listSites, matchPropertyForOrigin, verifyAccess } from "@/lib/gsc/search-console";
+import { listSites, matchPropertyForOrigin } from "@/lib/gsc/search-console";
 
 export const dynamic = "force-dynamic";
 
@@ -85,31 +91,37 @@ export async function GET(request: Request) {
     // The property is NOT taken from the callback URL. Google redirects to the
     // exact redirect URI registered in the console, with only the standard
     // OAuth parameters — it will never echo a custom `property` param back.
-    // So we resolve it ourselves from the account that just consented.
-    let propertyUrl = url.searchParams.get("property");
-    let accessToken: string | null = null;
-    let refreshToken: string | undefined;
+    // So we exchange the code first, record the account, then resolve the
+    // property from what that account can read.
+    const config = readConfig();
+    const tokens = await exchangeCode(config, code);
 
-    if (propertyUrl) {
-      const parsed = PropertySchema.safeParse(propertyUrl);
+    const email = await fetchUserEmail(tokens.access_token);
+    if (!email) {
+      return fail("Google did not tell us which account authorised this. Try again.", 403);
+    }
+
+    // Recorded regardless of which property gets linked, so one consent covers
+    // every property this login can read.
+    const accountId = await upsertAccount({ email, tokens });
+
+    const explicit = url.searchParams.get("property");
+    let propertyUrl: string | null = null;
+
+    if (explicit) {
+      const parsed = PropertySchema.safeParse(explicit);
       if (!parsed.success) return fail("No Search Console property was selected.");
       propertyUrl = normalizeSiteUrl(parsed.data);
     } else {
-      const config = readConfig();
-      const tokens = await exchangeCode(config, code);
-      accessToken = tokens.access_token;
-      refreshToken = tokens.refresh_token;
-
-      const sites = await listSites(tokens.access_token);
-      const match = matchPropertyForOrigin(sites, site.origin);
+      const properties = await listSites(tokens.access_token);
+      const match = matchPropertyForOrigin(properties, site.origin);
 
       if (!match) {
         // The single most common cause is connecting the wrong Google account:
         // people have several, and the consent screen defaults to whichever is
         // signed in. So report *which* account connected and *what* it can
         // actually see — that turns "it failed" into an actionable fix.
-        const email = await fetchUserEmail(tokens.access_token);
-        const available = sites.map((entry) => entry.siteUrl);
+        const available = properties.map((entry) => entry.siteUrl);
 
         console.warn("No Search Console property matched", {
           site: site.origin,
@@ -123,7 +135,7 @@ export async function GET(request: Request) {
             : `That account can only see: ${available.join(", ")}.`;
 
         return fail(
-          `You connected as ${email ?? "an unidentified account"}, which has no ` +
+          `You connected as ${email}, which has no ` +
             `Search Console property for ${new URL(site.origin).hostname}. ${detail} ` +
             `Check that the domain is added in Search Console under that same ` +
             `account, or connect the account that owns it.`,
@@ -134,31 +146,15 @@ export async function GET(request: Request) {
       propertyUrl = normalizeSiteUrl(match.siteUrl);
     }
 
-    const readable = accessToken
-      ? await verifyAccess(accessToken, propertyUrl)
-      : true;
-    if (!readable) {
-      return fail(
-        `The connected Google account cannot read ${propertyUrl}. Check that it is ` +
-          "an owner or full user on that property.",
-        403,
-      );
-    }
-
-    // When we resolved the property ourselves we already hold a valid access
-    // token; re-exchanging the code would fail because codes are single-use.
-    const { siteId } = await completeConnection({
-      code,
+    const { siteId } = await linkProperty({
+      accountId,
+      accessToken: tokens.access_token,
       propertyUrl,
-      // Hand the already-issued tokens over so they are not fetched twice.
-      tokens: accessToken && refreshToken
-        ? { accessToken, refreshToken }
-        : undefined,
     });
 
     // Sync immediately so the user lands on real data rather than an empty
-    // screen. A failure here is non-fatal: the connection is valid, and the
-    // user can trigger another sync.
+    // screen. A failure here is non-fatal: the link is valid, and the user can
+    // trigger another sync.
     try {
       await syncSite(siteId);
     } catch (syncError) {
@@ -167,6 +163,7 @@ export async function GET(request: Request) {
     }
 
     return redirectTo(url.origin, { siteId, sync: "ok" });
+
   } catch (caught) {
     const message =
       caught instanceof OAuthError
@@ -188,9 +185,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
   }
 
-  const connection = await prisma.gscConnection.findUnique({
+  const connection = await prisma.propertyAccess.findUnique({
     where: { siteId: parsed.data.siteId },
-    select: { propertyUrl: true, accountEmail: true, lastSyncAt: true },
+    include: { account: { select: { email: true, lastUsedAt: true } } },
   });
 
   const rows = await prisma.queryPerformance.count({
@@ -200,8 +197,8 @@ export async function POST(request: Request) {
   return NextResponse.json({
     connected: Boolean(connection),
     propertyUrl: connection?.propertyUrl ?? null,
-    accountEmail: connection?.accountEmail ?? null,
-    lastSyncAt: connection?.lastSyncAt ?? null,
+    accountEmail: connection?.account.email ?? null,
+    lastSyncAt: connection?.account.lastUsedAt ?? null,
     rows,
   });
 }

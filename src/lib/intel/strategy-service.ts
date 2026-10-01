@@ -35,28 +35,30 @@ export class StrategyError extends Error {
   }
 }
 
-/** Read the current consent state for a site. */
+/**
+ * Read the current consent state for a site.
+ *
+ * Consent lives on the Site rather than on the Google account, because it is
+ * about *this site's* commercial data. A site can be reachable through more
+ * than one Google account and consent must gate all of them.
+ */
 export async function loadConsentState(
   siteId: string,
 ): Promise<ConsentState | null> {
-  const connection = await prisma.gscConnection.findUnique({
-    where: { siteId },
-    select: {
-      aiConsentGranted: true,
-      aiConsentAt: true,
-      aiConsentBy: true,
-    },
+  const site = await prisma.site.findUnique({
+    where: { id: siteId },
+    select: { aiConsentGranted: true, aiConsentAt: true, aiConsentBy: true },
   });
 
-  if (!connection) return null;
+  if (!site) return null;
 
   return {
-    granted: connection.aiConsentGranted,
-    grantedAt: connection.aiConsentAt,
-    grantedBy: connection.aiConsentBy,
+    granted: site.aiConsentGranted,
+    grantedAt: site.aiConsentAt,
+    grantedBy: site.aiConsentBy,
     // The version is not stored separately; a granted consent is only valid if
     // it was granted under the current wording, which is what we write.
-    version: connection.aiConsentGranted ? AI_CONSENT_VERSION : null,
+    version: site.aiConsentGranted ? AI_CONSENT_VERSION : null,
   };
 }
 
@@ -67,20 +69,17 @@ export async function setConsent(input: {
   /** Email of whoever is agreeing, for the record. */
   email: string;
 }): Promise<ConsentState> {
-  const connection = await prisma.gscConnection.findUnique({
-    where: { siteId: input.siteId },
+  const site = await prisma.site.findUnique({
+    where: { id: input.siteId },
     select: { id: true },
   });
 
-  if (!connection) {
-    throw new StrategyError(
-      "Connect Search Console before setting AI consent.",
-      "NO_DATA",
-    );
+  if (!site) {
+    throw new StrategyError("Unknown site.", "NO_DATA");
   }
 
-  await prisma.gscConnection.update({
-    where: { siteId: input.siteId },
+  await prisma.site.update({
+    where: { id: input.siteId },
     data: input.granted
       ? {
           aiConsentGranted: true,
@@ -88,7 +87,7 @@ export async function setConsent(input: {
           aiConsentBy: input.email,
         }
       : {
-          // Clear rather than set false: an un-re-revoked record could be
+          // Clear rather than set false: a stale revoked record could be
           // mistaken for a live consent if a future migration defaulted it back.
           aiConsentGranted: false,
           aiConsentAt: null,

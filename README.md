@@ -200,6 +200,44 @@ GSC_TOKEN_SECRET="$(openssl rand -base64 32)"
 
 Then click "Connect Search Console" on a site page.
 
+## Connecting many client sites
+
+**The unit of OAuth is a Google account, not a site.** One consent covers every
+Search Console property that login can read.
+
+```
+GoogleAccount (one refresh token)
+    └── PropertyAccess → many Sites
+```
+
+The obvious alternative — one connection per site — means re-running the
+consent flow for every client, which does not scale past a handful. Instead:
+connect once, then on each client's site page click **Attach property** and pick
+the account you already authorised. No new OAuth round trip.
+
+### Getting a client's domain into your account
+
+Two routes, and they are not equivalent.
+
+**Recommended — the client adds you as a user.** They add their own domain to
+their Search Console, then add your Google account as a **Full** user. They keep
+visibility of their own data, can see what you are doing, and can revoke you.
+
+**Alternative — you verify their domain yourself.** You add their domain to your
+own Search Console and verify by DNS TXT. This works with no code changes, but
+the client cannot see their own data, and if they leave you are holding their
+property.
+
+Prefer the first. The cost is one favour-request per client; the second costs
+trust.
+
+### Limits
+
+No hard cap on sites per account in the code. Practical constraints are the
+hosting database and the nightly sync window, not the schema.
+
+---
+
 ## Security posture
 
 - **Read-only.** `webmasters.readonly` is the only Search Console scope that

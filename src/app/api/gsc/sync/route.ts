@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
   const { siteId, days } = parsed.data;
 
-  const connection = await prisma.gscConnection.findUnique({
+  const connection = await prisma.propertyAccess.findUnique({
     where: { siteId },
     select: { id: true },
   });
@@ -55,15 +55,12 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "Sync failed";
     const requiresReconnect = needsReauthentication(error);
 
-    // Record the failure so the UI can show it instead of silently going stale.
-    await prisma.gscConnection.update({
-      where: { siteId },
-      data: { lastError: message.slice(0, 500) },
-    });
-
     // 401 rather than 502: the request was fine, our credential is not. The
     // client shows a "Reconnect" affordance instead of a retry button, because
     // retrying a revoked grant never succeeds.
+    //
+    // No separate error row is written here — syncSite already records the
+    // failure on the account or the site, whichever owns the problem.
     return NextResponse.json(
       { error: message, requiresReconnect },
       { status: requiresReconnect ? 401 : 502 },

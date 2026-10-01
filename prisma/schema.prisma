@@ -23,56 +23,80 @@ model Site {
 
   crawlRuns   CrawlRun[]
   targets     TargetKeyword[]
-  gscConnection GscConnection?
+  /// How this site's Search Console data is reached, if at all.
+  propertyAccess PropertyAccess?
   /// Named `queryRows` because Prisma derives the delegate name from the model
   /// and this reads better at the call site than `queryPerformance`.
   queryRows   QueryPerformance[]
   strategyReports StrategyReport[]
   syncRuns    SyncRun[]
   pageSnapshots PageSnapshot[]
-}
-
-/// OAuth connection to a verified Search Console property.
-///
-/// Refresh tokens are encrypted at rest with GSC_TOKEN_SECRET. Search Console
-/// grants no scope that identifies the property itself, so the user picks the
-/// property explicitly and we verify access against the sites list before
-/// storing it.
-model GscConnection {
-  id          String   @id @default(cuid())
-  siteId      String   @unique
-  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
-
-  /// Search Console site URL, e.g. "sc-domain:techiadigital.com" or an
-  /// "https://" URL-prefix property.
-  propertyUrl String
-  /// Email of the Google account that granted access.
-  accountEmail String?
-
-  /// AES-256-GCM ciphertext. Never store the refresh token in plaintext.
-  refreshTokenEnc String
-  /// Expiry of the current access token, ISO-8601.
-  expiresAt       DateTime
-
-  scopes      String?
-  connectedAt DateTime @default(now())
-  lastSyncAt  DateTime?
-  lastError   String?
-  /// A successful sync that needs explaining, e.g. a window with no data.
-  /// Distinct from `lastError`: nothing went wrong, but the user should know
-  /// why the numbers are empty rather than assume the tool is broken.
-  note        String?
 
   /// Explicit consent to send this site's query and page data to an AI
-  /// provider when generating a strategy report. Defaults to false: consent is
-  /// never implied by connecting, because an agency's clients' search data is
-  /// their confidential commercial information.
+  /// provider when generating a strategy report.
+  ///
+  /// Lives on Site rather than on the Google account because consent is about
+  /// *this site's* commercial data. A site can be reachable through more than
+  /// one Google account, and consent must gate all of them.
+  ///
+  /// Defaults to false: consent is never implied by connecting, because an
+  /// agency's clients' search data is their confidential information.
   aiConsentGranted Boolean  @default(false)
   aiConsentAt      DateTime?
-  /// Email of whoever granted it, for the record.
+  /// Whoever granted it, for the record.
   aiConsentBy      String?
 
-  @@index([siteId])
+  /// A successful sync that needs explaining, e.g. a window with no data.
+  /// Distinct from an error: nothing went wrong, but the user should know why
+  /// the numbers are empty rather than assume the tool is broken.
+  syncNote        String?
+}
+
+/// A verified Google account whose Search Console access we hold.
+///
+/// This is the unit of OAuth. One consent covers every property that account
+/// can read, which is what makes the tool usable for an agency: connect once,
+/// then link each client's property as you go, rather than re-running the
+/// consent flow per client.
+model GoogleAccount {
+  id        String @id @default(cuid())
+  /// The Google account's email. Unique so reconnecting updates in place
+  /// instead of accumulating duplicate rows for the same login.
+  email     String @unique
+
+  /// AES-256-GCM ciphertext. The only credential we persist.
+  refreshTokenEnc String
+  /// Expiry of the access token last obtained, for observability.
+  expiresAt       DateTime
+  scopes          String?
+
+  connectedAt DateTime @default(now())
+  lastUsedAt  DateTime?
+  lastError   String?
+
+  /// Properties this account can read that we have linked to a site.
+  properties PropertyAccess[]
+}
+
+/// A Search Console property linked to a local site.
+///
+/// The join between "what the Google account can read" and "which website in
+/// our tool is it". A site has at most one property, so the site is the natural
+/// identity for its performance data.
+model PropertyAccess {
+  id          String @id @default(cuid())
+  accountId   String
+  account     GoogleAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  siteId      String
+  site        Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  /// "sc-domain:example.com" or a URL-prefix property.
+  propertyUrl String
+  grantedAt   DateTime @default(now())
+
+  @@unique([siteId])
+  @@unique([accountId, propertyUrl])
+  @@index([accountId])
 }
 
 /// Search Console performance rows, normalised per page+query.

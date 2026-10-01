@@ -16,7 +16,7 @@ import { loadSyncHealth } from "../src/lib/site/trend";
 
 async function main() {
   const sites = await prisma.site.findMany({
-    where: { gscConnection: { isNot: null } },
+    where: { propertyAccess: { isNot: null } },
     select: { id: true, origin: true },
   });
 

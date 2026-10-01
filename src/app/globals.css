@@ -645,6 +645,28 @@ a:hover {
   flex-wrap: wrap;
 }
 
+/* Attaching an already-authorised account to a site — the agency path, where
+   one Google consent covers many client properties. */
+.attach-block {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.attach-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+}
+
+.attach-row .truncate {
+  min-width: 0;
+}
+
 .button-sm {
   padding: 9px 15px;
   font-size: 13.5px;
