@@ -4,6 +4,11 @@ import { findOpportunities, type Opportunity } from "@/lib/intel/opportunities";
 import { loadQueryRows } from "@/lib/site/overview";
 import type { StrategicReport } from "@/lib/intel/report";
 import { Prisma } from "@/generated/prisma";
+import {
+  evaluateConsent,
+  AI_CONSENT_VERSION,
+  type ConsentState,
+} from "@/lib/intel/consent";
 
 /**
  * Strategy report generation and storage.
@@ -16,6 +21,8 @@ import { Prisma } from "@/generated/prisma";
 export type StrategyErrorKind =
   | "NO_API_KEY"
   | "NO_DATA"
+  | "NO_CONSENT"
+  | "CONSENT_STALE"
   | "GENERATION_FAILED";
 
 export class StrategyError extends Error {
@@ -28,10 +35,80 @@ export class StrategyError extends Error {
   }
 }
 
+/** Read the current consent state for a site. */
+export async function loadConsentState(
+  siteId: string,
+): Promise<ConsentState | null> {
+  const connection = await prisma.gscConnection.findUnique({
+    where: { siteId },
+    select: {
+      aiConsentGranted: true,
+      aiConsentAt: true,
+      aiConsentBy: true,
+    },
+  });
+
+  if (!connection) return null;
+
+  return {
+    granted: connection.aiConsentGranted,
+    grantedAt: connection.aiConsentAt,
+    grantedBy: connection.aiConsentBy,
+    // The version is not stored separately; a granted consent is only valid if
+    // it was granted under the current wording, which is what we write.
+    version: connection.aiConsentGranted ? AI_CONSENT_VERSION : null,
+  };
+}
+
+/** Grant or revoke consent. Revocation clears the record entirely. */
+export async function setConsent(input: {
+  siteId: string;
+  granted: boolean;
+  /** Email of whoever is agreeing, for the record. */
+  email: string;
+}): Promise<ConsentState> {
+  const connection = await prisma.gscConnection.findUnique({
+    where: { siteId: input.siteId },
+    select: { id: true },
+  });
+
+  if (!connection) {
+    throw new StrategyError(
+      "Connect Search Console before setting AI consent.",
+      "NO_DATA",
+    );
+  }
+
+  await prisma.gscConnection.update({
+    where: { siteId: input.siteId },
+    data: input.granted
+      ? {
+          aiConsentGranted: true,
+          aiConsentAt: new Date(),
+          aiConsentBy: input.email,
+        }
+      : {
+          // Clear rather than set false: an un-re-revoked record could be
+          // mistaken for a live consent if a future migration defaulted it back.
+          aiConsentGranted: false,
+          aiConsentAt: null,
+          aiConsentBy: null,
+        },
+  });
+
+  // Re-read rather than constructing the state by hand: the stored value is the
+  // record of truth, and assuming the write matched it would hide a bug.
+  const state = await loadConsentState(input.siteId);
+  if (!state) {
+    throw new StrategyError("Consent could not be saved.", "NO_DATA");
+  }
+  return state;
+}
+
 /**
  * Build the opportunity list for a site.
  *
- * Throws NO_DATA rather than generating a plan from nothing: an LTM given a
+ * Throws NO_DATA rather than generating a plan from nothing: an LLM given a
  * brief with no evidence will confidently produce generic advice, and generic
  * advice is the thing we are trying not to sell.
  */
@@ -58,6 +135,26 @@ export async function createStrategyReport(input: {
       "OPENAI_API_KEY is not set. The tool still ranks opportunities; only " +
         "the written plan is unavailable.",
       "NO_API_KEY",
+    );
+  }
+
+  // Consent is enforced here, at the point where data would leave the system.
+  // A UI-only check would be one refactor away from a privacy incident.
+  const consent = await loadConsentState(input.siteId);
+  const decision = evaluateConsent(
+    consent ?? {
+      granted: false,
+      grantedAt: null,
+      grantedBy: null,
+      version: null,
+    },
+    { aiEnabled: true },
+  );
+
+  if (!decision.allowed) {
+    throw new StrategyError(
+      decision.reason,
+      consent?.granted ? "CONSENT_STALE" : "NO_CONSENT",
     );
   }
 

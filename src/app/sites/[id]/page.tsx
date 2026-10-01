@@ -6,10 +6,11 @@ import {
   type CombinedFinding,
 } from "@/lib/site/overview";
 import { loadSiteTrend, loadPageTrends, loadSyncHealth } from "@/lib/site/trend";
-import { loadLatestReport } from "@/lib/intel/strategy-service";
+import { loadLatestReport, loadConsentState } from "@/lib/intel/strategy-service";
 import { parseStoredReport, type StoredReport } from "./report-schema";
 import { scoreBand } from "@/lib/audit/scoring";
 import { GscPanel } from "./gsc-panel";
+import { ConsentPanel } from "./consent-panel";
 import {
   TrendCard,
   PageTrendBadge,
@@ -166,10 +167,11 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
 
   // Trend, staleness and the stored report are independent of the findings, so
   // load them together rather than in sequence.
-  const [siteTrend, syncHealth, storedReportRow] = await Promise.all([
+  const [siteTrend, syncHealth, storedReportRow, consent] = await Promise.all([
     loadSiteTrend(id),
     loadSyncHealth(id),
     loadLatestReport(id),
+    loadConsentState(id),
   ]);
 
   const storedReport = storedReportRow ? parseStoredReport(storedReportRow) : null;
@@ -249,9 +251,18 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
         siteId={overview.site.id}
         hasApiKey={Boolean(process.env.OPENAI_API_KEY)}
         hasReport={Boolean(storedReport)}
+        hasConsent={consent?.granted === true}
       />
 
       {storedReport ? <StrategyReport report={storedReport} /> : null}
+
+      <ConsentPanel
+        siteId={overview.site.id}
+        connected={overview.gsc.connected}
+        granted={consent?.granted === true}
+        grantedAt={consent?.grantedAt ? consent.grantedAt.toISOString() : null}
+        accountEmail={overview.gsc.accountEmail}
+      />
 
       <section className="findings">
         <h3 className="section-title">What to do next</h3>

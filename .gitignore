@@ -6,3 +6,6 @@ node_modules
 next-env.d.ts
 .DS_Store
 /src/generated
+
+# Local env overrides (Next.js loads .env.local after .env)
+.env.local

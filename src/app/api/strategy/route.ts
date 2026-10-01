@@ -5,8 +5,10 @@ import {
   createStrategyReport,
   loadLatestReport,
   loadReportHistory,
+  loadConsentState,
   StrategyError,
 } from "@/lib/intel/strategy-service";
+import { AI_CONSENT_DISCLOSURE } from "@/lib/intel/consent";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -25,14 +27,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
   }
 
-  const [latest, history] = await Promise.all([
+  const [latest, history, consent] = await Promise.all([
     loadLatestReport(siteId),
     loadReportHistory(siteId),
+    loadConsentState(siteId),
   ]);
 
   return NextResponse.json({
     report: latest,
     history,
+    consent,
+    disclosure: AI_CONSENT_DISCLOSURE,
     apiKeyConfigured: Boolean(process.env.OPENAI_API_KEY),
   });
 }
@@ -55,7 +60,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ id, report }, { status: 201 });
   } catch (error) {
     if (error instanceof StrategyError) {
-      const status = error.kind === "NO_DATA" ? 409 : 503;
+      // Consent failures are a 403: the request is well-formed but we are not
+      // permitted to process the data it implies. Distinct from NO_DATA (409)
+      // so the UI can show the disclosure rather than a generic error.
+      const status =
+        error.kind === "NO_CONSENT" || error.kind === "CONSENT_STALE"
+          ? 403
+          : error.kind === "NO_DATA"
+            ? 409
+            : 503;
+
       return NextResponse.json(
         { error: error.message, kind: error.kind },
         { status },

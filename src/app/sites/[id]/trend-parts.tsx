@@ -156,14 +156,20 @@ export function GenerateStrategyButton({
   siteId,
   hasApiKey,
   hasReport,
+  hasConsent,
 }: {
   siteId: string;
   hasApiKey: boolean;
   hasReport: boolean;
+  hasConsent: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Consent gates this. Surfacing the reason rather than a disabled button is
+  // the difference between "something is wrong" and "here is what to do".
+  const blocked = !hasApiKey || !hasConsent;
 
   async function generate() {
     setBusy(true);
@@ -193,12 +199,7 @@ export function GenerateStrategyButton({
 
   return (
     <div className="strategy-actions">
-      <button
-        className="button"
-        onClick={generate}
-        disabled={busy || !hasApiKey}
-        title={hasApiKey ? undefined : "Set OPENAI_API_KEY to generate a written plan"}
-      >
+      <button className="button" onClick={generate} disabled={busy || blocked}>
         {busy
           ? "Writing plan…"
           : hasReport
@@ -210,6 +211,11 @@ export function GenerateStrategyButton({
         <p className="small muted">
           Add <code className="inline">OPENAI_API_KEY</code> to generate the written
           plan. The ranked opportunities above are computed without it.
+        </p>
+      ) : !hasConsent ? (
+        <p className="small muted">
+          Grant AI processing consent below to enable the written plan. The ranked
+          opportunities are computed locally and are unaffected.
         </p>
       ) : null}
 

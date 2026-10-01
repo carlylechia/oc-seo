@@ -59,6 +59,15 @@ model GscConnection {
   lastSyncAt  DateTime?
   lastError   String?
 
+  /// Explicit consent to send this site's query and page data to an AI
+  /// provider when generating a strategy report. Defaults to false: consent is
+  /// never implied by connecting, because an agency's clients' search data is
+  /// their confidential commercial information.
+  aiConsentGranted Boolean  @default(false)
+  aiConsentAt      DateTime?
+  /// Email of whoever granted it, for the record.
+  aiConsentBy      String?
+
   @@index([siteId])
 }
 
