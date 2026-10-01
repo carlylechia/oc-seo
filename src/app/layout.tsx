@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,6 +27,9 @@ export default function RootLayout({
               Built for <a href="https://techiadigital.com">Techiadigital</a>.{" "}
               Reports describe issues we can verify from the page source; they
               are not a guarantee of search rankings.
+            </p>
+            <p className="footer-links">
+              <Link href="/legal/terms">Terms</Link> · <Link href="/legal/privacy">Privacy</Link>
             </p>
           </footer>
         </div>

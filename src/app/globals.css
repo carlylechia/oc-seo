@@ -926,6 +926,47 @@ a:hover {
   margin-bottom: 7px;
 }
 
+/* ---------- legal pages ---------- */
+
+.legal-doc {
+  max-width: 78ch;
+  line-height: 1.7;
+}
+
+.legal-updated {
+  color: var(--muted);
+  font-size: 13.5px;
+  margin: 0 0 26px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.legal-section {
+  margin-bottom: 30px;
+}
+
+.legal-section h3 {
+  font-size: 16px;
+  margin: 0 0 11px;
+}
+
+.legal-section p {
+  margin: 0 0 11px;
+  font-size: 14.5px;
+  color: #c9cfdb;
+}
+
+.legal-section ul {
+  margin: 0 0 11px;
+  padding-left: 22px;
+  color: #c9cfdb;
+  font-size: 14.5px;
+}
+
+.legal-section li {
+  margin-bottom: 7px;
+}
+
 .progress-note {
   color: var(--muted);
   font-size: 14px;
@@ -938,6 +979,15 @@ footer.site-footer {
   padding: 22px 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+footer.site-footer p {
+  margin: 0 0 6px;
+}
+
+.footer-links {
+  display: flex;
+  gap: 10px;
 }
 
 code.inline {
