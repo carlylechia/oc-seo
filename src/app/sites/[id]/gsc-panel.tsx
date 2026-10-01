@@ -10,6 +10,8 @@ interface Props {
   accountEmail: string | null;
   lastSyncAt: string | null;
   lastError: string | null;
+  /** A successful sync that needs explaining, e.g. a window with no data. */
+  note: string | null;
 }
 
 /**
@@ -26,6 +28,7 @@ export function GscPanel({
   accountEmail,
   lastSyncAt,
   lastError,
+  note,
 }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -107,6 +110,8 @@ export function GscPanel({
             {propertyUrl}
           </p>
           {accountEmail ? <p className="small muted">{accountEmail}</p> : null}
+          {note ? <p className="small sync-note">ⓘ {note}</p> : null}
+
           <p className="small muted">
             {lastSyncAt ? `Last synced ${new Date(lastSyncAt).toLocaleString()}` : "Not synced yet"}
           </p>

@@ -233,6 +233,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
           accountEmail={overview.gsc.accountEmail}
           lastSyncAt={overview.gsc.lastSyncAt ? overview.gsc.lastSyncAt.toISOString() : null}
           lastError={overview.gsc.lastError}
+          note={overview.gsc.note}
         />
       </div>
 

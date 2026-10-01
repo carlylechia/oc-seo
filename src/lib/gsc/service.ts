@@ -301,7 +301,18 @@ export async function syncSite(siteId: string, input?: {
       }),
       prisma.gscConnection.update({
         where: { siteId },
-        data: { lastSyncAt: new Date(), lastError: null },
+        // An empty result is a valid outcome, not a failure, but it needs a
+        // clear explanation: "0 rows" alone would read as a bug.
+        data: {
+          lastSyncAt: new Date(),
+          lastError: null,
+          note:
+            rows.length === 0
+              ? `Search Console returned no data for this property between ${toApi(start)} and ${toApi(end)}. ` +
+                `This is normal for a newly added property or a site with no impressions in the window. ` +
+                `Check that the property is the right one and that Performance → Queries shows data.`
+              : null,
+        },
       }),
     ]);
 

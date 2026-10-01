@@ -31,6 +31,7 @@ export interface SiteOverview {
     accountEmail: string | null;
     lastSyncAt: Date | null;
     lastError: string | null;
+    note: string | null;
   };
   /** How many query rows we hold, so the UI can warn about thin data. */
   queryRows: number;
@@ -46,6 +47,7 @@ export async function loadSiteOverview(siteId: string): Promise<SiteOverview | n
           accountEmail: true,
           lastSyncAt: true,
           lastError: true,
+          note: true,
         },
       },
     },
@@ -77,6 +79,7 @@ export async function loadSiteOverview(siteId: string): Promise<SiteOverview | n
       accountEmail: site.gscConnection?.accountEmail ?? null,
       lastSyncAt: site.gscConnection?.lastSyncAt ?? null,
       lastError: site.gscConnection?.lastError ?? null,
+      note: site.gscConnection?.note ?? null,
     },
     queryRows,
   };

@@ -58,6 +58,10 @@ model GscConnection {
   connectedAt DateTime @default(now())
   lastSyncAt  DateTime?
   lastError   String?
+  /// A successful sync that needs explaining, e.g. a window with no data.
+  /// Distinct from `lastError`: nothing went wrong, but the user should know
+  /// why the numbers are empty rather than assume the tool is broken.
+  note        String?
 
   /// Explicit consent to send this site's query and page data to an AI
   /// provider when generating a strategy report. Defaults to false: consent is

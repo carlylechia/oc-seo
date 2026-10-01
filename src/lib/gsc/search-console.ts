@@ -189,13 +189,34 @@ export async function fetchPerformance(
     }
 
     // The API wraps rows in an envelope; normaliseGscRows wants the array.
-    if (typeof envelope !== "object" || envelope === null || !Array.isArray(envelope.rows)) {
-      // A shape error is only actionable if you can see what actually arrived.
+    //
+    // A payload of {"responseAggregationType":"..."} with no `rows` key is NOT
+    // an error: it is what Search Console returns when the property has no data
+    // for the requested window. That is common for a newly added property or a
+    // low-traffic site. Treat it as an empty result so a quiet site reports
+    // "no data yet" instead of failing.
+    if (typeof envelope !== "object" || envelope === null) {
       throw new Error(
         `Unexpected Search Analytics response shape. Received: ${JSON.stringify(
           payload,
         ).slice(0, 300)}`,
       );
+    }
+
+    if (!Array.isArray(envelope.rows)) {
+      const aggregation = (envelope as { responseAggregationType?: unknown })
+        .responseAggregationType;
+
+      // Anything other than the known no-data shape is still unexpected.
+      if (typeof aggregation !== "string") {
+        throw new Error(
+          `Unexpected Search Analytics response shape. Received: ${JSON.stringify(
+            payload,
+          ).slice(0, 300)}`,
+        );
+      }
+
+      return collected; // no rows in this window
     }
 
     // `sc-domain:` properties have no scheme; resolve relative page paths

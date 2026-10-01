@@ -45,6 +45,53 @@ describe("fetchPerformance error reporting", () => {
     ).rejects.toThrow(/INVALID_ARGUMENT: Invalid dimension specified/);
   });
 
+  it("treats a no-data payload as an empty result, not an error", async () => {
+    // This is the exact response Search Console returns when a property has no
+    // data for the window: an aggregation hint and no rows key. Treating it as
+    // a shape error made a valid, quiet property look broken.
+    const fetchImpl = async () =>
+      new Response(JSON.stringify({ responseAggregationType: "byPage" }), { status: 200 });
+
+    await expect(
+      fetchPerformance("token", "sc-domain:x.com", window, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it("handles the byProperty variant too", async () => {
+    const fetchImpl = async () =>
+      new Response(JSON.stringify({ responseAggregationType: "byProperty" }), { status: 200 });
+
+    await expect(
+      fetchPerformance("token", "sc-domain:x.com", window, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it("still throws when the payload is not a recognised shape", async () => {
+    // A missing rows key is only "no data" when the aggregation hint is present.
+    const fetchImpl = async () => new Response(JSON.stringify({ foo: "bar" }), { status: 200 });
+
+    await expect(
+      fetchPerformance("token", "sc-domain:x.com", window, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow(/Unexpected Search Analytics response shape/);
+  });
+
+  it("still accepts a normal empty rows array", async () => {
+    const fetchImpl = async () =>
+      new Response(JSON.stringify({ rows: [] }), { status: 200 });
+
+    await expect(
+      fetchPerformance("token", "sc-domain:x.com", window, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).resolves.toEqual([]);
+  });
+
   it("includes the received payload when the shape is genuinely wrong", async () => {
     const fetchImpl = async () => new Response(JSON.stringify({ something: "else" }), { status: 200 });
 
