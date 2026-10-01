@@ -52,6 +52,30 @@ export async function listSites(
   return GscSitesResponseSchema.parse(payload).siteEntry;
 }
 
+/** Pull a human-readable message out of a Google API error body. */
+export function describeGoogleError(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "(no detail returned)";
+
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (typeof parsed === "object" && parsed !== null) {
+      const error = (parsed as { error?: unknown }).error ?? parsed;
+      if (typeof error === "object" && error !== null) {
+        const message = (error as { message?: unknown }).message;
+        const status = (error as { status?: unknown }).status;
+        if (typeof message === "string") {
+          return typeof status === "string" ? `${status}: ${message}` : message;
+        }
+      }
+    }
+  } catch {
+    // Not JSON; fall through and return the raw text.
+  }
+
+  return trimmed.slice(0, 300);
+}
+
 /**
  * Verify the token can actually read this property.
  *
@@ -64,6 +88,13 @@ export async function verifyAccess(
   propertyUrl: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean> {
+  // A recent, guaranteed-valid window. Hardcoded dates were a bug: Search
+  // Console only keeps 16 months, so a fixed 2024 range eventually falls out
+  // of retention and the request fails for a reason unrelated to access.
+  const end = new Date();
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 7);
+
   const response = await fetchImpl(searchAnalyticsUrl(propertyUrl), {
     method: "POST",
     headers: {
@@ -71,15 +102,17 @@ export async function verifyAccess(
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      startDate: "2024-01-01",
-      endDate: "2024-01-07",
+      startDate: toApiDate(start),
+      endDate: toApiDate(end),
       dimensions: ["query"],
       rowLimit: 1,
+      dataState: "final",
     }),
   });
 
-  // 400 is acceptable here: the request reached the property and was parsed,
-  // it was just outside the available date range. Anything else is a real denial.
+  // 400 means the request reached the property and was understood but was
+  // rejected on its content — the property exists and is readable. Anything
+  // else non-OK is a real denial.
   return response.ok || response.status === 400;
 }
 
@@ -131,15 +164,38 @@ export async function fetchPerformance(
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
-      throw new Error(`Search Analytics request failed (${response.status}). ${detail.slice(0, 300)}`);
+      throw new Error(
+        `Search Analytics request failed (${response.status}). ${describeGoogleError(detail)}`,
+      );
     }
 
     const payload: unknown = await response.json();
 
+    // Surface what Google actually said. A 200 can still carry an error
+    // object, and reporting a bare "unexpected shape" hides the real cause.
+    const envelope = payload as { rows?: unknown; error?: unknown };
+
+    if (
+      typeof envelope === "object" &&
+      envelope !== null &&
+      !Array.isArray(envelope) &&
+      "error" in envelope
+    ) {
+      throw new Error(
+        `Search Analytics rejected the request: ${describeGoogleError(
+          JSON.stringify(envelope.error),
+        )}`,
+      );
+    }
+
     // The API wraps rows in an envelope; normaliseGscRows wants the array.
-    const envelope = payload as { rows?: unknown };
     if (typeof envelope !== "object" || envelope === null || !Array.isArray(envelope.rows)) {
-      throw new Error("Unexpected Search Analytics response shape.");
+      // A shape error is only actionable if you can see what actually arrived.
+      throw new Error(
+        `Unexpected Search Analytics response shape. Received: ${JSON.stringify(
+          payload,
+        ).slice(0, 300)}`,
+      );
     }
 
     // `sc-domain:` properties have no scheme; resolve relative page paths
