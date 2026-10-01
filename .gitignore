@@ -9,3 +9,6 @@ next-env.d.ts
 
 # Local env overrides (Next.js loads .env.local after .env)
 .env.local
+.vercel
+# Dumped by `vercel env pull` — contains the production DATABASE_URL
+.vercel.production.env

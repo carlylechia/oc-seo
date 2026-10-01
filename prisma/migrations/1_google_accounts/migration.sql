@@ -34,58 +34,71 @@ CREATE INDEX IF NOT EXISTS "PropertyAccess_accountId_idx" ON "PropertyAccess"("a
 CREATE UNIQUE INDEX IF NOT EXISTS "PropertyAccess_siteId_key" ON "PropertyAccess"("siteId");
 CREATE UNIQUE INDEX IF NOT EXISTS "PropertyAccess_accountId_propertyUrl_key" ON "PropertyAccess"("accountId", "propertyUrl");
 
--- 2. One Google account per distinct connecting email. A single login may have
---    connected several properties; they all collapse into one account row,
---    which is the whole point of the refactor.
-INSERT INTO "GoogleAccount" ("id", "email", "refreshTokenEnc", "expiresAt", "scopes", "connectedAt")
-SELECT
-    md5('account:' || COALESCE("accountEmail", 'unknown@example.invalid')) AS id,
-    COALESCE("accountEmail", 'unknown@example.invalid') AS email,
-    -- Any one refresh token is enough: they belong to the same login.
-    "refreshTokenEnc",
-    "expiresAt",
-    "scopes",
-    "connectedAt"
-FROM "GscConnection"
-GROUP BY COALESCE("accountEmail", 'unknown@example.invalid'),
-         "refreshTokenEnc",
-         "expiresAt",
-         "scopes",
-         "connectedAt"
-ON CONFLICT ("email") DO NOTHING;
-
--- 3. Link each previously-connected site to that account.
-INSERT INTO "PropertyAccess" ("id", "accountId", "siteId", "propertyUrl", "grantedAt")
-SELECT
-    md5('prop:' || c."id") AS id,
-    a."id" AS accountId,
-    c."siteId",
-    c."propertyUrl",
-    c."connectedAt"
-FROM "GscConnection" c
-JOIN "GoogleAccount" a
-  ON a."email" = COALESCE(c."accountEmail", 'unknown@example.invalid')
-ON CONFLICT ("siteId") DO NOTHING;
-
--- 4. Move the AI consent onto Site, since consent is about a site's data
---    rather than about the Google account that happens to reach it.
+-- 1b. Add the new Site columns before anything writes to them. 0_init put the
+--     consent columns on GscConnection; this is what moves them onto Site, where
+--     they belong. syncNote is brand new and starts NULL.
+ALTER TABLE "Site" ADD COLUMN IF NOT EXISTS "aiConsentGranted" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "Site" ADD COLUMN IF NOT EXISTS "aiConsentAt" TIMESTAMP(3);
 ALTER TABLE "Site" ADD COLUMN IF NOT EXISTS "aiConsentBy" TEXT;
-ALTER TABLE "Site" ADD COLUMN IF NOT EXISTS "aiConsentGranted" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "Site" ADD COLUMN IF NOT EXISTS "syncNote" TEXT;
 
-UPDATE "Site" s
-SET "aiConsentGranted" = c."aiConsentGranted",
-    "aiConsentAt"      = c."aiConsentAt",
-    "aiConsentBy"      = c."aiConsentBy",
-    "syncNote"         = c."note"
-FROM "GscConnection" c
-WHERE c."siteId" = s."id";
+-- Steps 2-4 copy existing data. The block is guarded, because this migration has
+-- to run in two situations: an existing local database that still has the old
+-- GscConnection table, and a freshly provisioned production database that never
+-- had it. An unguarded reference to GscConnection fails the whole migration on
+-- the second case. On a fresh database this block is simply skipped.
 
--- 5. Carry across sync bookkeeping that would otherwise be lost.
-UPDATE "Site" s
-SET "syncNote" = NULL
-WHERE "syncNote" IS NOT NULL;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'GscConnection') THEN
+
+    -- 2. One Google account per distinct connecting email. A single login may
+    --    have connected several properties; they all collapse into one account
+    --    row, which is the whole point of the refactor.
+    INSERT INTO "GoogleAccount" ("id", "email", "refreshTokenEnc", "expiresAt", "scopes", "connectedAt")
+    SELECT
+        md5('account:' || COALESCE("accountEmail", 'unknown@example.invalid')) AS id,
+        COALESCE("accountEmail", 'unknown@example.invalid') AS email,
+        -- Any one refresh token is enough: they belong to the same login.
+        "refreshTokenEnc",
+        "expiresAt",
+        "scopes",
+        "connectedAt"
+    FROM "GscConnection"
+    GROUP BY COALESCE("accountEmail", 'unknown@example.invalid'),
+             "refreshTokenEnc", "expiresAt", "scopes", "connectedAt"
+    ON CONFLICT ("email") DO NOTHING;
+
+    -- 3. Link each previously-connected site to that account.
+    INSERT INTO "PropertyAccess" ("id", "accountId", "siteId", "propertyUrl", "grantedAt")
+    SELECT
+        md5('prop:' || c."id") AS id,
+        a."id" AS accountId,
+        c."siteId",
+        c."propertyUrl",
+        c."connectedAt"
+    FROM "GscConnection" c
+    JOIN "GoogleAccount" a
+      ON a."email" = COALESCE(c."accountEmail", 'unknown@example.invalid')
+    ON CONFLICT ("siteId") DO NOTHING;
+
+    -- 4. Move AI consent onto Site: consent is about a site's data rather than
+    --    about whichever Google account happens to reach it.
+    --
+    --    syncNote is deliberately not copied. It is new on Site, and the old
+    --    table's only free-text column was lastError, which is an error rather
+    --    than the "nothing went wrong, here is why the numbers are empty" note
+    --    syncNote means. Carrying an error across would mislabel a stale
+    --    message as an explanation, so it starts NULL instead.
+    UPDATE "Site" s
+    SET "aiConsentGranted" = c."aiConsentGranted",
+        "aiConsentAt"      = c."aiConsentAt",
+        "aiConsentBy"      = c."aiConsentBy"
+    FROM "GscConnection" c
+    WHERE c."siteId" = s."id";
+
+  END IF;
+END $$;
 
 -- 6. Now the structural changes from the schema diff.
 DROP TABLE IF EXISTS "GscConnection";
