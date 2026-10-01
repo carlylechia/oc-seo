@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { completeConnection, syncSite, exchangeCode, readConfig } from "@/lib/gsc/service";
 import { consumeOAuthState } from "@/lib/gsc/oauth-state";
-import { OAuthError } from "@/lib/gsc/oauth";
+import { OAuthError, fetchUserEmail } from "@/lib/gsc/oauth";
 import { safeEqual } from "@/lib/gsc/crypto";
 import { normalizeSiteUrl } from "@/lib/gsc/property-url";
 import { listSites, matchPropertyForOrigin, verifyAccess } from "@/lib/gsc/search-console";
@@ -104,10 +104,29 @@ export async function GET(request: Request) {
       const match = matchPropertyForOrigin(sites, site.origin);
 
       if (!match) {
+        // The single most common cause is connecting the wrong Google account:
+        // people have several, and the consent screen defaults to whichever is
+        // signed in. So report *which* account connected and *what* it can
+        // actually see — that turns "it failed" into an actionable fix.
+        const email = await fetchUserEmail(tokens.access_token);
+        const available = sites.map((entry) => entry.siteUrl);
+
+        console.warn("No Search Console property matched", {
+          site: site.origin,
+          connectedEmail: email,
+          availableProperties: available,
+        });
+
+        const detail =
+          available.length === 0
+            ? "That account has no Search Console properties at all."
+            : `That account can only see: ${available.join(", ")}.`;
+
         return fail(
-          `The Google account you connected has no Search Console property for ` +
-            `${new URL(site.origin).hostname}. Add the property in Search Console, ` +
-            `or connect the account that owns it.`,
+          `You connected as ${email ?? "an unidentified account"}, which has no ` +
+            `Search Console property for ${new URL(site.origin).hostname}. ${detail} ` +
+            `Check that the domain is added in Search Console under that same ` +
+            `account, or connect the account that owns it.`,
           409,
         );
       }

@@ -967,6 +967,20 @@ a:hover {
   margin-bottom: 7px;
 }
 
+.property-list {
+  margin: 16px 0;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.property-list ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+}
+
 /* ---------- consent ---------- */
 
 .consent-card {
