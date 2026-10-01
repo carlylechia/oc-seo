@@ -7,7 +7,7 @@ import {
   ScoreCard,
   SeveritySummary,
   type ReportIssue,
-} from "@/app/report-parts";
+} from "@/app/(app)/report-parts";
 
 export const dynamic = "force-dynamic";
 

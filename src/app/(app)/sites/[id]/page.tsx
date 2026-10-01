@@ -192,7 +192,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
         <div>
           <h2>{new URL(overview.site.origin).hostname}</h2>
           <p className="muted small">
-            <Link href="/">All sites</Link>
+            <Link href="/app">All sites</Link>
             {overview.latestCrawl ? (
               <>
                 {" · "}

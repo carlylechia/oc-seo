@@ -74,7 +74,7 @@ export default async function GscConnected({
         )}
 
         <p>
-          <Link href={siteId ? `/sites/${siteId}` : "/"} className="button button-sm">
+          <Link href={siteId ? `/sites/${siteId}` : "/app"} className="button button-sm">
             {siteId ? "Back to site" : "Back to sites"}
           </Link>
         </p>
@@ -99,7 +99,7 @@ export default async function GscConnected({
       )}
 
       <p>
-        <Link href={siteId ? `/sites/${siteId}` : "/"} className="button button-sm">
+        <Link href={siteId ? `/sites/${siteId}` : "/app"} className="button button-sm">
           {siteId ? "View opportunities" : "Back to sites"}
         </Link>
       </p>

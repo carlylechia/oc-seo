@@ -1,11 +1,18 @@
-# OC SEO
+# Techia SEO
+
+> Know what to fix first.
 
 Automated technical SEO auditing, plus a strategy engine that ranks what to do
 next. Point it at any website; it crawls the pages, checks them against the
 on-page and technical factors that affect search visibility, and returns a
 prioritised list of what to fix — with the evidence for each finding.
 
-Built to be run against our own site first (`techiadigital.com`), then sold.
+Most SEO tools hand you a list of problems and leave you to work out which ones
+matter. This one reads your Search Console alongside the crawl and ranks every
+issue by the clicks it should recover, divided by the hours to fix. The first
+item on the list is the one to do today.
+
+Brand, palette and voice: see **[BRAND.md](BRAND.md)**.
 
 ## What it does and does not do
 
@@ -14,14 +21,21 @@ from your own Search Console data. See Part 2 (Search Console integration),
 Part 3 (scheduled sync and trend) and Part 4 (the strategy engine) below.
 
 **Does not:** promise rankings. Ranking depends on content quality,
-competition and links, none of which we can verify from page source. The tool
-covers roughly the 80% of SEO that is automatable; the remaining 20% is where
-we sell as an agency.
+competition and links, none of which we can verify from page source. There is
+also no backlink index and no keyword volume data — see
+[the honest answers](#the-backlink-question-answered-honestly) below for why.
+
+The tool covers roughly the 80% of SEO that is automatable; the remaining 20% is
+where we sell as an agency.
 
 ## Stack
 
 Next.js 16 (App Router) · TypeScript · Prisma · PostgreSQL · Zod · Vitest ·
 plain CSS.
+
+No Tailwind and no ESLint. Tailwind 4 pulls in `@tailwindcss/oxide` and the
+browserslist chain, which timed out repeatedly on this network; hand-written CSS
+keeps the dependency tree small and the install reliable.
 
 ## Setup
 
@@ -32,7 +46,8 @@ npm run db:push           # create tables
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000 — that is the landing page. The app itself is at
+**`/app`**.
 
 ### Database
 
@@ -43,9 +58,26 @@ A Homebrew install has no `postgres` superuser — it uses your macOS username:
 DATABASE_URL="postgresql://<your-username>@127.0.0.1:5432/oc_seo?schema=public"
 ```
 
+## Routes
+
+| Route | What it is |
+| --- | --- |
+| `/` | Marketing landing page |
+| `/pricing` | Plans, limits and the comparison table |
+| `/app` | The dashboard: audit form and your sites |
+| `/sites/[id]` | One site: score, opportunities, Search Console, strategy report |
+| `/audits/[id]` | A single crawl's findings |
+| `/legal/terms`, `/legal/privacy` | Served as pages, not markdown |
+| `/robots.txt`, `/sitemap.xml` | Generated from the public route list |
+
+The marketing and app pages live in separate route groups
+(`src/app/(marketing)/`, `src/app/(app)/`). Route groups do not affect URLs, so
+`/sites/[id]` and `/audits/[id]` kept the addresses they always had when the
+dashboard moved from `/` to `/app`.
+
 ## Usage
 
-Web UI at `/`, or straight from the terminal:
+Web UI at `/app`, or straight from the terminal:
 
 ```bash
 npm run audit:cli -- https://techiadigital.com 25
@@ -64,6 +96,8 @@ The optional second argument caps how many pages to crawl (default 25).
 | `src/lib/audit/crawler.ts` | Network I/O, queue, robots.txt, sitemaps |
 | `src/lib/audit/service.ts` | Persists a crawl as an immutable snapshot |
 | `src/lib/audit/input.ts` | Zod validation + SSRF guards |
+| `src/lib/brand.ts` | Name, tagline, URLs, nav. Single source of truth |
+| `src/lib/pricing.ts` | Plans, limits, and the checks that enforce them |
 
 Two design decisions worth knowing before changing things:
 
@@ -111,6 +145,7 @@ Set these in the host's dashboard, never in a committed file:
 
 ```
 DATABASE_URL             postgresql://...?sslmode=require
+NEXT_PUBLIC_SITE_URL     https://your-domain   (canonical, robots, sitemap)
 OPENAI_API_KEY           (optional — enables the written plan)
 GOOGLE_CLIENT_ID
 GOOGLE_CLIENT_SECRET
@@ -123,12 +158,24 @@ used in every environment** — local, preview and production — or a token wri
 in one cannot be read in another. Changing it invalidates every existing
 connection.
 
+`NEXT_PUBLIC_SITE_URL` is `NEXT_PUBLIC`-prefixed because it is read in client
+components. Without it, `metadataBase`, canonical URLs, `robots.txt` and
+`sitemap.xml` all fall back to the deployment slug, which is a Vercel project
+identifier rather than the real address.
+
+> `.env.local` overrides `.env` in Next.js's load order. Editing `.env` alone has
+> no effect if `.env.local` exists.
+
 ### Database
 
 Use the provider's **pooled** connection string for `DATABASE_URL`. Serverless
 functions open a connection per invocation, and an unpooled string will exhaust
 the connection limit on a free tier. Providers usually expose the direct string
 separately for migrations.
+
+Prisma Postgres works with no code changes: it hands back a standard
+`postgres://…?sslmode=require` URL, not the older `prisma+postgres://` scheme
+that needs a special driver.
 
 Apply migrations to production from a machine you control:
 
@@ -139,19 +186,43 @@ DATABASE_URL="<production url>" npx prisma migrate deploy
 Do not run migrations inside the build step. A build should be reproducible and
 side-effect free; a schema change should be an explicit, reviewable act.
 
+### A migration must be tested against an empty database
+
+`0_init` plus any hand-written migration is the whole schema. A migration that
+only ever ran against a developer database built with `prisma db push` has never
+been executed at all, and it will contain references to tables and columns that
+do not exist on a clean instance.
+
+This is not hypothetical: `1_google_accounts` shipped with three such faults and
+failed on its first production run. It is now guarded to run on both an existing
+database and an empty one. Check with:
+
+```bash
+npx prisma migrate diff --from-url "$DATABASE_URL" \
+  --to-schema-datamodel prisma/schema.prisma --exit-code   # expects: no difference
+```
+
 ### Scheduled sync
 
-`.github/workflows/sync.yml` runs `npm run sync:all` nightly. It needs these
-repository secrets:
+`.github/workflows/sync.yml` runs `npm run sync:all` nightly at 03:17 UTC. Two
+deliberate choices: not on the hour (every scheduled workflow in the world fires
+at `:00` and the queue is measurably slower), and `concurrency` is set so two
+runs can never overlap.
+
+Set these repository secrets (**Settings → Secrets and variables → Actions**):
 
 `DATABASE_URL`, `GSC_TOKEN_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `GOOGLE_REDIRECT_URI`
 
+The runner needs a publicly reachable database host, and the same
+`GSC_TOKEN_SECRET` the app uses. Dispatch it by hand from the Actions tab to
+confirm the runner can actually reach the database before relying on the cron.
+
 ## Cost
 
-Zero recurring infrastructure cost at pilot scale: local Postgres, and the audit
-uses only first-party Google APIs (Search Console, PageSpeed Insights) once
-connected. No paid data provider is required for anything currently built.
+Zero recurring infrastructure cost at pilot scale: Prisma Postgres free tier, and
+the audit uses only first-party Google APIs (Search Console, PageSpeed Insights)
+once connected. No paid data provider is required for anything currently built.
 
 ---
 
@@ -176,7 +247,8 @@ carries both a CTR deficit and a technical issue, fixing only one half will show
 no result, and a client who spends an hour on the title and sees nothing will
 conclude the tool is wrong.
 
-`/` is a dashboard of all sites with their score, connection state and row count.
+`/app` is a dashboard of all sites with their score, connection state and row
+count.
 
 ---
 
@@ -199,6 +271,10 @@ GSC_TOKEN_SECRET="$(openssl rand -base64 32)"
 ```
 
 Then click "Connect Search Console" on a site page.
+
+**Set the OAuth app to "In production" status, not "Testing".** Testing mode
+expires refresh tokens after seven days, so connections die weekly with no
+error until they do.
 
 ## Connecting many client sites
 
@@ -253,31 +329,11 @@ hosting database and the nightly sync window, not the schema.
   anything is written, so a failed connect leaves no half-initialised row.
 - **Disconnect deletes everything** — the token and all stored performance
   rows. No soft delete.
+- **AI is opt-in per site.** Consent is explicit, versioned and revocable, and is
+  enforced in `createStrategyReport` rather than only hidden in the UI.
 - **Changing `GSC_TOKEN_SECRET` invalidates every stored connection.** You will
   have to reconnect each site. This is intentional; the alternative is accepting
   the new key while old ciphertext silently fails to decrypt.
-
-## Notes
-
-- The property is chosen at Google's consent screen, not by us. That is one less
-  moving part and cannot present a property the user cannot read.
-- `prompt=consent` is set deliberately: without it Google only returns a refresh
-  token on first consent, and a reconnect would produce a connection that dies
-  after an hour with no way to recover.
-- Search Console retains 16 months. Windows are clamped rather than sending an
-  over-long range that Google rejects with an opaque 400.
-- Performance rows are stored, not just aggregated, so "is this page
-  improving?" stays answerable without re-querying Google and losing history.
-
-### Local testing without Google
-
-```bash
-npx tsx scripts/seed-gsc.ts <siteId> [csvPath]     # performance rows
-npx tsx scripts/seed-trend.ts <siteId> [days]     # snapshot history
-```
-
-Both run sample data through the same normalisation as a real sync, so what
-appears on screen comes from production code rather than hand-written rows.
 
 ---
 
@@ -291,11 +347,6 @@ npm run sync:all
 
 Syncs every connected site sequentially and exits non-zero if any failed, so a
 scheduler surfaces the problem instead of reporting false success.
-
-`.github/workflows/sync.yml` runs it nightly at 03:17 UTC. Two deliberate
-choices: not on the hour (every scheduled workflow in the world fires at `:00`
-and the queue is measurably slower), and `concurrency` is set so two runs can
-never overlap.
 
 **Before relying on it:** the runner needs a reachable database, so
 `DATABASE_URL` must be a public host. It also needs the same `GSC_TOKEN_SECRET`
@@ -428,6 +479,11 @@ into an analyst:
 Structured outputs (JSON schema, strict mode) are used rather than free-form
 JSON, so the shape is enforced by the API rather than hoped for.
 
+`OPENAI_STRATEGY_MODEL` overrides the model, but it is read once at module load,
+so changing it needs a server restart. The default supports
+`reasoning.effort`; do not point it at a model that does not, or the API returns
+a 400.
+
 ### In the UI
 
 "Generate strategy plan" on the site page writes a `StrategyReport`. Reports are
@@ -443,6 +499,68 @@ rest credible.
 Without `OPENAI_API_KEY` the button is disabled and the ranked opportunities
 still render — the analysis layer never depended on the model.
 
+---
+
+# Part 5 — commercial model
+
+## Plans
+
+Defined once in `src/lib/pricing.ts`. That file is the source of truth: the
+pricing page renders from it, the FAQ renders from it, and the enforcement
+checks are derived from the same limits, so the table and the code cannot drift
+apart.
+
+| | Trial | Personal | Agency |
+| --- | --- | --- | --- |
+| Price | £0 | £12/mo | £29/mo |
+| Sites | 1 | 3 | Unlimited |
+| Pages per crawl | 100 | 500 | 2,000 |
+| Syncs per day | 1 | 4 | 24 |
+| Connected properties | 1 | 3 | Unlimited |
+| AI reports / month | 2 | 30 | Unlimited |
+| Seats | 1 | 1 | 1 |
+
+Crawl size is capped on every tier, including Agency, which is unlimited in
+*sites* but not in pages per crawl. A crawl is real load on a third party's web
+server, and an uncapped plan makes the tool cheap to point at a very large site
+and expensive to serve.
+
+## Enforcement
+
+`checkSites`, `checkCrawlPages` and `checkAiReports` return
+`{ allowed, reason }` rather than a boolean, because "upgrade" is only actionable
+if the caller can say *which* limit was hit. The UI already has a pattern for
+explaining a refusal, so it gets a sentence rather than a boolean.
+
+## What is not built yet
+
+**There is no authentication and no payment processor.** A plan is currently
+something the *operator* applies, not something a visitor can buy.
+
+This is a deliberate line rather than an oversight. A card form that silently
+does nothing is worse than no card form: it takes a customer's money-shaped
+detail and produces a support ticket about it. The trial runs in full and the
+limits are real, but there is no checkout to complete and no card details
+collected. The pricing page says so on it rather than hiding it in a footnote.
+
+To take money, in order:
+
+1. **Auth.** No `User` model exists and `Site` has no owner column. Sessions,
+   password reset, and per-user site scoping are the real work here — the
+   dashboard currently shows every site in the database to anyone who loads it.
+   That is correct for a single-operator tool and wrong the moment there are two
+   customers.
+2. **An `ownerId` on `Site`**, so a query can be scoped to a session. Every
+   `loadAllSites` call site needs it.
+3. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
+   and the customer portal for cancellation. `pricing.ts` already carries the
+   plan ids this needs.
+4. **Limit enforcement at the call sites** — `createStrategyReport` for reports,
+   the audit endpoint for crawl pages, `loadAllSites` for the site count.
+
+Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
+fix the data leak; the scoping is the load-bearing part.
+
 ## Known limitations
 
 - Keyword volume and difficulty are not included. Google Keyword Planner needs
@@ -451,12 +569,16 @@ still render — the analysis layer never depended on the model.
 - Search Console data is now pulled automatically over OAuth (see Part 2). A
   CSV export path is retained in `src/lib/intel/gsc.ts` for offline analysis and
   for sites you cannot connect.
-- `og:image` dimensions are recommended but not measured.
+- No public API. The endpoints exist internally; an unauthenticated public API
+  would be worse than none.
 - Sitemap following is capped at one level of index.
+- `NEXT_PUBLIC_SITE_URL` falls back to the deployment slug until set.
+
+---
 
 ## Tests
 
-173 total. The regression tests are the ones worth reading — each pins a bug
+255 total. The regression tests are the ones worth reading — each pins a bug
 found during development:
 
 - fractional average positions (`2.3`) must interpolate the CTR curve, or no
@@ -466,3 +588,17 @@ found during development:
 - hallucinated URLs never survive
 - a single outlier day must not be able to declare a trend IMPROVING
 - a stored report that does not parse is dropped, not rendered half-broken
+- no limit may loosen going up a tier, and one may not be advertised as
+  unlimited when the code caps it
+
+### A note on what "tested" means
+
+Fixtures are not the same as testing the integration. Several bugs in this
+codebase shipped because the unit tests passed while the real API was never
+exercised: `reasoning.effort` sent to a retired model, a response shape
+rejected as invalid when it was valid-but-empty, a CSV percentage parsed after
+the `%` was stripped, and a `property` query parameter Google can never send.
+
+The pattern to avoid: verifying against a fixture where the real call should
+have gone. Test against the live integration at least once before calling a
+boundary done.
