@@ -92,6 +92,61 @@ real findings under noise. Because a slug list cannot cover every language, the
 rule also falls back to a structural signal: low word count plus many distinct
 internal outbound links.
 
+## Deployment
+
+The app is a standard Next.js project and deploys to Vercel as-is.
+
+### Prerequisites
+
+```bash
+npm install    # postinstall runs `prisma generate`
+```
+
+That `postinstall` matters: without it the Prisma client is not generated on a
+fresh machine and the build fails with an unresolved import.
+
+### Environment variables
+
+Set these in the host's dashboard, never in a committed file:
+
+```
+DATABASE_URL             postgresql://...?sslmode=require
+OPENAI_API_KEY           (optional — enables the written plan)
+GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET
+GOOGLE_REDIRECT_URI      https://<your-domain>/api/gsc/callback
+GSC_TOKEN_SECRET         openssl rand -base64 32
+```
+
+`GSC_TOKEN_SECRET` encrypts stored OAuth refresh tokens. **The same value must be
+used in every environment** — local, preview and production — or a token written
+in one cannot be read in another. Changing it invalidates every existing
+connection.
+
+### Database
+
+Use the provider's **pooled** connection string for `DATABASE_URL`. Serverless
+functions open a connection per invocation, and an unpooled string will exhaust
+the connection limit on a free tier. Providers usually expose the direct string
+separately for migrations.
+
+Apply migrations to production from a machine you control:
+
+```bash
+DATABASE_URL="<production url>" npx prisma migrate deploy
+```
+
+Do not run migrations inside the build step. A build should be reproducible and
+side-effect free; a schema change should be an explicit, reviewable act.
+
+### Scheduled sync
+
+`.github/workflows/sync.yml` runs `npm run sync:all` nightly. It needs these
+repository secrets:
+
+`DATABASE_URL`, `GSC_TOKEN_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GOOGLE_REDIRECT_URI`
+
 ## Cost
 
 Zero recurring infrastructure cost at pilot scale: local Postgres, and the audit
