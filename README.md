@@ -810,6 +810,9 @@ New environment variables:
 ```
 BETTER_AUTH_SECRET      openssl rand -base64 32
 BETTER_AUTH_URL         https://your-domain
+DATAFORSEO_LOGIN        (optional — keyword volume, ~$0.06/1k phrases)
+DATAFORSEO_PASSWORD
+DATAFORSEO_LOCATION_CODE   2820 = United Kingdom
 ```
 
 `BETTER_AUTH_SECRET` must be identical in every environment. Changing it signs
@@ -859,6 +862,72 @@ first thing to add before the form is promoted.
 A test pins each of these, plus the escaping of page-derived text — a finding
 message can contain a page title, and a hostile title would otherwise inject into
 the email.
+
+---
+
+## Keyword volume
+
+The one source in this product that costs money, so it is metered, optional and
+built to degrade to *nothing* rather than to an invented number.
+
+### Why it is off by default
+
+Google exposes no keyword-volume API that does not sit behind an active Ads
+account. **DataForSEO** proxies Google's own Keyword Planner:
+
+| | |
+| --- | --- |
+| Price | ~$0.06 per 1,000 phrases |
+| Minimum | $50 top-up, credits never expire |
+| Trial | $1 credit, no card |
+| Figures | Google's own, not someone's model of Google |
+
+At 300 phrases that is **six cents**. Cheap enough to enable, still a paid
+account and a bill, so it stays opt-in.
+
+The alternative — running a Google Ads account with token spend to read the API
+directly — was rejected: it means operating an Ads account to serve a feature,
+and without real spend it returns the useless "1K–10K" ranges.
+
+### Never invented
+
+`volume` is `null`, never `0`. Null means nobody has measured it; zero means
+measured and found to be nothing. The UI renders "not measured", not a figure.
+
+Verified against the live database with no credentials configured: no candidate
+carries a volume, none report zero, all providers are null.
+
+Every figure is attributed inline. A number with no source is not worth showing.
+
+### Batching is the unit economics
+
+$0.06 buys 1,000 phrases in one *task*. Asking one at a time costs 1,000x more
+for identical data.
+
+Batching started inside the DataForSEO adapter, which made it an implementation
+detail rather than a guarantee — a test proved it, because a stub provider
+received an unsplit list. It now lives in `fetchVolumes`, so any provider
+inherits it. A mid-way failure keeps the batches that succeeded rather than
+re-buying them.
+
+### Storage
+
+`VOLUME_TTL_DAYS` is 25 because Google's figure changes monthly. Nulls are stored
+too, so a phrase the provider has no data for is not re-requested forever at
+their expense.
+
+### Four bugs the tests caught
+
+- **CPC was being rounded** — it shared an integer coercion with volume, so £1.85
+  became £2. A rounding error on a price is the one number this product must not
+  quietly alter.
+- **Competition read from a 0-1 index as 1 out of 100**, making every keyword look
+  effortless.
+- **`-1` is the provider's "no data" sentinel.** Read as a number it shows a
+  keyword with minus one search a month.
+- **A malformed response returned zero rows** rather than one null row per
+  requested phrase — indistinguishable from "no data", and it got cached as if it
+  were a measurement.
 
 ---
 
