@@ -12,8 +12,16 @@ export default function AuthLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <main className="auth-shell">
-      <Link href="/" className="auth-logo" aria-label="Techia SEO home">
-        <Logo />
+      {/* `href={null}` renders the logo without a link of its own.
+
+          This was `<Link href="/" aria-label="..."><Logo /></Link>` while `Logo`
+          defaults to `href="/"` itself — so it emitted an `<a>` nested inside an
+          `<a>`. Nested anchors are invalid HTML: the parser closes the outer one,
+          leaving two sibling links and an orphaned element, which breaks the
+          styling and the keyboard tab order. The link belongs in one place only,
+          and the visible wordmark is already the accessible name. */}
+      <Link href="/" className="auth-logo">
+        <Logo href={null} />
       </Link>
       <div className="auth-inner">{children}</div>
     </main>

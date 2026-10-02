@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LegalPage } from "@/components/legal-page";
 import { TERMS } from "@/lib/legal/terms";
 import { BRAND } from "@/lib/brand";
 
@@ -11,7 +11,8 @@ import { BRAND } from "@/lib/brand";
  * gives us the URLs (`/legal/terms`, `/legal/privacy`) that can be pointed at.
  *
  * The content lives in TypeScript rather than markdown so both pages stay
- * consistent and typecheck.
+ * consistent and typecheck. Markup lives in `LegalPage` so both pages stay
+ * accessible for the same reasons.
  */
 
 export const metadata: Metadata = {
@@ -20,34 +21,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "/legal/terms" },
 };
 
-export default function TermsPage() {
+export default function TermsRoute() {
   return (
-    <>
-      <div className="workspace-head">
-        <h2>Terms of Service</h2>
-        <p className="muted small">
-          <Link href="/legal/privacy">Privacy Policy</Link>
-        </p>
-      </div>
-      <div className="card legal-doc">
-        <p className="legal-updated">Last updated: {TERMS.lastUpdated}</p>
-
-        {TERMS.sections.map((section) => (
-          <section key={section.id} className="legal-section">
-            <h3>{section.heading}</h3>
-            {section.paragraphs.map((paragraph, index) => (
-              <p key={`${section.id}-${index}`}>{paragraph}</p>
-            ))}
-            {section.bullets ? (
-              <ul>
-                {section.bullets.map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        ))}
-      </div>
-    </>
+    <LegalPage
+      title="Terms of Service"
+      other={{ href: "/legal/privacy", label: "Privacy Policy" }}
+      doc={TERMS}
+    />
   );
 }

@@ -18,7 +18,44 @@ import Link from "next/link";
 
 const MIN_PASSWORD = 12;
 
-export function AuthForm({ mode = "signin" }: { mode?: "signin" | "signup" }) {
+/**
+ * Attach scans the user ran before they had an account.
+ *
+ * Best-effort by design: if the claim fails the user is still signed in and can
+ * run a new audit, so blocking sign-in on it would trade a cosmetic problem for
+ * a worse one.
+ */
+async function claimPendingScans(): Promise<void> {
+  try {
+    const res = await fetch("/api/claim", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) return;
+    const body = await res.json().catch(() => null);
+    if (typeof body?.message === "string") {
+      sessionStorage.setItem("claimMessage", body.message);
+    }
+  } catch {
+    /* silent, and correctly so */
+  }
+}
+
+export function AuthForm({
+  mode = "signin",
+  next,
+}: {
+  mode?: "signin" | "signup";
+  /**
+   * Where to go after signing in, already run through `safeNext` on the server.
+   *
+   * Sanitising server-side rather than in the browser means the hostile-input
+   * handling has exactly one implementation and one test file, instead of one
+   * per page that renders this form.
+   */
+  next?: string;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -84,7 +121,14 @@ export function AuthForm({ mode = "signin" }: { mode?: "signin" | "signup" }) {
         }
       }
 
-      router.push("/app");
+      // Attach any scans this email already has, before navigating away.
+      //
+      // Without this, someone who ran the free scan and *then* signed up lands on
+      // an empty dashboard — the exact moment the product appears to have
+      // forgotten them.
+      await claimPendingScans();
+
+      router.push(next ?? "/app");
       router.refresh();
     } catch {
       setError("Something went wrong. Try again.");

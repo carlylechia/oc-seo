@@ -12,6 +12,7 @@
  * just what is wrong.
  */
 
+import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 
 /** Dimensions of the mark alone, without the wordmark. */
@@ -19,23 +20,35 @@ export const LOGO_SIZE = 32;
 
 export function LogoMark({
   size = LOGO_SIZE,
-  title = "Techia SEO",
+  title,
 }: {
   size?: number;
-  /** Accessible name. Omit when the wordmark is already adjacent. */
-  title?: string;
+  /**
+   * Accessible name for the mark *on its own*.
+   *
+   * Pass `null` when a wordmark sits next to it — which is the normal case. The
+   * wordmark already names the product, and this previously defaulted to
+   * "Techia SEO", so a screen reader announced the logo as
+   * "Techia SEO Techia SEO": once from the SVG's `<title>` and again from the
+   * visible text. The default is now `undefined` (decorative), so forgetting to
+   * opt in produces silence rather than a stutter.
+   */
+  title?: string | null;
 }) {
+  const labelled = typeof title === "string" && title.length > 0;
+
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 32 32"
       fill="none"
-      role={title ? "img" : "presentation"}
-      aria-hidden={title ? undefined : true}
-      aria-label={title}
+      role={labelled ? "img" : undefined}
+      aria-hidden={labelled ? undefined : true}
+      aria-label={labelled ? title : undefined}
+      focusable="false"
     >
-      {title ? <title>{title}</title> : null}
+      {labelled ? <title>{title}</title> : null}
       {/* Rounded square plate, so the mark holds up on a light background. */}
       <rect width="32" height="32" rx="8" fill="var(--accent)" />
       {/* Three audit bars of increasing height. */}
@@ -46,30 +59,36 @@ export function LogoMark({
   );
 }
 
-/** Mark plus wordmark. The default way to identify the product. */
+/**
+ * Mark plus wordmark. The default way to identify the product.
+ *
+ * Uses `next/link`, not a bare `<a>`. A bare anchor triggers a full document
+ * load: the browser discards the client-side router, re-downloads the JS
+ * bundles and re-runs every mount effect. For a signed-in user that is a visible
+ * full-page flash on every logo press, and it is why navigation felt like the
+ * site was "reloading" rather than moving between pages.
+ */
 export function Logo({
   size = LOGO_SIZE,
   href = "/",
 }: {
   size?: number;
+  /** `null` renders the logo without a link, for use inside another link. */
   href?: string | null;
 }) {
-  const label = `${BRAND} — home`;
-
   const content = (
     <span className="logo">
+      {/* No title: the wordmark below names it. */}
       <LogoMark size={size} />
       <span className="logo-word">Techia&nbsp;SEO</span>
     </span>
   );
 
-  // `href={null}` renders the logo without a link, which is what you want when
-  // it already sits inside one (e.g. a header that is itself the home link).
   if (href === null) return content;
 
   return (
-    <a href={href} className="logo-link" aria-label={label}>
+    <Link href={href} className="logo-link">
       {content}
-    </a>
+    </Link>
   );
 }
