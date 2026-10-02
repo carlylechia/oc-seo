@@ -2005,3 +2005,428 @@ code.inline {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+/* ---------- auth ---------- */
+
+.auth-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+
+.auth-logo {
+  margin-bottom: 26px;
+  text-decoration: none;
+}
+
+.auth-logo:hover {
+  text-decoration: none;
+}
+
+.auth-inner {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 32px 30px;
+}
+
+.auth-title {
+  font-size: 25px;
+  letter-spacing: -0.025em;
+  margin: 0 0 8px;
+}
+
+.auth-sub {
+  margin: 0 0 24px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field input {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.field input:focus {
+  outline: 2px solid var(--accent-dim);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+.field-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.auth-switch {
+  margin: 20px 0 0;
+  text-align: center;
+}
+
+/* ---------- free scan ---------- */
+
+.scan-hero {
+  padding-bottom: 8px;
+}
+
+.scan-section {
+  padding-top: 0;
+}
+
+.scan-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 26px;
+}
+
+/* Two inputs and a button on one row at desktop, stacked below 760px. The
+   button is deliberately last in the DOM so it also lands last when stacked. */
+.scan-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 14px;
+  align-items: end;
+}
+
+.scan-submit {
+  height: 45px;
+  white-space: nowrap;
+}
+
+.scan-consent {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.scan-consent input {
+  margin-top: 2px;
+}
+
+.scan-footnote {
+  margin: 14px 0 0;
+}
+
+.scan-result {
+  border-color: var(--accent);
+}
+
+.scan-result-title {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+}
+
+.scan-benefits {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.scan-after {
+  margin-top: 28px;
+}
+
+.scan-report-head {
+  padding-bottom: 0;
+}
+
+.scan-report-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.score-block {
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+.score-value {
+  display: block;
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-band {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.issue-evidence {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.issue-evidence li {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.finding-url {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-cta {
+  margin-top: 32px;
+}
+
+.scan-report-disclaimer {
+  margin-top: 20px;
+  max-width: 72ch;
+}
+
+@media (max-width: 760px) {
+  .scan-row {
+    grid-template-columns: 1fr;
+  }
+
+  .scan-benefits {
+    grid-template-columns: 1fr;
+  }
+
+  .score-block {
+    text-align: left;
+  }
+}
+
+/* ---------- competitors ---------- */
+
+.competitors {
+  margin-top: 44px;
+}
+
+.scan-form.is-competitor {
+  margin-bottom: 20px;
+}
+
+.comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.comparison-limits {
+  border-color: var(--accent-dim);
+}
+
+.comparison-caveat {
+  color: var(--medium);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+.comparison-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comparison-card {
+  margin: 0;
+  border-left: 3px solid var(--border);
+}
+
+.comparison-card.is-medium {
+  border-left-color: var(--high);
+}
+
+.comparison-card.is-low {
+  border-left-color: var(--medium);
+}
+
+.comparison-card.is-info {
+  border-left-color: var(--accent);
+}
+
+.comparison-headline {
+  font-size: 16px;
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+
+.comparison-subjects {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.comparison-subjects li {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.comparison-foot {
+  margin: 4px 0 0;
+  max-width: 72ch;
+}
+
+/* Volume figures span the full grid so the row above keeps its four columns. */
+.keyword-stat-wide {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 2px;
+}
+
+.keyword-volume-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+/* ---------- content briefs ---------- */
+
+.briefs {
+  margin-top: 44px;
+}
+
+.brief-disclaimer {
+  margin-bottom: 18px;
+  border-color: var(--accent-dim);
+}
+
+.brief-disclaimer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.brief-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.brief {
+  margin: 0;
+}
+
+.brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.brief-reason {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.brief-target {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.brief-why {
+  margin: 0 0 12px;
+}
+
+.brief-angle {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0 0 16px;
+  max-width: 74ch;
+}
+
+.brief-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.brief-detail ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.brief-detail li {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.brief-links {
+  margin: 12px 0 0;
+}
+
+.brief-basis {
+  margin-top: 14px;
+}
+
+.brief-limits {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brief-limits li {
+  font-size: 13px;
+  color: var(--medium);
+}
