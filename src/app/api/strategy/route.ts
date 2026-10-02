@@ -9,6 +9,8 @@ import {
   StrategyError,
 } from "@/lib/intel/strategy-service";
 import { AI_CONSENT_DISCLOSURE } from "@/lib/intel/consent";
+import { requireApiUser } from "@/lib/auth/api-guard";
+import { loadOwnedSite } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -18,13 +20,28 @@ const BodySchema = z.object({
   businessContext: z.string().max(2000).optional(),
 });
 
-/** Read the latest report, or generate one with POST. */
+/**
+ * Read the latest report, or generate one with POST.
+ *
+ * Was unauthenticated and unscoped. This route returns the AI strategy report —
+ * keyword opportunities, CTR gaps, competitor analysis — which is derived from a
+ * client's commercial Search Console data. `POST` additionally spends OpenAI
+ * tokens, and `DELETE` destroys another tenant's report. All three now require a
+ * session and an owned site.
+ */
 export async function GET(request: Request) {
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
+
   const url = new URL(request.url);
   const siteId = url.searchParams.get("siteId");
 
   if (!siteId) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
+  }
+
+  if (!(await loadOwnedSite<{ id: string }>(siteId, { id: true }))) {
+    return NextResponse.json({ error: "Unknown site" }, { status: 404 });
   }
 
   const [latest, history, consent] = await Promise.all([
@@ -44,11 +61,18 @@ export async function GET(request: Request) {
 
 /** Generate a new strategy report. */
 export async function POST(request: Request) {
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
+
   const body: unknown = await request.json().catch(() => null);
   const parsed = BodySchema.safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
+  }
+
+  if (!(await loadOwnedSite<{ id: string }>(parsed.data.siteId, { id: true }))) {
+    return NextResponse.json({ error: "Unknown site" }, { status: 404 });
   }
 
   try {
@@ -82,11 +106,19 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
+
   const url = new URL(request.url);
   const siteId = url.searchParams.get("siteId");
 
   if (!siteId) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
+  }
+
+  // Was unscoped: any caller could delete any site's generated reports.
+  if (!(await loadOwnedSite<{ id: string }>(siteId, { id: true }))) {
+    return NextResponse.json({ error: "Unknown site" }, { status: 404 });
   }
 
   const { count } = await prisma.strategyReport.deleteMany({ where: { siteId } });

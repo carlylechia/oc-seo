@@ -1,3 +1,5 @@
+import { requireApiUser } from "@/lib/auth/api-guard";
+import { loadOwnedSite } from "@/lib/auth/session";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -19,6 +21,11 @@ const BodySchema = z.object({
  * immediately rather than needing a second round trip.
  */
 export async function POST(request: Request) {
+  // Was unauthenticated: any caller could trigger a sync against any site's
+  // Search Console connection, spending that tenant's Google quota.
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
+
   const body: unknown = await request.json().catch(() => null);
   const parsed = BodySchema.safeParse(body);
 
@@ -30,6 +37,11 @@ export async function POST(request: Request) {
   }
 
   const { siteId, days } = parsed.data;
+
+  const owned = await loadOwnedSite<{ id: string }>(siteId, { id: true });
+  if (!owned) {
+    return NextResponse.json({ error: "Unknown site" }, { status: 404 });
+  }
 
   const connection = await prisma.propertyAccess.findUnique({
     where: { siteId },

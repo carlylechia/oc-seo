@@ -74,15 +74,14 @@ export async function runFreeScan(
 
   const session = await getSession();
 
-  const { crawlRunId, siteId, origin } = await runAndSaveAudit(validated.data);
-
-  // Attach to the account if there is one, so a signed-in user's scan is theirs.
-  if (session) {
-    await prisma.site.updateMany({
-      where: { id: siteId, OR: [{ ownerId: null }, { ownerId: session.user.id }] },
-      data: { ownerId: session.user.id },
-    });
-  }
+  // `session?.user.id ?? null` — the site is created owned or unowned from the
+  // start, so there is no attach step. Previously this ran the audit anonymously
+  // and then tried to claim the row afterwards, which failed whenever another
+  // account already owned that domain.
+  const { crawlRunId, siteId, origin } = await runAndSaveAudit(
+    validated.data,
+    session?.user.id ?? null,
+  );
 
   // Persist the lead before sending, so a provider failure still leaves a record
   // and the address is never collected for nothing.
@@ -96,11 +95,25 @@ export async function runFreeScan(
     },
   });
 
-  // Report URL. A signed-in user gets the workspace; an anonymous one gets a
+  // Report path. A signed-in user gets the workspace; an anonymous one gets a
   // tokenised public page, because the workspace is behind auth and would 404.
-  const reportUrl = session
-    ? `${SITE_URL}/sites/${siteId}`
-    : `${SITE_URL}/scan/${crawlRunId}`;
+  //
+  // This is deliberately **root-relative**, not absolute.
+  //
+  // It used to be `${SITE_URL}/scan/${crawlRunId}`, and `SITE_URL` defaults to the
+  // production deployment. So in local development "Open the report" pointed at
+  // `https://oc-seo.vercel.app/scan/<id>` — a crawl that does not exist there —
+  // and every local run 404'd. That reads like a permissions fault and sends you
+  // debugging the tenancy boundary, which was fine.
+  //
+  // `SITE_URL` is still right for what it is for: canonical URLs, the sitemap,
+  // `metadataBase`, Open Graph. All of those must be absolute and must point at
+  // production. A link the user clicks to read their own result is a different
+  // thing and must stay on whichever host served it.
+  const reportPath = session ? `/sites/${siteId}` : `/scan/${crawlRunId}`;
+
+  // The email is a different consumer and does need the absolute form.
+  const reportUrl = `${SITE_URL}${reportPath}`;
 
   const run = await prisma.crawlRun.findUnique({
     where: { id: crawlRunId },
@@ -132,7 +145,9 @@ export async function runFreeScan(
     ok: true,
     crawlRunId,
     siteId,
-    reportUrl,
+    // Root-relative on purpose: the browser resolves it against the host the
+    // user is already on. The email above gets the absolute `reportUrl`.
+    reportUrl: reportPath,
     score: run?.score ?? undefined,
     emailReason: emailResult.ok ? undefined : emailResult.reason,
   };

@@ -13,10 +13,14 @@ recommendations harder than they need to be. "Techia SEO" also keeps the word
 `SEO` in the name, which is the term the product wants to be found for. A cute
 name that drops `SEO` gives that up.
 
-The company, **Techia Digital**, appears as a maker credit in the footer and as
-the contracting entity in the legal pages. It is deliberately *not* part of the
-product name: an agency selling this to its clients wants the product name, not
-its vendor's name.
+The company, **Techia Digital Solutions**, appears as a maker credit in the footer
+and as the contracting entity in the legal pages. It is deliberately *not* part of
+the product name: an agency selling this to its clients wants the product name,
+not its vendor's name.
+
+Always the full name, never shortened to "Techia Digital". The shorter form shipped
+first by accident; the footer credit is not a place to be casual about who is
+contracting.
 
 Both live in `src/lib/brand.ts` — that file is the single source of truth.
 Change the name there, not in the components.

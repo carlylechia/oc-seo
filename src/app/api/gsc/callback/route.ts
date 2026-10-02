@@ -17,6 +17,8 @@ import { listSites, matchPropertyForOrigin } from "@/lib/gsc/search-console";
 
 export const dynamic = "force-dynamic";
 
+import { requireApiUser } from "@/lib/auth/api-guard";
+
 const PropertySchema = z.string().min(1).max(2048);
 
 /**
@@ -69,6 +71,18 @@ export async function GET(request: Request) {
 
   if (!code || !returnedState) {
     return fail("Google did not return an authorization code.");
+  }
+
+  // Defence in depth. The `state` cookie already proves this callback came from
+  // our own connect flow, and that flow now requires a session — but the
+  // callback exchanged an authorization code and wrote a Search Console link, so
+  // it should not depend on a single upstream check being correct.
+  //
+  // Safe to require here: the session cookie is SameSite=Lax, and Google returns
+  // the user via a top-level GET navigation, which does carry Lax cookies.
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) {
+    return fail("Your session ended before the connection finished. Sign in and try again.");
   }
 
   const stored = await consumeOAuthState();
@@ -150,6 +164,7 @@ export async function GET(request: Request) {
       accountId,
       accessToken: tokens.access_token,
       propertyUrl,
+      ownerId: user.userId,
     });
 
     // Sync immediately so the user lands on real data rather than an empty

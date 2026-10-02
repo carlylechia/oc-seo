@@ -8,6 +8,8 @@ import {
   getAccountAccessToken,
 } from "@/lib/gsc/service";
 import { buildAuthUrl, readConfig } from "@/lib/gsc/oauth";
+import { apiUserId, requireApiUser } from "@/lib/auth/api-guard";
+import { loadOwnedSite } from "@/lib/auth/session";
 import { createOAuthState } from "@/lib/gsc/oauth-state";
 import { normalizeSiteUrl } from "@/lib/gsc/property-url";
 
@@ -26,6 +28,18 @@ const LinkSchema = z.object({
  * property to that account rather than re-authorising per client.
  */
 export async function GET(request: Request) {
+  // Authentication first, before anything else is read.
+  //
+  // This handler used to require no session at all, and `mode=accounts` needed
+  // no parameters — so it returned every connected Google account's id, email
+  // and last error to anyone who asked. That id is precisely what `PUT` below
+  // consumes to dump the account's full client property list, so the two
+  // endpoints chained into a full client-portfolio disclosure in two requests.
+  const userId = await apiUserId();
+  if (!userId) {
+    return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  }
+
   const url = new URL(request.url);
   const siteId = url.searchParams.get("siteId");
   const mode = url.searchParams.get("mode");
@@ -41,9 +55,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
   }
 
-  const site = await prisma.site.findUnique({
-    where: { id: siteId },
-    select: { id: true, origin: true },
+  // Owner-scoped. This was `prisma.site.findUnique({ where: { id: siteId } })`,
+  // which happily returned any site on the platform along with the Google
+  // account email attached to it.
+  const site = await loadOwnedSite<{ id: string; origin: string }>(siteId, {
+    id: true,
+    origin: true,
   });
   if (!site) {
     return NextResponse.json({ error: "Unknown site" }, { status: 404 });
@@ -115,14 +132,21 @@ export async function POST(request: Request) {
 
   const { accountId, propertyUrl } = parsed.data;
 
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
+
   try {
     const normalised = normalizeSiteUrl(propertyUrl);
     const accessToken = await getAccountAccessToken(accountId);
 
+    // `ownerId` is required now that many accounts may hold the same domain.
+    // Without it the link would land on whichever row happened to match the
+    // origin, which is how one agency could end up reading another's client data.
     const result = await linkProperty({
       accountId,
       accessToken,
       propertyUrl: normalised,
+      ownerId: user.userId,
     });
 
     return NextResponse.json(result, { status: 201 });
@@ -142,6 +166,12 @@ export async function PUT(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "accountId is required" }, { status: 400 });
   }
+
+  // Returns every Search Console property this Google account can read — for an
+  // agency that is the client portfolio. It was reachable with any accountId and
+  // no session.
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
 
   try {
     const available = await listUnlinkedProperties(parsed.data.accountId);

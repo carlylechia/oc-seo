@@ -17,7 +17,14 @@ import { SignOutButton } from "./sign-out-button";
  * **"Dashboard" appeared twice.** A hardcoded `<Link href="/app">Dashboard</Link>`
  * sat next to an `APP_NAV.map()` whose first entry was also Dashboard. Two
  * identical links adjacent to each other reads as a rendering fault, because it
- * is one. There is now exactly one, and it comes from `APP_NAV`.
+ * is one.
+ *
+ * Deleting the hardcoded one was not the end of it. The report came back:
+ * "I am already in the dashboard but I am still seeing the dashboard navlink."
+ * Because the logo is the app's home link and it points at `/app`, keeping
+ * "Dashboard" in `APP_NAV` is the *same* duplication wearing a different hat — two
+ * controls to one destination. So the entry is gone from `APP_NAV` too, and the
+ * logo is the only way back to the dashboard.
  */
 
 export async function AppHeader({ current }: { current?: string }) {

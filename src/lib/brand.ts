@@ -17,7 +17,7 @@ export const BRAND = "Techia SEO";
  * vendor's name. The company appears once in the footer as a maker credit and
  * as the entity named in the legal pages.
  */
-export const COMPANY = "Techia Digital";
+export const COMPANY = "Techia Digital Solutions";
 
 export const COMPANY_URL = "https://techiadigital.com";
 
@@ -58,8 +58,17 @@ export const MARKETING_NAV = [
   { href: "/#faq", label: "FAQ" },
 ] as const;
 
-/** Navigation for the signed-in app shell. */
-export const APP_NAV = [
-  { href: "/app", label: "Dashboard" },
-  { href: "/pricing", label: "Pricing" },
-] as const;
+/**
+ * Navigation for the signed-in app shell.
+ *
+ * Deliberately does **not** contain a "Dashboard" entry.
+ *
+ * The logo is the app's home link (it points at `/app`), so a "Dashboard" item
+ * here is a second link to the identical destination sitting next to it. That was
+ * the original complaint, and it survived the first fix: the duplicate was
+ * removed from the markup and reintroduced by `APP_NAV`.
+ *
+ * `Pricing` stays because it is genuinely somewhere else. If the app grows more
+ * sections, add them here — but never a link to `/app`.
+ */
+export const APP_NAV = [{ href: "/pricing", label: "Pricing" }] as const;
