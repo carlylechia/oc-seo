@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PasswordInput } from "@/components/password-input";
 
 /**
  * Sign in and sign up.
@@ -73,7 +74,12 @@ export function AuthForm({
       setError("Enter your email address.");
       return;
     }
-    if (password.length < MIN_PASSWORD) {
+    // Sign-up only. On sign-in the length is not this form's business: the account
+    // either exists with a valid password or it does not, and rejecting locally
+    // would both misdescribe the problem ("needs at least 12 characters" when the
+    // real issue is a wrong password) and confirm the password policy to someone
+    // probing an address that may not even be registered.
+    if (mode === "signup" && password.length < MIN_PASSWORD) {
       setError(`Passwords need at least ${MIN_PASSWORD} characters.`);
       return;
     }
@@ -157,7 +163,11 @@ export function AuthForm({
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
-              placeholder="Chia Carlyle"
+              /* Deliberately not a real person's name. "Chia Carlyle" was
+                 here as an example and it reads as though the field is
+                 pre-filled with the site owner, which is both odd for
+                 every other user and quietly identifying for one. */
+              placeholder="Your name"
             />
           </label>
         ) : null}
@@ -174,23 +184,23 @@ export function AuthForm({
           />
         </label>
 
-        <label className="field">
-          <span className="field-label">Password</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            required
-            minLength={MIN_PASSWORD}
-          />
-          {mode === "signup" ? (
-            <span className="field-hint">
-              At least {MIN_PASSWORD} characters. A passphrase beats a short
-              password.
-            </span>
-          ) : null}
-        </label>
+        {/* PasswordInput renders its own `<label>` with an explicit htmlFor/id.
+            It cannot sit inside this page's usual wrapping `<label>`, because
+            that would put the show/hide `<button>` inside the input's label and
+            corrupt its accessible name. */}
+        <PasswordInput
+          value={password}
+          onChange={setPassword}
+          label="Password"
+          hint={
+            mode === "signup"
+              ? `At least ${MIN_PASSWORD} characters. A passphrase beats a short password.`
+              : undefined
+          }
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          required
+          disabled={busy}
+        />
 
         {error ? (
           <p className="form-error" role="alert">
@@ -207,6 +217,13 @@ export function AuthForm({
               : "Sign in"}
         </button>
       </form>
+
+      {/* Sign-in only: a sign-up form has no password to have forgotten yet. */}
+        {mode === "signin" ? (
+          <p className="small muted auth-switch">
+            <Link href="/forgot-password">Forgot your password?</Link>
+          </p>
+        ) : null}
 
       <p className="small muted auth-switch">
         {mode === "signup" ? (

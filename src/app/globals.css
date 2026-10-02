@@ -2899,3 +2899,129 @@ code.inline {
 ::-webkit-scrollbar-thumb:hover {
   background: #3a4459;
 }
+
+/* ---------- password field with visibility toggle ---------- */
+
+/* Available to screen readers, invisible on screen.
+ *
+ * Not `display: none` and not `visibility: hidden` — both remove the element
+ * from the accessibility tree entirely, which is the opposite of what a
+ * visually-hidden label is for. Clipped to a 1px box instead. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.password-field {
+  position: relative;
+  display: block;
+}
+
+/* Room for the toggle, so the text does not run underneath it. */
+.password-field input {
+  width: 100%;
+  padding-right: 46px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 36x36 is the smallest comfortable touch target. 44x44 is the WCAG 2.5.5
+     recommendation and the platform guidance; below that, thumbs miss. */
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.password-toggle:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.password-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .password-toggle {
+    transition: color 0.16s ease, background-color 0.16s ease;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .password-toggle:active:not(:disabled) {
+    transform: translateY(-50%) scale(0.94);
+  }
+}
+
+/* Emoji glyphs render at different sizes per platform, so pin the box. */
+.password-toggle-icon {
+  display: inline-block;
+  line-height: 1;
+  font-size: 15px;
+  width: 18px;
+  text-align: center;
+}
+
+/* ---------- form feedback states ---------- */
+
+/* Success is a green left-border rather than only a colour change, so the
+   distinction from an error survives greyscale and colour blindness. */
+.form-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid #1e4433;
+  border-left-width: 3px;
+  background: #0f1a14;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.form-success::before {
+  content: "✓";
+  color: var(--good);
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+/* Sign-in / sign-up page variants. `auth-alt` sits under the submit button,
+   `auth-switch` closes the page, so they are spaced differently. */
+.auth-switch {
+  margin: 14px 0 0;
+  text-align: center;
+}
+
+.auth-alt {
+  margin: 4px 0 0;
+  text-align: center;
+}
+
+.auth-form .field-hint {
+  display: block;
+  margin-top: 6px;
+}

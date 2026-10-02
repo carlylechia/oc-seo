@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { crawlAndAudit } from "@/lib/audit/crawler";
 import { toOrigin } from "@/lib/audit/url";
+import { resolveSiteForScan } from "@/lib/site/resolve";
 import type { AuditRequest } from "@/lib/audit/input";
 import type { Issue, PageFacts } from "@/lib/audit/types";
 import { Prisma } from "@/generated/prisma";
@@ -12,7 +13,17 @@ import { Prisma } from "@/generated/prisma";
  * lets us diff a crawl against the previous one later, which is the feature
  * clients actually pay for: "what did you fix, and did it help?"
  */
-export async function runAndSaveAudit(request: AuditRequest): Promise<{
+/**
+ * @param ownerId The account the audit belongs to, or `null` for an anonymous
+ *   free scan. Taken as a separate argument rather than added to
+ *   `AuditRequest`, because `AuditRequest` is parsed from the request body — an
+ *   `ownerId` in there would be attacker-controlled and would let anyone write
+ *   an audit into someone else's account.
+ */
+export async function runAndSaveAudit(
+  request: AuditRequest,
+  ownerId: string | null,
+): Promise<{
   crawlRunId: string;
   siteId: string;
   origin: string;
@@ -20,13 +31,10 @@ export async function runAndSaveAudit(request: AuditRequest): Promise<{
   const origin = toOrigin(request.url);
   if (!origin) throw new Error(`Cannot derive origin from ${request.url}`);
 
-  // Upsert first so we have a siteId before crawling, and so a crawl always
-  // has a parent even if the crawl itself fails.
-  const site = await prisma.site.upsert({
-    where: { origin },
-    create: { origin, name: new URL(origin).hostname },
-    update: {},
-  });
+  // Resolve first so we have a siteId before crawling, and so a crawl always
+  // has a parent even if the crawl itself fails. Scoped to the owner, so two
+  // accounts auditing the same domain each get their own row.
+  const site = await resolveSiteForScan(origin, ownerId);
 
   const crawlRun = await prisma.crawlRun.create({
     data: { siteId: site.id, status: "RUNNING", startedAt: new Date() },

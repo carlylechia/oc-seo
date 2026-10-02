@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { buildAuthUrl, readConfig } from "@/lib/gsc/oauth";
 import { createOAuthState } from "@/lib/gsc/oauth-state";
+import { requireApiUser } from "@/lib/auth/api-guard";
+import { loadOwnedSite } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,11 @@ export const dynamic = "force-dynamic";
  * siteId to attach the token to. The site comes from having run an audit.
  */
 export async function GET(request: Request) {
+  // Was unauthenticated and unscoped: anyone could start an OAuth handshake for
+  // any site id on the platform.
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
+
   const url = new URL(request.url);
   const siteId = url.searchParams.get("siteId");
 
@@ -20,7 +27,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
   }
 
-  const site = await prisma.site.findUnique({ where: { id: siteId } });
+  const site = await loadOwnedSite<{ id: string }>(siteId, { id: true });
   if (!site) {
     return NextResponse.json(
       { error: "Unknown site. Run an audit first so the site exists." },

@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
+import { sendEmail } from "@/lib/email/provider";
+import { buildPasswordReset } from "@/lib/email/password-reset";
 
 /**
  * Sign-in.
@@ -49,6 +51,46 @@ export const auth = betterAuth({
     // note in the README on what to set before enabling it in production.
     requireEmailVerification: false,
     minPasswordLength: 12,
+
+    /**
+     * Password reset.
+     *
+     * Without this callback Better Auth refuses `/request-password-reset`
+     * outright with `RESET_PASSWORD_DISABLED` — it will not mint a token it has
+     * no way to deliver, which is the correct default.
+     *
+     * Two things worth noting about how this is wired:
+     *
+     * **Enumeration is already handled upstream.** `/request-password-reset`
+     * returns the same `{ status: true }` and the same message whether or not
+     * the address exists, and pads the unknown-address path with a dummy token
+     * generation and database lookup to blunt timing analysis. So the UI can
+     * honestly say "if that address has an account, we've sent a link" — and it
+     * is true.
+     *
+     * **A send failure here is swallowed**, deliberately. If Resend is
+     * unconfigured or rejects the message, `sendEmail` returns `{ ok: false }`
+     * and we log it. The endpoint has *already* returned success to the user by
+     * then, and there is nothing better it could do: telling someone "we could
+     * not send your reset email" is itself an account-existence oracle. The
+     * honest place to surface this is the deployment health check, not the
+     * response body.
+     */
+    async sendResetPassword({ user, url }) {
+      const result = await sendEmail(
+        buildPasswordReset({
+          to: user.email,
+          name: user.name ?? "",
+          url,
+        }),
+      );
+
+      if (!result.ok) {
+        console.error(
+          `[auth] password reset email not delivered to ${user.email}: ${result.reason}`,
+        );
+      }
+    },
   },
 
   session: {

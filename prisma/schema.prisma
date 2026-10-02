@@ -15,7 +15,20 @@ datasource db {
 model Site {
   id          String   @id @default(cuid())
   /// Normalised origin, e.g. "https://techiadigital.com" (no trailing slash)
-  origin      String   @unique
+  ///
+  /// NOT unique on its own. Many accounts may scan the same website — two
+  /// agencies auditing one client's domain is routine — so uniqueness is on
+  /// (origin, ownerId) instead. Each account keeps its own row, with its own
+  /// crawls, findings, Search Console link and AI consent. Nothing is shared
+  /// between accounts, and that is what makes it safe for client data: the
+  /// crawl output of a public page is not confidential, but one agency's tokens,
+  /// consent and history are.
+  ///
+  /// Rows with `ownerId = null` (anonymous free scans) are not covered by the
+  /// composite unique, because SQL treats NULLs as distinct — so an unowned
+  /// origin may repeat. `resolveSiteForScan` depends on that: it creates a new row
+  /// per anonymous scan rather than letting two strangers race to own one.
+  origin      String
   /// User-facing label
   name        String?
   createdAt   DateTime @default(now())
@@ -72,7 +85,13 @@ model Site {
   serpEntries    CompetitorSerp[]
   keywordMetrics KeywordMetric[]
 
-  @@index([ownerId])
+  /// One row per (origin, owner). The natural key for "this account's view of
+  /// this website", and what `resolveSiteForScan` relies on for idempotency.
+  @@unique([origin, ownerId], name: "origin_ownerId")
+
+  /// Every site read is scoped by owner, and the dashboard sorts by recency, so
+  /// this is (owner, createdAt) rather than owner alone.
+  @@index([ownerId, createdAt])
 }
 
 /// A verified Google account whose Search Console access we hold.

@@ -61,38 +61,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { crawlRunId, siteId, origin } = await runAndSaveAudit(validated.data);
-
-    // Attach the site to the caller. A site created by an anonymous request
-    // would be unowned and visible only to the operator, so the user who asked
-    // for the audit could never see the result.
+    // The site is created already owned by this caller, so there is no
+    // claim-after-the-fact step and nothing to collide with.
     //
-    // `updateMany` with both conditions rather than `update`, so a site that
-    // already belongs to someone else is left alone. `Site.origin` is globally
-    // unique, so two users auditing the same domain share one row — this is
-    // where that collision surfaces, and overwriting the owner would hand one
-    // customer another's audit history.
-    const claimed = await prisma.site.updateMany({
-      where: { id: siteId, OR: [{ ownerId: null }, { ownerId: session.user.id }] },
-      data: { ownerId: session.user.id },
-    });
-
-    if (claimed.count === 0) {
-      const existing = await prisma.site.findUnique({
-        where: { id: siteId },
-        select: { ownerId: true },
-      });
-      if (existing?.ownerId && existing.ownerId !== session.user.id) {
-        return NextResponse.json(
-          {
-            error:
-              "That site is already registered to another account. Each account " +
-              "audits its own sites.",
-          },
-          { status: 409 },
-        );
-      }
-    }
+    // This whole block used to exist because `Site.origin` was globally unique:
+    // the audit created a bare row and then tried to attach it, and if another
+    // account already had that domain the request was refused with 409
+    // *"That site is already registered to another account"*. Two agencies
+    // auditing one client's domain is ordinary work, so refusing it was wrong.
+    // See `resolveSiteForScan` — each account now gets its own row.
+    const { crawlRunId, siteId, origin } = await runAndSaveAudit(
+      validated.data,
+      session.user.id,
+    );
 
     return NextResponse.json({ crawlRunId, siteId, origin }, { status: 201 });
   } catch (error) {

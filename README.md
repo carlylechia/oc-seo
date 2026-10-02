@@ -1420,3 +1420,210 @@ a dashboard whose every action 401s, which reads as a broken product rather than
   semantics and contrast but not whether a layout looks wrong.
 - **Mobile was not audited.** Only a 360px viewport-width overflow check was run
   per page; no touch-target sizes, no orientation, no real device.
+
+# Part 9 — shared scans, password recovery, and a hole in the API layer
+
+Seven reported issues. Five were small. **Two were not**, and one of those is the
+most serious defect found in this codebase so far.
+
+## The API layer had no authentication on eight routes
+
+While fixing the reported items I audited every route handler, and found that
+**eight `/api` routes had neither a session check nor owner scoping**:
+
+| Route | Unauthenticated effect |
+| --- | --- |
+| `GET /api/gsc/properties?mode=accounts` | Every connected Google account: id, email, last error. **No id required.** |
+| `PUT /api/gsc/properties` | Given any `accountId`, dumps that account's entire Search Console property list — an agency's whole client portfolio. |
+| `GET /api/gsc/properties?siteId=` | Connected account email, property URL, last sync, last error, plus a fresh OAuth URL. |
+| `GET /api/gsc/connect` | Starts an OAuth handshake for any site id. |
+| `POST /api/gsc/disconnect` | **Deletes** any tenant's Search Console connection. |
+| `POST /api/gsc/sync` | Triggers a sync on any site, spending that tenant's Google quota. |
+| `GET/POST /api/consent` | **Grants or withdraws AI consent on another tenant's client site** — forcing their commercial data through a provider they declined. |
+| `GET /api/strategy`, `POST`, `DELETE` | Reads another tenant's keyword and competitor analysis; spends OpenAI tokens; deletes their reports. |
+| `GET /api/audits/[id]` | Any crawl's findings. |
+
+The first two chain into a full disclosure in two unauthenticated requests:
+
+```
+GET /api/gsc/properties?mode=accounts   →  every Google account id + email
+PUT /api/gsc/properties {accountId}     →  that account's full client property list
+```
+
+### Why it survived a tenancy audit
+
+There is **no middleware**, and authorisation in this codebase is opt-in per
+handler. The page routes were all correctly scoped — `loadOwnedSite` does its job
+and `loadAllSites` filters by owner — so the tenancy leak fixed in Part 7 really
+was fixed. But `loadOwnedSite` had **never been called anywhere**, because the
+JSON handlers never used it, and no test ever called those endpoints without a
+session. The page layer being right made the API layer's absence invisible.
+
+### Fixed
+
+- `src/lib/auth/api-guard.ts` — `requireApiUser()` / `apiUserId()` / `ownsSite()`,
+  with the table above in the module doc so the next reader knows what this is.
+- Every route above now requires a session **and** an owned site.
+- `linkProperty` takes a **required** `ownerId`. It was previously resolving the
+  site by `origin` alone, so with origins no longer globally unique an absent
+  owner would have attached a Search Console link to whichever account matched —
+  precisely the leak Part 7 closed, reopened by this change. Required rather than
+  optional for that reason.
+- The OAuth callback now also checks the session. It was already protected by the
+  `state` cookie, but it exchanges an authorization code, so relying on one
+  upstream check is thinner than it looks.
+
+### A regression test, because "we fixed them all" is not a test
+
+`api-routes-require-auth.test.ts` walks `src/app/api` and fails if any handler
+neither calls an auth helper nor appears in `PUBLIC_ROUTES` with a written reason.
+
+It is structural rather than behavioural on purpose: the failure mode is a
+handler that never considered auth, which no unit test would reach. It also
+fails if an allowlist entry is stale, and if a route is allowlisted *and*
+guarded — that means one of the two is lying.
+
+Verified it actually bites by stripping the guards from `api/strategy` and
+watching it fail, rather than trusting a green run.
+
+## Many accounts may now scan the same website
+
+`Site.origin` was globally unique, so the platform held one row per domain. A
+second account auditing a domain another account held collided with it, and
+`/api/audits` answered **409**:
+
+> That site is already registered to another account. Each account audits its
+> own sites.
+
+That is wrong for this product. Two agencies auditing the same client's domain
+is ordinary — often the entire reason to buy a second opinion — and refusing it
+means telling one of them they may not look at a site they were explicitly asked
+to audit.
+
+The refusal was also **wrong about the risk it claimed to manage**. What needs
+protecting is each account's Search Console data, tokens, consent and history,
+because that is a agency's clients' confidential commercial information. The
+crawl output of a public web page is not confidential — either agency can fetch
+it themselves. So the fix is to give every account its own row and share nothing.
+
+`origin` loses `@unique`; uniqueness moves to `(origin, ownerId)`.
+`resolveSiteForScan` is the only writer.
+
+**The anonymous case always creates a new row**, even for an origin already
+scanned. Reusing an unowned row would mean two strangers scanning `example.com`
+land on the same row, and whichever signed up first would capture it — leaving
+the other to be told their scan "belongs to another account". A fresh row per
+anonymous scan is one extra row and no ambiguity. Postgres treats NULLs as
+distinct inside a unique index, which is what makes this work.
+
+A signed-in user reuses their own row, which is what makes crawl history and
+trends comparable across runs. Concurrent duplicates are resolved by catching
+`P2002` and re-reading, so a double-clicked audit button is a success rather than
+a 500.
+
+Verified against the real database: two accounts and one anonymous row all hold
+`https://techiadigital.com` simultaneously, and a duplicate `(origin, ownerId)`
+is rejected.
+
+The claim message was rewritten too. It used to read *"they belong to another
+account. Each account keeps its own sites."* — describing a bug as though it were
+the design. It now names the actual cause (the same email scanned twice, earlier
+sign-up took both) and tells the user what to do.
+
+## The smaller fixes
+
+**"Open the report" 404'd in local development.** `free-scan.ts` built an
+absolute URL from `SITE_URL`, which defaults to the production deployment, so
+the button pointed at `oc-seo.vercel.app/scan/<id>` — a crawl that does not exist
+there. It now returns a root-relative path and the browser resolves it against
+whichever host served it. `SITE_URL` is still correct for canonical URLs, the
+sitemap, `metadataBase` and Open Graph, which must be absolute and production.
+The email gets the absolute form, derived separately. Verified: the link's `href`
+is `/scan/<id>` and resolves to `localhost:3000`, and the report renders 33
+findings.
+
+**The name field's placeholder was "Chia Carlyle"** — a real person's name. It
+reads as though the field is pre-filled with the site owner, which is odd for
+every other user and quietly identifying for one. Now "Your name".
+
+**The company is Techia Digital Solutions**, not "Techia Digital". Changed in
+`brand.ts` (the single source of truth), the `<meta name="author">`, both legal
+documents and `BRAND.md`. The footer credit is not a place to be casual about who
+is contracting.
+
+**"Dashboard" is gone from the app nav.** Removing the duplicate link from the
+markup was not the end of it — the report came back as *"I am already in the
+dashboard but I am still seeing the dashboard navlink"*. Because the logo is the
+app's home link and points at `/app`, keeping "Dashboard" in `APP_NAV` is the
+same duplication wearing a different hat. The logo is now the only route back.
+
+**Password fields have a show/hide toggle.** `aria-pressed` rather than a
+swapping label, so the button's name does not change when pressed; only `type`
+flips, so the caret and any IME composition survive; `autoComplete` untouched.
+
+Building it introduced an a11y regression I caught and fixed: rendered inside the
+page's usual wrapping `<label>`, the new `<button>` landed *inside the input's
+label*, so the accessible name became `"Password 👁 Show password"`. A label may
+contain at most one labelable element. `PasswordInput` now renders its own label
+with an explicit `htmlFor`/`id`, making the button a sibling. Confirmed fixed:
+the name is `"Password"`.
+
+## Password recovery
+
+`/forgot-password` and `/reset-password`, wired to Better Auth's
+`request-password-reset` and `reset-password`, with a `sendResetPassword`
+callback through the existing email seam.
+
+**No account enumeration.** The endpoint returns an identical body for known and
+unknown addresses, and pads the unknown path with a dummy token generation and a
+database lookup to blunt timing analysis — both are Better Auth's behaviour. The
+form therefore shows exactly one success message regardless of outcome, and says
+*"if that address has an account here"*. A page that said "we can't find that
+address" would let anyone test whether a prospect is a customer.
+
+**A delivery failure is logged, never returned.** By the time `sendResetPassword`
+runs, the endpoint has already answered the user. Reporting "we could not send
+your reset email" would itself be an account-existence oracle. So the failure
+goes to the server log, where the operator can see it:
+
+```
+[email] no provider configured; would have sent "Reset your Techia SEO password" to …
+[auth] password reset email not delivered to …: Email is not configured on this deployment.
+```
+
+**The sign-in password-length check was removed.** It ran in both modes, so a
+wrong short password on sign-in produced "Passwords need at least 12 characters"
+— misdescribing the problem and confirming the policy to someone probing an
+address that might not be registered. Sign-up still enforces it locally; sign-in
+defers to the server's neutral error.
+
+Verified end to end against a real account: a short reset password is refused
+(`PASSWORD_TOO_SHORT`), a valid token resets it, the new password signs in
+(200), the old one fails (401), and `/reset-password` renders a usable recovery
+path for an expired link rather than a dead form.
+
+## Verified
+
+| | |
+| --- | --- |
+| Tests | **426** passing, 25 files (+17 new: 8 `safeNext`, 9 route-auth) |
+| Typecheck / build | clean |
+| Lighthouse, all pages incl. the two new ones | accessibility 1.00, best practices 1.00, SEO 1.00, zero failures |
+| Route-auth test | fails when a guard is removed — checked, not assumed |
+| Shared scans | two accounts + one anonymous row hold the same origin; duplicate `(origin, ownerId)` rejected |
+| Report link | `href` is relative, resolves to localhost, report renders |
+| Password reset | full flow against a real account; enumeration-safe on both branches |
+
+## Still not done
+
+- **Password reset cannot actually send yet.** `RESEND_API_KEY` and `EMAIL_FROM`
+  are unset, so the flow completes and logs a delivery failure but no mail goes
+  out. This is the same missing key as the free-scan email, and it is now blocking
+  two features rather than one — still the highest-value fix.
+- **`/api/auth/request-password-reset` is not rate-limited.** Without a shared
+  store it can be used to bomb a third party's inbox. In-memory limiting does
+  nothing on serverless. Needs the same work as `/api/leads`.
+- **No self-service account deletion**, and `Site.ownerId` is `onDelete: Cascade`
+  (Part 8).
+- **Verification tokens are not swept.** `Verification` rows accumulate; Better
+  Auth expires them on use, but there is no cleanup job.

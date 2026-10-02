@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { resolveSiteForScan } from "@/lib/site/resolve";
 import { encryptToken, decryptToken, TokenEncryptionError } from "./crypto";
 import {
   exchangeCode,
@@ -134,6 +135,14 @@ export async function linkProperty(input: {
   accountId: string;
   accessToken: string;
   propertyUrl: string;
+  /**
+   * The account linking this property.
+   *
+   * Required rather than optional: a Search Console link carries one agency's
+   * client data, so it must always land on that agency's own `Site` row and
+   * never on another account's row for the same domain.
+   */
+  ownerId: string;
   fetchImpl?: typeof fetch;
 }): Promise<{ siteId: string; created: boolean }> {
   const readable = await verifyAccess(
@@ -149,12 +158,11 @@ export async function linkProperty(input: {
 
   const origin = originFromProperty(input.propertyUrl);
 
-  const site = await prisma.site.upsert({
-    where: { origin },
-    create: { origin, name: new URL(origin).hostname },
-    update: {},
-    select: { id: true },
-  });
+  // Owner-scoped, so two agencies connecting the same client's domain each get
+  // their own row and their own tokens. Previously this was a global upsert on
+  // `origin`, which meant the second agency to connect would land on the first
+  // agency's row — and then see their client's search data.
+  const site = await resolveSiteForScan(origin, input.ownerId);
 
   const existing = await prisma.propertyAccess.findUnique({
     where: { siteId: site.id },

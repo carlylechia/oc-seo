@@ -124,7 +124,7 @@ export const PRIVACY: { lastUpdated: string; sections: LegalSection[] } = {
       id: "contact",
       heading: "11. Contact",
       paragraphs: [
-        "Techia Digital (trading name of the operator of Techia SEO) — privacy@techiadigital.com — techiadigital.com",
+        "Techia Digital Solutions (trading name of the operator of Techia SEO) — privacy@techiadigital.com — techiadigital.com",
         "This policy describes what the software actually does. It has not been reviewed by a solicitor. Obtain legal review before trading commercially.",
       ],
     },

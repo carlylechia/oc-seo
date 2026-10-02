@@ -83,9 +83,17 @@ export async function POST(request: Request) {
 
   // ---- 2. Attach each site to the account ------------------------------------
   //
-  // `updateMany` with an ownership condition rather than `update`. `Site.origin`
-  // is globally unique, so if someone audited a domain another account already
-  // owns, we must not silently hand their audit history over.
+  // `updateMany` behind an ownership condition rather than `update`.
+  //
+  // Since `Site` is no longer unique on `origin`, an *anonymous* scan creates a
+  // fresh row every time, so a Lead can only ever point at a row nobody owns —
+  // unless a previous claim already took it. That is now the only contested
+  // case, and it means a genuine conflict: the same email scanned twice and the
+  // first sign-up claimed both.
+  //
+  // Reusing a shared row for an unowned origin would reintroduce the old bug in a
+  // worse form — two strangers scanning the same domain, and whichever signed up
+  // first capturing the other's audit. See `resolveSiteForScan`.
   let attached = 0;
   let contested = 0;
 
@@ -130,12 +138,32 @@ export async function POST(request: Request) {
  *
  * A bare `attached: 0` leaves the user unsure whether it worked or there was
  * nothing to find, and those are very different moments.
+ *
+ * The `contested` wording is the one that used to mislead. It said
+ *
+ *   "We found 2 scans from this email, but they belong to another account.
+ *    Each account keeps its own sites."
+ *
+ * which described a permanent state as though it were the product's design. It
+ * was not: it was the consequence of `Site.origin` being globally unique, and it
+ * read as *"you cannot audit a site anyone else has audited"* — untrue, and wrong
+ * for exactly the agency scenario the product is sold into.
+ *
+ * `Site` is now unique per `(origin, ownerId)`, so two accounts auditing the same
+ * domain is ordinary and supported. The only remaining conflict is this same
+ * email scanning the same site twice and signing up once, so the message now
+ * describes that accurately instead of blaming the design.
  */
 function describe(attached: number, contested: number): string {
   if (contested > 0) {
-    return `We found ${contested} scan${contested === 1 ? "" : "s"} from this email, but ` +
-      `${contested === 1 ? "it belongs" : "they belong"} to another account. Each account keeps ` +
-      `its own sites.`;
+    const noun = contested === 1 ? "scan" : "scans";
+    const verb = contested === 1 ? "was" : "were";
+    return (
+      `${attached + contested} ${noun} from this email ${verb} found. ` +
+      `${attached} ${attached === 1 ? "is" : "are"} now in your dashboard; ` +
+      `the other ${contested} ${contested === 1 ? "was" : "were"} already claimed by ` +
+      `an earlier sign-up with the same address. Run the audit again to attach it here.`
+    );
   }
   if (attached > 0) {
     return attached === 1

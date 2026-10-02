@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { BRAND, DESCRIPTION, SITE_URL } from "@/lib/brand";
+import { BRAND, COMPANY, DESCRIPTION, SITE_URL } from "@/lib/brand";
 import { CookieNotice } from "@/components/cookie-notice";
 
 /**
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
   },
   description: DESCRIPTION,
   applicationName: BRAND,
-  authors: [{ name: "Techia Digital" }],
+  authors: [{ name: COMPANY }],
   openGraph: {
     type: "website",
     siteName: BRAND,
