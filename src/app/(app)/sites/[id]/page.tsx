@@ -20,6 +20,8 @@ import {
   type TrendData,
 } from "./trend-parts";
 import { StrategyReport } from "./strategy-report";
+import { KeywordPanel } from "./keyword-panel";
+import { loadKeywordInsights } from "@/lib/intel/keyword-service";
 
 export const dynamic = "force-dynamic";
 
@@ -171,12 +173,14 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
   const hasData = findings.length > 0;
 
   // Trend, staleness and the stored report are independent of the findings, so
-  // load them together rather than in sequence.
-  const [siteTrend, syncHealth, storedReportRow, consent] = await Promise.all([
+  // load them together rather than in sequence. Keywords reads the same crawl
+  // and query rows, so it rides along here rather than costing a second round.
+  const [siteTrend, syncHealth, storedReportRow, consent, keywords] = await Promise.all([
     loadSiteTrend(id),
     loadSyncHealth(id),
     loadLatestReport(id),
     loadConsentState(id),
+    loadKeywordInsights(id),
   ]);
 
   const storedReport = storedReportRow ? parseStoredReport(storedReportRow) : null;
@@ -192,7 +196,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
         <div>
           <h2>{new URL(overview.site.origin).hostname}</h2>
           <p className="muted small">
-            <Link href="/">All sites</Link>
+            <Link href="/app">All sites</Link>
             {overview.latestCrawl ? (
               <>
                 {" · "}
@@ -303,6 +307,13 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
           </>
         )}
       </section>
+
+      <KeywordPanel
+        siteId={id}
+        opportunities={keywords.opportunities}
+        note={keywords.note}
+        meta={keywords.meta}
+      />
     </>
   );
 }

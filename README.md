@@ -1,11 +1,18 @@
-# OC SEO
+# Techia SEO
+
+> Know what to fix first.
 
 Automated technical SEO auditing, plus a strategy engine that ranks what to do
 next. Point it at any website; it crawls the pages, checks them against the
 on-page and technical factors that affect search visibility, and returns a
 prioritised list of what to fix — with the evidence for each finding.
 
-Built to be run against our own site first (`techiadigital.com`), then sold.
+Most SEO tools hand you a list of problems and leave you to work out which ones
+matter. This one reads your Search Console alongside the crawl and ranks every
+issue by the clicks it should recover, divided by the hours to fix. The first
+item on the list is the one to do today.
+
+Brand, palette and voice: see **[BRAND.md](BRAND.md)**.
 
 ## What it does and does not do
 
@@ -14,14 +21,21 @@ from your own Search Console data. See Part 2 (Search Console integration),
 Part 3 (scheduled sync and trend) and Part 4 (the strategy engine) below.
 
 **Does not:** promise rankings. Ranking depends on content quality,
-competition and links, none of which we can verify from page source. The tool
-covers roughly the 80% of SEO that is automatable; the remaining 20% is where
-we sell as an agency.
+competition and links, none of which we can verify from page source. There is
+also no backlink index and no keyword volume data — see
+[the honest answers](#the-backlink-question-answered-honestly) below for why.
+
+The tool covers roughly the 80% of SEO that is automatable; the remaining 20% is
+where we sell as an agency.
 
 ## Stack
 
 Next.js 16 (App Router) · TypeScript · Prisma · PostgreSQL · Zod · Vitest ·
 plain CSS.
+
+No Tailwind and no ESLint. Tailwind 4 pulls in `@tailwindcss/oxide` and the
+browserslist chain, which timed out repeatedly on this network; hand-written CSS
+keeps the dependency tree small and the install reliable.
 
 ## Setup
 
@@ -32,7 +46,8 @@ npm run db:push           # create tables
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000 — that is the landing page. The app itself is at
+**`/app`**.
 
 ### Database
 
@@ -43,9 +58,26 @@ A Homebrew install has no `postgres` superuser — it uses your macOS username:
 DATABASE_URL="postgresql://<your-username>@127.0.0.1:5432/oc_seo?schema=public"
 ```
 
+## Routes
+
+| Route | What it is |
+| --- | --- |
+| `/` | Marketing landing page |
+| `/pricing` | Plans, limits and the comparison table |
+| `/app` | The dashboard: audit form and your sites |
+| `/sites/[id]` | One site: score, opportunities, Search Console, strategy report |
+| `/audits/[id]` | A single crawl's findings |
+| `/legal/terms`, `/legal/privacy` | Served as pages, not markdown |
+| `/robots.txt`, `/sitemap.xml` | Generated from the public route list |
+
+The marketing and app pages live in separate route groups
+(`src/app/(marketing)/`, `src/app/(app)/`). Route groups do not affect URLs, so
+`/sites/[id]` and `/audits/[id]` kept the addresses they always had when the
+dashboard moved from `/` to `/app`.
+
 ## Usage
 
-Web UI at `/`, or straight from the terminal:
+Web UI at `/app`, or straight from the terminal:
 
 ```bash
 npm run audit:cli -- https://techiadigital.com 25
@@ -64,6 +96,8 @@ The optional second argument caps how many pages to crawl (default 25).
 | `src/lib/audit/crawler.ts` | Network I/O, queue, robots.txt, sitemaps |
 | `src/lib/audit/service.ts` | Persists a crawl as an immutable snapshot |
 | `src/lib/audit/input.ts` | Zod validation + SSRF guards |
+| `src/lib/brand.ts` | Name, tagline, URLs, nav. Single source of truth |
+| `src/lib/pricing.ts` | Plans, limits, and the checks that enforce them |
 
 Two design decisions worth knowing before changing things:
 
@@ -111,6 +145,8 @@ Set these in the host's dashboard, never in a committed file:
 
 ```
 DATABASE_URL             postgresql://...?sslmode=require
+NEXT_PUBLIC_SITE_URL     https://your-domain   (canonical, robots, sitemap)
+ENABLE_KEYWORD_AUTOCOMPLETE  true  (optional — tier 3, see Part 6)
 OPENAI_API_KEY           (optional — enables the written plan)
 GOOGLE_CLIENT_ID
 GOOGLE_CLIENT_SECRET
@@ -123,12 +159,28 @@ used in every environment** — local, preview and production — or a token wri
 in one cannot be read in another. Changing it invalidates every existing
 connection.
 
+`ENABLE_KEYWORD_AUTOCOMPLETE=true` enables tier 3 keyword expansion. It is off
+by default because it queries a Google endpoint whose ToS prohibits automation.
+Read the reasoning in Part 6 before turning it on.
+
+`NEXT_PUBLIC_SITE_URL` is `NEXT_PUBLIC`-prefixed because it is read in client
+components. Without it, `metadataBase`, canonical URLs, `robots.txt` and
+`sitemap.xml` all fall back to the deployment slug, which is a Vercel project
+identifier rather than the real address.
+
+> `.env.local` overrides `.env` in Next.js's load order. Editing `.env` alone has
+> no effect if `.env.local` exists.
+
 ### Database
 
 Use the provider's **pooled** connection string for `DATABASE_URL`. Serverless
 functions open a connection per invocation, and an unpooled string will exhaust
 the connection limit on a free tier. Providers usually expose the direct string
 separately for migrations.
+
+Prisma Postgres works with no code changes: it hands back a standard
+`postgres://…?sslmode=require` URL, not the older `prisma+postgres://` scheme
+that needs a special driver.
 
 Apply migrations to production from a machine you control:
 
@@ -139,19 +191,49 @@ DATABASE_URL="<production url>" npx prisma migrate deploy
 Do not run migrations inside the build step. A build should be reproducible and
 side-effect free; a schema change should be an explicit, reviewable act.
 
+### A migration must be tested against an empty database
+
+`0_init` plus any hand-written migration is the whole schema. A migration that
+only ever ran against a developer database built with `prisma db push` has never
+been executed at all, and it will contain references to tables and columns that
+do not exist on a clean instance.
+
+This is not hypothetical: `1_google_accounts` shipped with three such faults and
+failed on its first production run. It is now guarded to run on both an existing
+database and an empty one. `2_page_topics` adds `IF NOT EXISTS` for the same
+reason.
+
+The local dev database had never had migrations applied to it — it was built with
+`db push` — which is exactly how the `1_google_accounts` faults survived review.
+It has been baselined with `migrate resolve --applied` so migrations are the
+source of truth locally too. Check any environment with:
+
+```bash
+npx prisma migrate diff --from-url "$DATABASE_URL" \
+  --to-schema-datamodel prisma/schema.prisma --exit-code   # expects: no difference
+```
+
 ### Scheduled sync
 
-`.github/workflows/sync.yml` runs `npm run sync:all` nightly. It needs these
-repository secrets:
+`.github/workflows/sync.yml` runs `npm run sync:all` nightly at 03:17 UTC. Two
+deliberate choices: not on the hour (every scheduled workflow in the world fires
+at `:00` and the queue is measurably slower), and `concurrency` is set so two
+runs can never overlap.
+
+Set these repository secrets (**Settings → Secrets and variables → Actions**):
 
 `DATABASE_URL`, `GSC_TOKEN_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `GOOGLE_REDIRECT_URI`
 
+The runner needs a publicly reachable database host, and the same
+`GSC_TOKEN_SECRET` the app uses. Dispatch it by hand from the Actions tab to
+confirm the runner can actually reach the database before relying on the cron.
+
 ## Cost
 
-Zero recurring infrastructure cost at pilot scale: local Postgres, and the audit
-uses only first-party Google APIs (Search Console, PageSpeed Insights) once
-connected. No paid data provider is required for anything currently built.
+Zero recurring infrastructure cost at pilot scale: Prisma Postgres free tier, and
+the audit uses only first-party Google APIs (Search Console, PageSpeed Insights)
+once connected. No paid data provider is required for anything currently built.
 
 ---
 
@@ -176,7 +258,8 @@ carries both a CTR deficit and a technical issue, fixing only one half will show
 no result, and a client who spends an hour on the title and sees nothing will
 conclude the tool is wrong.
 
-`/` is a dashboard of all sites with their score, connection state and row count.
+`/app` is a dashboard of all sites with their score, connection state and row
+count.
 
 ---
 
@@ -199,6 +282,10 @@ GSC_TOKEN_SECRET="$(openssl rand -base64 32)"
 ```
 
 Then click "Connect Search Console" on a site page.
+
+**Set the OAuth app to "In production" status, not "Testing".** Testing mode
+expires refresh tokens after seven days, so connections die weekly with no
+error until they do.
 
 ## Connecting many client sites
 
@@ -253,31 +340,11 @@ hosting database and the nightly sync window, not the schema.
   anything is written, so a failed connect leaves no half-initialised row.
 - **Disconnect deletes everything** — the token and all stored performance
   rows. No soft delete.
+- **AI is opt-in per site.** Consent is explicit, versioned and revocable, and is
+  enforced in `createStrategyReport` rather than only hidden in the UI.
 - **Changing `GSC_TOKEN_SECRET` invalidates every stored connection.** You will
   have to reconnect each site. This is intentional; the alternative is accepting
   the new key while old ciphertext silently fails to decrypt.
-
-## Notes
-
-- The property is chosen at Google's consent screen, not by us. That is one less
-  moving part and cannot present a property the user cannot read.
-- `prompt=consent` is set deliberately: without it Google only returns a refresh
-  token on first consent, and a reconnect would produce a connection that dies
-  after an hour with no way to recover.
-- Search Console retains 16 months. Windows are clamped rather than sending an
-  over-long range that Google rejects with an opaque 400.
-- Performance rows are stored, not just aggregated, so "is this page
-  improving?" stays answerable without re-querying Google and losing history.
-
-### Local testing without Google
-
-```bash
-npx tsx scripts/seed-gsc.ts <siteId> [csvPath]     # performance rows
-npx tsx scripts/seed-trend.ts <siteId> [days]     # snapshot history
-```
-
-Both run sample data through the same normalisation as a real sync, so what
-appears on screen comes from production code rather than hand-written rows.
 
 ---
 
@@ -291,11 +358,6 @@ npm run sync:all
 
 Syncs every connected site sequentially and exits non-zero if any failed, so a
 scheduler surfaces the problem instead of reporting false success.
-
-`.github/workflows/sync.yml` runs it nightly at 03:17 UTC. Two deliberate
-choices: not on the hour (every scheduled workflow in the world fires at `:00`
-and the queue is measurably slower), and `concurrency` is set so two runs can
-never overlap.
 
 **Before relying on it:** the runner needs a reachable database, so
 `DATABASE_URL` must be a public host. It also needs the same `GSC_TOKEN_SECRET`
@@ -428,6 +490,11 @@ into an analyst:
 Structured outputs (JSON schema, strict mode) are used rather than free-form
 JSON, so the shape is enforced by the API rather than hoped for.
 
+`OPENAI_STRATEGY_MODEL` overrides the model, but it is read once at module load,
+so changing it needs a server restart. The default supports
+`reasoning.effort`; do not point it at a model that does not, or the API returns
+a 400.
+
 ### In the UI
 
 "Generate strategy plan" on the site page writes a `StrategyReport`. Reports are
@@ -443,20 +510,420 @@ rest credible.
 Without `OPENAI_API_KEY` the button is disabled and the ranked opportunities
 still render — the analysis layer never depended on the model.
 
+---
+
+# Part 5 — commercial model
+
+## Plans
+
+Defined once in `src/lib/pricing.ts`. That file is the source of truth: the
+pricing page renders from it, the FAQ renders from it, and the enforcement
+checks are derived from the same limits, so the table and the code cannot drift
+apart.
+
+| | Trial | Personal | Agency |
+| --- | --- | --- | --- |
+| Price | £0 | £12/mo | £29/mo |
+| Sites | 1 | 3 | Unlimited |
+| Pages per crawl | 100 | 500 | 2,000 |
+| Syncs per day | 1 | 4 | 24 |
+| Connected properties | 1 | 3 | Unlimited |
+| AI reports / month | 2 | 30 | Unlimited |
+| Seats | 1 | 1 | 1 |
+
+Crawl size is capped on every tier, including Agency, which is unlimited in
+*sites* but not in pages per crawl. A crawl is real load on a third party's web
+server, and an uncapped plan makes the tool cheap to point at a very large site
+and expensive to serve.
+
+## Enforcement
+
+`checkSites`, `checkCrawlPages` and `checkAiReports` return
+`{ allowed, reason }` rather than a boolean, because "upgrade" is only actionable
+if the caller can say *which* limit was hit. The UI already has a pattern for
+explaining a refusal, so it gets a sentence rather than a boolean.
+
+## What is not built yet
+
+**There is no authentication and no payment processor.** A plan is currently
+something the *operator* applies, not something a visitor can buy.
+
+This is a deliberate line rather than an oversight. A card form that silently
+does nothing is worse than no card form: it takes a customer's money-shaped
+detail and produces a support ticket about it. The trial runs in full and the
+limits are real, but there is no checkout to complete and no card details
+collected. The pricing page says so on it rather than hiding it in a footnote.
+
+To take money, in order:
+
+1. **Auth.** No `User` model exists and `Site` has no owner column. Sessions,
+   password reset, and per-user site scoping are the real work here — the
+   dashboard currently shows every site in the database to anyone who loads it.
+   That is correct for a single-operator tool and wrong the moment there are two
+   customers.
+2. **An `ownerId` on `Site`**, so a query can be scoped to a session. Every
+   `loadAllSites` call site needs it.
+3. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
+   and the customer portal for cancellation. `pricing.ts` already carries the
+   plan ids this needs.
+4. **Limit enforcement at the call sites** — `createStrategyReport` for reports,
+   the audit endpoint for crawl pages, `loadAllSites` for the site count.
+
+Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
+fix the data leak; the scoping is the load-bearing part.
+
+---
+
+# Part 6 — keyword opportunities
+
+Tiers 1 and 2 of the keyword plan. Both are free and need no new dependency.
+
+## Why this exists when backlinks do not
+
+Backlinks were a flat no because the data only exists inside Google's ranking
+systems. Keywords are different: what people type is observable, and Google
+publishes some of it. So this is a coverage problem, not a scraping problem.
+
+What this cannot produce is **absolute monthly volume**. Google exposes no
+keyword-volume API that does not sit behind an active Ads account, and the paid
+providers charge $50+/month for the privilege. Rather than invent a number,
+`estimatedMonthlyClicks` is `null` whenever there is no Search Console impression
+to reason from — null rather than zero, because null reads as "unknown" and zero
+reads as "worthless".
+
+## Tier 1 — what the site is about
+
+Reads the crawl. Titles, h1/h2 headings and meta descriptions are the signals.
+
+Headings were extracted at crawl time and thrown away until migration
+`2_page_topics` added `Page.headings` (jsonb `[{level, text}]`) and
+`Page.structuredTypes` (text[]). Storing them is what took tier 1 from two
+signals to three.
+
+Candidates are labelled `CRAWL` and shown with **no numbers at all** — no
+impressions, no position, no estimate — because there are none. They are called
+hypotheses in the UI. A tool that cannot distinguish a measured query from a
+guessed one gets a client to write six months of content for nothing.
+
+### Three filters that came out of testing against a live site
+
+Each of these was added because the naive version produced a visibly broken
+list on `techiadigital.com`. Measured on 25 crawled pages:
+
+| | Topics found |
+|---|---|
+| Titles only (before this PR) | 23 |
+| \+ all headings | 107 |
+| \+ h1/h2 only | 69 |
+| \+ demand weighting | 69, correctly ordered |
+
+**Heading level, not heading index.** Weighting by position in the outline treats
+the tenth heading as strongly as the first. The level is kept for this reason,
+and h2 outranks h1 because an h1 restates the title.
+
+**h3 and below are ignored.** They are the page's marketing copy as often as its
+structure. Including them produced fragments like *"wherever business today help
+grow there"* — five words, no subject, nothing anyone searches for.
+
+**Headings that read as sentences are rejected.** Real examples from that crawl:
+*"business online but growth still depends whatsapp personal socials"*. Capped at
+8 words.
+
+**Demand weighting.** A topic held by a page that has **never earned an
+impression** is scored at 55%. This is the one filter that is measured rather
+than linguistic: the heading exists, but a page nobody reaches is not evidence
+that anyone wants that subject. It separates real service topics
+(`premium business websites uk`, 44) from prose on dead pages (`why matters`, 24).
+
+`structuredTypes` is stored but deliberately **not** used as a topic source.
+schema.org types are single canonical words — `Service`, `FAQPage` — and the
+single-word rule rejects every one of them. They say what kind of page this is,
+not what it is about. An earlier version of this treated them as topics and the
+signal could never fire.
+
+### The list is capped
+
+A 25-page site yields ~69 unverified topics. Measured `GSC` rows are never
+capped, then 20 hypotheses, then a count of what was left out. Hiding a
+hypothesis cannot lose a real finding, and the panel says how many it withheld
+rather than silently dropping them.
+
+## Tier 2 — what Google already shows us
+
+Mines the site's own Search Console rows. This is first-party and measured,
+which makes it higher quality than anything a third-party database can offer,
+because it is not modelled.
+
+The action is decided by **position first**, because position determines what
+kind of work fixes it:
+
+| Action | Condition | The fix |
+| --- | --- | --- |
+| `HELD_QUERY` | Top 5, zero clicks | Rewrite title and description |
+| `PUSH_TO_PAGE_1` | Positions 6–20 | Strengthen the matching section |
+| `WIN_CLICKS_BACK` | Top 5, far under expected CTR | Answer directly, snippet-shaped |
+| `NEW_CONTENT` | No Search Console data at all | A content decision, not an optimisation |
+| `HOLD` | Ranking and earning | Nothing |
+
+## Tier 3 — autocomplete expansion
+
+**Off by default.** Set `ENABLE_KEYWORD_AUTOCOMPLETE=true` to enable.
+
+Expands a seed with a–z plus question prefixes against the undocumented endpoint
+the browser itself uses, producing a long-tail tree of phrases people actually
+typed. Verified live: `dental implants` returns `near me`, `cost`, `uk cost`,
+`nhs`, `procedure`, `before and after`.
+
+It is off by default for three reasons, and the first is not technical:
+
+1. **Google's Terms of Service prohibit automated queries.** We already crawl
+   users' own sites, which `robots.txt` handling and the SSRF guards make
+   defensible. Sending requests to Google on a schedule from every customer
+   account is using Google's infrastructure as a free API at our scale — the same
+   line the discarded ads tool crossed.
+2. **The endpoint is undocumented** and can change or rate-limit with no notice.
+3. **Tiers 1 and 2 already cover most of it, better.** Tier 3 only adds value for
+   long-tail phrasing the site has *never* ranked for.
+
+Guards, all tested:
+
+- Rate limited to 20 requests/minute (`src/lib/intel/http-guard.ts`). Refuses
+  rather than queueing, so an expansion stops rather than blocking.
+- Identifies itself as `TechiaSEO/1.0` rather than impersonating Chrome.
+- `hl`/`gl` are sent explicitly. **They influence but do not pin geo** — a live
+  `en-GB` request returned Mexico and Turkey suggestions alongside UK ones.
+- A changed response shape fails loudly rather than returning `[]`, which would
+  read as "no keywords exist".
+- Scored 12, below every inferred topic and far below anything measured.
+- Recorded with the seed that produced it, because "Google suggested this" is
+  only a meaningful claim alongside what was typed to elicit it.
+
+## No volume numbers, and that is deliberate
+
+Google exposes no keyword-volume API that does not sit behind an active Ads
+account. Rather than invent a number, `estimatedMonthlyClicks` is `null`
+whenever there is no Search Console impression to reason from — null rather than
+zero, because null reads as "unknown" and zero reads as "worthless".
+
+## Running it
+
+```bash
+npm run strategy -- https://techiadigital.com data/sample-gsc.csv "We build websites for SMEs"
+```
+
+The input is a Search Console export (Performance → Export). A sample is in
+`data/sample-gsc.csv`. With `OPENAI_API_KEY` set, it also generates the written
+strategy report.
+
+```bash
+npx tsx scripts/test-strategy-mock.ts   # verify the AI path without an API key
+```
+
+## The AI layer
+
+`src/lib/intel/report.ts` builds the prompt and validates the response;
+`src/lib/intel/strategy.ts` only does I/O. That split keeps the parts that
+decide what we are willing to *say* separate from the parts that talk to a
+network, and it makes the interesting logic testable without an API key.
+
+The prompt is deliberately constrained. An LLM asked to "improve my SEO" will
+produce a 40-point plan full of unlinkable tactics. Three requirements turn it
+into an analyst:
+
+1. **Rank by traffic per hour of effort.** A title rewrite recovering 300
+   clicks/month outranks any link-building campaign.
+2. **Cite only observed URLs.** Every brief is filtered against the URLs that
+   actually appeared in the crawl or Search Console data. A hallucinated URL is
+   stripped; if *every* brief cites invented URLs, the whole report is rejected
+   rather than returned half-empty.
+3. **List what you are not recommending.** A tool that only ever says "do more"
+   is a content farm generator. Declining to recommend things is what makes the
+   rest trustworthy — the sample run declines "build a backlink campaign" on the
+   grounds that no link data exists and on-page fixes cost nothing.
+
+Structured outputs (JSON schema, strict mode) are used rather than free-form
+JSON, so the shape is enforced by the API rather than hoped for.
+
+`OPENAI_STRATEGY_MODEL` overrides the model, but it is read once at module load,
+so changing it needs a server restart. The default supports
+`reasoning.effort`; do not point it at a model that does not, or the API returns
+a 400.
+
+### In the UI
+
+"Generate strategy plan" on the site page writes a `StrategyReport`. Reports are
+persisted rather than generated-and-discarded, because the useful question six
+weeks later is "did we do what it said, and did it work?" — which needs the
+recommendation and the trend data side by side.
+
+The **declined** and **data-gap** sections get equal visual weight to the
+recommendations. That is the point: a report that only says what to do is a
+content farm generator, and the refusal to recommend things is what makes the
+rest credible.
+
+Without `OPENAI_API_KEY` the button is disabled and the ranked opportunities
+still render — the analysis layer never depended on the model.
+
+---
+
+# Part 5 — commercial model
+
+## Plans
+
+Defined once in `src/lib/pricing.ts`. That file is the source of truth: the
+pricing page renders from it, the FAQ renders from it, and the enforcement
+checks are derived from the same limits, so the table and the code cannot drift
+apart.
+
+| | Trial | Personal | Agency |
+| --- | --- | --- | --- |
+| Price | £0 | £12/mo | £29/mo |
+| Sites | 1 | 3 | Unlimited |
+| Pages per crawl | 100 | 500 | 2,000 |
+| Syncs per day | 1 | 4 | 24 |
+| Connected properties | 1 | 3 | Unlimited |
+| AI reports / month | 2 | 30 | Unlimited |
+| Seats | 1 | 1 | 1 |
+
+Crawl size is capped on every tier, including Agency, which is unlimited in
+*sites* but not in pages per crawl. A crawl is real load on a third party's web
+server, and an uncapped plan makes the tool cheap to point at a very large site
+and expensive to serve.
+
+## Enforcement
+
+`checkSites`, `checkCrawlPages` and `checkAiReports` return
+`{ allowed, reason }` rather than a boolean, because "upgrade" is only actionable
+if the caller can say *which* limit was hit. The UI already has a pattern for
+explaining a refusal, so it gets a sentence rather than a boolean.
+
+## What is not built yet
+
+**There is no authentication and no payment processor.** A plan is currently
+something the *operator* applies, not something a visitor can buy.
+
+This is a deliberate line rather than an oversight. A card form that silently
+does nothing is worse than no card form: it takes a customer's money-shaped
+detail and produces a support ticket about it. The trial runs in full and the
+limits are real, but there is no checkout to complete and no card details
+collected. The pricing page says so on it rather than hiding it in a footnote.
+
+To take money, in order:
+
+1. **Auth.** No `User` model exists and `Site` has no owner column. Sessions,
+   password reset, and per-user site scoping are the real work here — the
+   dashboard currently shows every site in the database to anyone who loads it.
+   That is correct for a single-operator tool and wrong the moment there are two
+   customers.
+2. **An `ownerId` on `Site`**, so a query can be scoped to a session. Every
+   `loadAllSites` call site needs it.
+3. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
+   and the customer portal for cancellation. `pricing.ts` already carries the
+   plan ids this needs.
+4. **Limit enforcement at the call sites** — `createStrategyReport` for reports,
+   the audit endpoint for crawl pages, `loadAllSites` for the site count.
+
+Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
+fix the data leak; the scoping is the load-bearing part.
+
+---
+
+# Part 6 — keyword opportunities
+
+Tiers 1 and 2 of the keyword plan. Both are free and need no new dependency.
+
+## Why this exists when backlinks do not
+
+Backlinks were a flat no because the data only exists inside Google's ranking
+systems. Keywords are different: what people type is observable, and Google
+publishes some of it. So this is a coverage problem, not a scraping problem.
+
+What this cannot produce is **absolute monthly volume**. Google exposes no
+keyword-volume API that does not sit behind an active Ads account, and the paid
+providers charge $50+/month for the privilege. Rather than invent a number,
+`estimatedMonthlyClicks` is `null` whenever there is no Search Console impression
+to reason from — null rather than zero, because null reads as "unknown" and zero
+reads as "worthless".
+
+## Tier 1 — what the site is about
+
+Reads the crawl. Titles, meta descriptions and JSON-LD types are already
+extracted and stored, so topic extraction costs nothing extra to compute.
+
+Candidates are labelled `CRAWL` and shown with **no numbers at all** — no
+impressions, no position, no estimate — because there are none. They are called
+hypotheses in the UI. A tool that cannot distinguish a measured query from a
+guessed one gets a client to write six months of content for nothing.
+
+## Tier 2 — what Google already shows us
+
+Mines the site's own Search Console rows. This is first-party and measured,
+which makes it higher quality than anything a third-party database offers,
+because it is not modelled.
+
+The action is decided by **position first**, because position determines what
+kind of work fixes it:
+
+| Action | Condition | The fix |
+| --- | --- | --- |
+| `HELD_QUERY` | Top 5, zero clicks | Rewrite title and description |
+| `PUSH_TO_PAGE_1` | Positions 6–20 | Strengthen the matching section |
+| `WIN_CLICKS_BACK` | Top 5, far under expected CTR | Answer directly, snippet-shaped |
+| `NEW_CONTENT` | No Search Console data at all | A content decision, not an optimisation |
+| `HOLD` | Ranking and earning | Nothing |
+
+## Two bugs that only real data found
+
+Both shipped past a passing test suite and were caught by running the engine
+against a real Search Console export. Both are now pinned by tests.
+
+**Position was ignored when choosing the action.** A query at position 11 with 2
+clicks out of 890 impressions was labelled `WIN_CLICKS_BACK` — advice to
+"restructure for a featured snippet" for a page sitting on page two. A snippet
+cannot be won from position 11, so the advice cannot work. Position now decides
+the action, and CTR only decides between actions available at that position.
+
+**An absolute CTR-shortfall floor was unusable past position 5.** The existing
+CTR-deficit detector requires a 2-percentage-point shortfall, which is correct
+in the top 5 where expected CTR is 6%+. Keywords are assessed out to position 20,
+where expected CTR is about 0.5% — so a 2-point floor is unsatisfiable and every
+low-position query read as "healthy". The keyword engine uses a relative test
+only, and the comment explains why the two detectors differ.
+
+## Running it
+
+```bash
+npx tsx scripts/keyword-check.ts <siteId>
+```
+
+Prints the ranked output with the arithmetic, rather than a pass/fail. A ranking
+engine can be subtly wrong and still "work" — it just quietly recommends the
+wrong page.
+
 ## Known limitations
 
-- Keyword volume and difficulty are not included. Google Keyword Planner needs
+- No absolute search volume. See above.
+- SERP scraping of "People Also Ask" is not attempted. It needs residential
+  proxies to work reliably, which costs real money and adds a fragile
+  dependency. Tier 3 autocomplete covers the same intent for free.
+- Tier 3 is uncached, so an expansion refetches each time. It is gated behind an
+  operator flag precisely because it is not cheap; a durable cache in
+  `SuggestionCache` is the change to make before enabling it broadly. Google Keyword Planner needs
   an active Ads account; the paid alternatives start around $50. We do not
   invent these numbers — the `TargetKeyword` model leaves them null.
 - Search Console data is now pulled automatically over OAuth (see Part 2). A
   CSV export path is retained in `src/lib/intel/gsc.ts` for offline analysis and
   for sites you cannot connect.
-- `og:image` dimensions are recommended but not measured.
+- No public API. The endpoints exist internally; an unauthenticated public API
+  would be worse than none.
 - Sitemap following is capped at one level of index.
+- `NEXT_PUBLIC_SITE_URL` falls back to the deployment slug until set.
+
+---
 
 ## Tests
 
-173 total. The regression tests are the ones worth reading — each pins a bug
+255 total. The regression tests are the ones worth reading — each pins a bug
 found during development:
 
 - fractional average positions (`2.3`) must interpolate the CTR curve, or no
@@ -466,3 +933,24 @@ found during development:
 - hallucinated URLs never survive
 - a single outlier day must not be able to declare a trend IMPROVING
 - a stored report that does not parse is dropped, not rendered half-broken
+- no limit may loosen going up a tier, and one may not be advertised as
+  unlimited when the code caps it
+- a keyword's action is decided by position, never by click count alone
+- a crawl-derived keyword shows no measurements and returns null, not zero, for
+  unknown traffic
+- autocomplete stays off unless `ENABLE_KEYWORD_AUTOCOMPLETE=true`, identifies
+  itself honestly, and refuses rather than queueing when rate limited
+- h3-and-below headings never become topics, and a topic on a page with no
+  impressions is ranked below one on a page that earns them
+
+### A note on what "tested" means
+
+Fixtures are not the same as testing the integration. Several bugs in this
+codebase shipped because the unit tests passed while the real API was never
+exercised: `reasoning.effort` sent to a retired model, a response shape
+rejected as invalid when it was valid-but-empty, a CSV percentage parsed after
+the `%` was stripped, and a `property` query parameter Google can never send.
+
+The pattern to avoid: verifying against a fixture where the real call should
+have gone. Test against the live integration at least once before calling a
+boundary done.

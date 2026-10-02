@@ -55,6 +55,47 @@ export async function runAndSaveAudit(request: AuditRequest): Promise<{
   }
 }
 
+/**
+ * Flatten a page's JSON-LD into a deduplicated list of `@type` values.
+ *
+ * Only top-level `@type` is read, and only when it is a plain string. JSON-LD
+ * permits an array or an object with `@id`, both of which are legitimate but
+ * carry less topic signal per token, and pulling nested nodes out of a
+ * `@graph` block would add types the page does not present itself as.
+ *
+ * Normalised to lowercase because `@type` casing varies freely in the wild
+ * (`Service`, `service`, `SERVICE`) and it is stored in a scalar list we would
+ * otherwise have to compare case-insensitively in application code.
+ */
+function structuredTypesOf(page: PageFacts): string[] {
+  const types = new Set<string>();
+
+  for (const block of page.jsonLd) {
+    if (block.error !== null) continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(block.raw);
+    } catch {
+      // `error` already covers this, but a block that parsed at extraction time
+      // and fails here would mean the two disagree. Skip rather than fail a crawl.
+      continue;
+    }
+
+    if (!parsed || typeof parsed !== "object") continue;
+    const type = (parsed as Record<string, unknown>)["@type"];
+    if (typeof type !== "string") continue;
+
+    const cleaned = type.trim().toLowerCase();
+    // Anything this long is a URL or an identifier, not a type name.
+    if (cleaned.length === 0 || cleaned.length > 40) continue;
+
+    types.add(cleaned);
+  }
+
+  return [...types];
+}
+
 async function persistReport(
   crawlRunId: string,
   pages: PageFacts[],
@@ -86,6 +127,11 @@ async function persistReport(
         wordCount: page.wordCount,
         jsonLdValid:
           page.jsonLd.length > 0 ? page.jsonLd.every((block) => block.error === null) : null,
+        // Topic signals for keyword extraction. Persisted rather than re-parsed
+        // later, because re-crawling a site to recover its own headings would be
+        // absurd.
+        headings: page.headings.length > 0 ? page.headings : undefined,
+        structuredTypes: structuredTypesOf(page),
       },
     });
     pageIdByUrl.set(page.url, created.id);

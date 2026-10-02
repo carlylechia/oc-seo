@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PRIVACY } from "@/lib/legal/privacy";
+import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — OC SEO",
-  description: "What data the OC SEO tool collects, why, and who else can see it.",
+  title: "Privacy Policy",
+  description: `What data ${BRAND} collects, why, and who else can see it.`,
+  alternates: { canonical: "/legal/privacy" },
 };
 
 export default function PrivacyPage() {
@@ -13,7 +15,7 @@ export default function PrivacyPage() {
       <div className="workspace-head">
         <h2>Privacy Policy</h2>
         <p className="muted small">
-          <Link href="/legal/terms">Terms of Service</Link> · <Link href="/">Back to app</Link>
+          <Link href="/legal/terms">Terms of Service</Link>
         </p>
       </div>
 
