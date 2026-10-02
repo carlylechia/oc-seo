@@ -36,10 +36,55 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  /* Inter, self-hosted by next/font. The literal stack after it is the
+     pre-existing fallback: if the font file ever fails to load, the page still
+     renders in something reasonable rather than in the browser default. */
+  font-family: var(--font-sans), ui-sans-serif, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  /* Inter sits small next to the old system stack at the same size, so headings
+     get negative tracking to compensate. This is why the pages read as larger
+     and more deliberate without any font-size change. */
+  font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1, "ss01" 1;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- type scale ----------
+ *
+ * One scale, used everywhere. Display sizes use fluid `clamp()` so a heading
+ * scales with the viewport instead of jumping at a breakpoint, and body text has
+ * a minimum so it stays readable on a 360px phone.
+ */
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text);
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+h4, h5, h6 {
+  letter-spacing: -0.014em;
+}
+
+/* Long-form paragraphs get a comfortable measure. Without a max-width, lines on
+   a wide screen run to 150+ characters and are genuinely hard to track back
+   from. */
+p {
+  max-width: 72ch;
+}
+
+/* Cards and lists set their own width, so the paragraph cap must not fight
+   them for space in a narrow column. */
+.card p,
+.price-features li,
+.problem p,
+.step-body,
+.keyword-rationale,
+.brief-angle,
+.finding p,
+.issue-message {
+  max-width: none;
 }
 
 a {
@@ -49,6 +94,35 @@ a {
 
 a:hover {
   text-decoration: underline;
+}
+
+/* Links inside running text are underlined, always.
+ *
+ * WCAG 1.4.1 (Use of Color) requires that a link be distinguishable from the
+ * surrounding sentence by something *other* than colour. A hover-only underline
+ * does not count: touch has no hover, and a low-vision reader only discovers the
+ * link once they are already hunting for it.
+ *
+ * Worth being precise about why colour cannot fix this one: the accent blue
+ * `#5b8cff` against the muted grey `#8b95a8` measures **1.05:1**, and the test
+ * wants 3:1. Lightening the link to `#9dbcff` — the palest blue still
+ * recognisably ours — reached only **1.59:1**. No colour in this palette closes
+ * that gap, because both colours are mid-lightness. An underline is the fix, not
+ * a darker shade.
+ *
+ * Scoped to prose so standalone buttons, nav items and card links keep their
+ * undecorated look, where position and spacing already distinguish them. */
+p a,
+li a,
+figcaption a,
+td a,
+.legal-doc a,
+.footer-links a,
+.muted a,
+.small a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
 }
 
 .container {
@@ -386,7 +460,7 @@ a:hover {
   color: var(--muted);
   font-size: 12.5px;
   margin-top: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   word-break: break-all;
 }
 
@@ -402,14 +476,14 @@ a:hover {
 }
 
 .issue-detail code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--text);
 }
 
 .rule-tag {
   display: inline-block;
   font-size: 11.5px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--muted);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -476,7 +550,7 @@ a:hover {
 }
 
 .mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .truncate {
@@ -653,7 +727,7 @@ a:hover {
 }
 
 .page-link {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12.5px;
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -1245,6 +1319,13 @@ a:hover {
   max-width: 34ch;
 }
 
+/* Footer column label.
+ *
+ * Applied to a `<p>`, not a heading. These label a group of links and do not
+ * describe document structure, so putting them in the heading outline was wrong
+ * twice over: it added three phantom sections to the page's structure, and as
+ * `<h4>`s following an `<h2>` they skipped a level, which Lighthouse flags as
+ * `heading-order`. The visible style is unchanged; only the semantics are. */
 .footer-heading {
   color: var(--text);
   font-size: 13px;
@@ -1298,7 +1379,7 @@ a:hover {
 }
 
 .hero-title {
-  font-size: 62px;
+  font-size: clamp(38px, 7vw, 68px);
   line-height: 1.04;
   letter-spacing: -0.035em;
   margin: 0 0 20px;
@@ -1344,7 +1425,7 @@ a:hover {
 }
 
 .section-heading {
-  font-size: 34px;
+  font-size: clamp(26px, 3.6vw, 36px);
   line-height: 1.15;
   letter-spacing: -0.025em;
   margin: 0 0 14px;
@@ -1364,7 +1445,7 @@ a:hover {
 }
 
 .page-title {
-  font-size: 48px;
+  font-size: clamp(32px, 5.5vw, 52px);
   letter-spacing: -0.03em;
   margin: 0 0 16px;
 }
@@ -1402,10 +1483,19 @@ a:hover {
 }
 
 .step-n {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
   font-weight: 700;
-  color: var(--accent);
+  /* Light text on the dim blue, not the accent blue on the dim blue.
+   *
+   * Those are the same hue three steps apart. It looked fine and measured
+   * **2.57:1** — a WCAG 1.4.3 failure, and a 13px bold number is exactly the
+   * kind of text a user in daylight cannot read.
+   *
+   * Light-on-dim measures **6.76:1**. (White would be 8.14:1 and dark text on the
+   * full accent 6.15:1, so there was room to pick; this keeps the badge tinted
+   * rather than flat.) */
+  color: var(--text);
   background: var(--accent-dim);
   border-radius: 7px;
   padding: 4px 8px;
@@ -1619,7 +1709,7 @@ a:hover {
 }
 
 .price-figure {
-  font-size: 42px;
+  font-size: clamp(34px, 4.5vw, 44px);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -1864,7 +1954,7 @@ code.inline {
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 1px 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
 }
 
@@ -2175,7 +2265,7 @@ code.inline {
 
 .score-value {
   display: block;
-  font-size: 52px;
+  font-size: clamp(40px, 6vw, 56px);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -2429,4 +2519,383 @@ code.inline {
 .brief-limits li {
   font-size: 13px;
   color: var(--medium);
+}
+
+/* ---------- motion ----------
+ *
+ * A small, deliberate set of transitions rather than animation everywhere.
+ *
+ * Three rules, applied throughout:
+ *
+ * 1. **Motion explains state, it does not decorate.** A card lifts when it can
+ *    be pressed. A notice slides in because it just appeared and would
+ *    otherwise be missed. Nothing moves for the sake of moving.
+ * 2. **Nothing animates on load.** No fade-ups as the page renders. Content that
+ *    appears is content the reader is waiting for, and making it perform first
+ *    adds latency to reading.
+ * 3. **Short.** 160ms for feedback, 260ms for something entering the page.
+ *    Anything slower is read as lag.
+ *
+ * `prefers-reduced-motion` is honoured at the end of this file, which disables
+ * all of it. That is a WCAG 2.3.3 requirement, not a nicety — people with
+ * vestibular disorders get genuinely ill from large motion.
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Buttons and links: a lift on hover, a press on active. The press matters
+     more than the hover — it is the confirmation that the tap registered. */
+  .button,
+  .nav-link {
+    transition:
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease,
+      filter 0.16s ease,
+      transform 0.16s ease;
+  }
+
+  .button:hover {
+    transform: translateY(-1px);
+  }
+
+  .button:active {
+    transform: translateY(0) scale(0.985);
+  }
+
+  .button:disabled,
+  .button:disabled:hover {
+    transform: none;
+  }
+
+  /* Cards. Only cards that lead somewhere. */
+  .card,
+  .comparison-card,
+  .keyword,
+  .brief,
+  .finding,
+  .price-card,
+  .price-teaser-card {
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .card:hover,
+  .comparison-card:hover,
+  .keyword:hover,
+  .brief:hover,
+  .price-teaser-card:hover {
+    border-color: #333c4d;
+  }
+
+  .price-card.is-featured:hover,
+  .comparison-card.is-medium:hover {
+    transform: translateY(-2px);
+  }
+
+  /* Inputs get an immediate border change: this is the one place a slow
+     transition feels sluggish rather than smooth. */
+  .field input,
+  .audit-form input[type="url"],
+  .audit-form select {
+    transition: border-color 0.16s ease, outline-color 0.16s ease;
+  }
+
+  /* The sticky header picks up depth on scroll, so content passing under it
+     reads as being beneath rather than painted on. */
+  .app-header,
+  .marketing-header {
+    transition: box-shadow 0.24s ease, background-color 0.24s ease;
+  }
+
+  /* Details panels. Height cannot be transitioned reliably, so this fades the
+     content and rotates the marker — enough to signal that it opened. */
+  .faq,
+  .keyword-basis,
+  .brief-basis {
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .faq-q::after {
+    transition: transform 0.2s ease, color 0.2s ease;
+  }
+
+  .faq[open] .faq-q::after {
+    transform: rotate(90deg);
+  }
+
+  /* Checkbox and the consent tick. */
+  .consent-check input,
+  .scan-consent input {
+    transition: accent-color 0.16s ease;
+  }
+}
+
+/* Entering elements. Only ever applied by JavaScript on mount, never on
+   server render, so nothing that depends on JS fails to be seen. */
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Claim notice: content that did not exist a moment ago, so it announces itself. */
+.claim-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid #1e4433;
+  background: #0f1a14;
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 20px;
+}
+
+.claim-notice-mark {
+  color: var(--good);
+  font-weight: 700;
+  flex: 0 0 auto;
+  line-height: 1.5;
+}
+
+.claim-notice p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .claim-notice {
+    animation: slide-in-left 0.26s ease both;
+  }
+}
+
+/* ---------- cookie notice ----------
+ *
+ * Fixed at the bottom, full width on mobile. Deliberately not a modal: it does
+ * not block the page and cannot be interacted with by accident, because the
+ * only thing to press is a dismiss button.
+ */
+
+.cookie-notice {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(20, 24, 33, 0.97);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border);
+}
+
+.cookie-notice-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.cookie-notice-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  flex: 1 1 380px;
+}
+
+.cookie-notice-text strong {
+  color: var(--text);
+}
+
+.cookie-notice-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cookie-notice-dismiss {
+  flex: 0 0 auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cookie-notice {
+    animation: slide-up 0.26s ease both;
+  }
+}
+
+/* ---------- header session slot ---------- */
+
+.marketing-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-link-strong {
+  color: var(--text);
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.app-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.app-user-email {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-user form {
+  display: inline;
+  margin: 0;
+}
+
+/* ---------- hero atmosphere ----------
+ *
+ * A single soft radial wash behind the hero, plus a hairline grid that fades out.
+ *
+ * Purely decorative and behind everything (`z-index: -1`, `pointer-events: none`),
+ * and suppressed entirely under `prefers-reduced-motion` — large soft gradients
+ * are a known vestibular trigger, so the glow is dropped rather than merely not
+ * animated.
+ */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto -20%;
+  height: 520px;
+  background:
+    radial-gradient(
+      ellipse 60% 50% at 50% 50%,
+      rgba(91, 140, 255, 0.16),
+      transparent 70%
+    );
+  z-index: -1;
+  pointer-events: none;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(139, 149, 168, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 149, 168, 0.055) 1px, transparent 1px);
+  background-size: 56px 56px;
+  /* Faded at the edges so the grid reads as texture rather than as a table. */
+  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 30%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 70% at 50% 30%, #000 20%, transparent 75%);
+  z-index: -1;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The grid is fine; the large soft glow is what triggers symptoms. */
+  .hero::before {
+    display: none;
+  }
+}
+
+/* ---------- focus ----------
+ *
+ * Visible focus on every interactive element. Removing outlines makes a site
+ * unusable by keyboard, which is a WCAG 2.4.7 failure. `:focus-visible` means
+ * mouse users do not see a ring on click but keyboard users always do.
+ */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.field input:focus-visible,
+.audit-form input:focus-visible {
+  outline: 2px solid var(--accent-dim);
+  outline-offset: -1px;
+}
+
+/* ---------- selection ---------- */
+
+::selection {
+  background: rgba(91, 140, 255, 0.32);
+  color: #fff;
+}
+
+/* ---------- scrollbar ----------
+ *
+ * Matches the surface colours. The default light scrollbar on a dark page is a
+ * small thing that makes the whole thing look unfinished.
+ */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2b3446 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2b3446;
+  border-radius: 6px;
+  border: 3px solid var(--bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3a4459;
 }

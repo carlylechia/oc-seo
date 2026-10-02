@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BRAND, COMPANY, COMPANY_URL, CONTACT_EMAIL, MARKETING_NAV } from "@/lib/brand";
+import { getSession } from "@/lib/auth/session";
 import { Logo } from "@/components/logo";
 
 /**
@@ -10,7 +11,7 @@ import { Logo } from "@/components/logo";
  * one and the pricing link. Everything else is a way to learn what it is.
  */
 
-export function MarketingHeader() {
+export async function MarketingHeader() {
   return (
     <header className="marketing-header">
       <div className="container marketing-header-inner">
@@ -24,11 +25,43 @@ export function MarketingHeader() {
           ))}
         </nav>
 
-        <Link href="/scan" className="button button-sm">
-          Free site scan
-        </Link>
+        {/* Two distinct destinations, because there are two jobs. The free scan is
+            for someone who has never heard of us; the app is for someone who has
+            an account and wants their dashboard. Collapsing them into one button
+            — which is what this did — left a returning user with no route to
+            their own sites from the homepage at all. */}
+        <div className="marketing-actions">
+          <Link href="/scan" className="button button-sm">
+            Free site scan
+          </Link>
+          <SessionAwareLink />
+        </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * The header's account control.
+ *
+ * Renders "Sign in" to a stranger and "Dashboard" to someone with a session, so
+ * the same slot serves both without either one being hidden.
+ */
+async function SessionAwareLink() {
+  const session = await getSession();
+
+  if (session) {
+    return (
+      <Link href="/app" className="nav-link nav-link-strong">
+        Dashboard
+      </Link>
+    );
+  }
+
+  return (
+    <Link href="/signin" className="nav-link">
+      Sign in
+    </Link>
   );
 }
 
@@ -49,39 +82,45 @@ export function MarketingFooter() {
           </div>
 
           <div>
-            <h4 className="footer-heading">Product</h4>
-            <ul className="footer-list">
-              <li>
-                <Link href="/app">Dashboard</Link>
-              </li>
-              <li>
-                <Link href="/pricing">Pricing</Link>
-              </li>
-              <li>
-                <Link href="/#how-it-works">How it works</Link>
-              </li>
-            </ul>
+            <nav aria-label="Product">
+              <p className="footer-heading">Product</p>
+              <ul className="footer-list">
+                <li>
+                  <Link href="/app">Dashboard</Link>
+                </li>
+                <li>
+                  <Link href="/pricing">Pricing</Link>
+                </li>
+                <li>
+                  <Link href="/#how-it-works">How it works</Link>
+                </li>
+              </ul>
+            </nav>
           </div>
 
           <div>
-            <h4 className="footer-heading">Legal</h4>
-            <ul className="footer-list">
-              <li>
-                <Link href="/legal/terms">Terms</Link>
-              </li>
-              <li>
-                <Link href="/legal/privacy">Privacy</Link>
-              </li>
-            </ul>
+            <nav aria-label="Legal">
+              <p className="footer-heading">Legal</p>
+              <ul className="footer-list">
+                <li>
+                  <Link href="/legal/terms">Terms</Link>
+                </li>
+                <li>
+                  <Link href="/legal/privacy">Privacy</Link>
+                </li>
+              </ul>
+            </nav>
           </div>
 
           <div>
-            <h4 className="footer-heading">Contact</h4>
-            <ul className="footer-list">
-              <li>
-                <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-              </li>
-            </ul>
+            <nav aria-label="Contact">
+              <p className="footer-heading">Contact</p>
+              <ul className="footer-list">
+                <li>
+                  <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+                </li>
+              </ul>
+            </nav>
           </div>
         </div>
 

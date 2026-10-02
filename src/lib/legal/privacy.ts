@@ -15,7 +15,7 @@ export const PRIVACY: { lastUpdated: string; sections: LegalSection[] } = {
       id: "summary",
       heading: "1. The short version",
       paragraphs: [
-        "We tell you exactly what we store, why, and who else sees it. We do not sell your data. We do not use your clients' data to train anything. You can delete everything by disconnecting.",
+        "We tell you exactly what we store, why, and who else sees it. We do not sell your data. We do not use your clients' data to train anything. You can have everything deleted by asking us — see section 4 for exactly what each action removes.",
       ],
     },
     {
@@ -59,8 +59,12 @@ export const PRIVACY: { lastUpdated: string; sections: LegalSection[] } = {
       id: "retention",
       heading: "4. How long we keep it",
       paragraphs: [
-        "Search Console performance data, OAuth tokens, audit reports and snapshots are kept until you disconnect. Billing records are kept for seven years to meet tax law.",
-        "Disconnecting deletes your tokens and stored performance data.",
+        "Search Console performance data and OAuth tokens are kept until you disconnect that site. Billing records, where they exist, are kept for seven years to meet tax law.",
+        "Disconnecting a site deletes its Google OAuth tokens and every stored Search Console performance row for that site. It does not delete your account, the site itself, or your audit findings and reports — those stay until you ask us to remove them.",
+      ],
+      bullets: [
+        "Disconnect a site: removes its OAuth tokens and Search Console rows. Nothing else.",
+        "Ask us to delete your account: removes the account and, with it, the sites, audits, findings and reports attached to it.",
       ],
     },
     {
@@ -75,7 +79,8 @@ export const PRIVACY: { lastUpdated: string; sections: LegalSection[] } = {
       id: "rights",
       heading: "6. Your rights (UK/EU GDPR)",
       paragraphs: [
-        "You have the right to access your data, correct anything inaccurate, delete it (click Disconnect and it is gone), export it, object to processing, and take your data to another provider.",
+        "You have the right to access your data, correct anything inaccurate, delete it, export it, object to processing, and take your data to another provider.",
+        "To delete everything, email privacy@techiadigital.com from the address on the account. We will confirm what will be removed before we remove it, and delete it within 30 days. Disconnecting Search Console is narrower than deletion: it removes that site's OAuth tokens and performance rows, but leaves your account, sites and audit reports in place.",
         "To exercise any right, email privacy@techiadigital.com.",
         "You can also complain to the Information Commissioner's Office at ico.org.uk if you believe we have handled your data improperly.",
       ],
@@ -89,9 +94,18 @@ export const PRIVACY: { lastUpdated: string; sections: LegalSection[] } = {
     },
     {
       id: "cookies",
-      heading: "8. Cookies",
+      heading: "8. Cookies and local storage",
       paragraphs: [
-        "We use a session cookie to keep you logged in and protect against cross-site request forgery. We do not use advertising or tracking cookies. Analytics, if added, will be cookie-free and IP-stripped.",
+        "We set no advertising, tracking or analytics cookies. There is no third-party script on this site, no tag manager, no pixel and no retargeting. If that changes we will say so here before it changes in the code.",
+        "We set exactly one cookie, and it is strictly necessary: a signed, httpOnly session cookie that keeps you logged in and protects against cross-site request forgery. It contains a session identifier and nothing else — no email address, no identifier for advertising, and nothing readable by client-side script.",
+        "That cookie is required for the Service to function, so it cannot be switched off, and under UK and EU rules strictly necessary cookies do not require consent. We are telling you what it is rather than putting it behind a dialog you have to dismiss to use a login form.",
+        "We also use your browser's local and session storage for two things: to remember that you dismissed the cookie notice, and to carry a one-time confirmation message from sign-up to your dashboard. Both stay in your browser, neither is sent to us, and clearing site data removes them.",
+        "We use a locally generated identifier in the URL of a free-scan report so the page can show you your own result. It identifies nothing about you and is not a tracking parameter. It is not stored against your account unless you sign up.",
+      ],
+      bullets: [
+        "Session cookie (techia-seo.session_token) — required for sign-in. httpOnly, SameSite=Lax, Secure in production.",
+        "localStorage — remembers your cookie-notice choice. Never leaves your browser.",
+        "sessionStorage — carries one message from sign-up to dashboard, then deleted. Never leaves your browser.",
       ],
     },
     {

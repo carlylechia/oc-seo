@@ -65,14 +65,21 @@ DATABASE_URL="postgresql://<your-username>@127.0.0.1:5432/oc_seo?schema=public"
 | `/` | Marketing landing page |
 | `/pricing` | Plans, limits and the comparison table |
 | `/scan` | Free ten-page audit for an email address. The funnel |
-| `/signin`, `/signup` | Self-hosted accounts |
-| `/scan` | Free ten-page audit for an email address. The funnel |
+| `/signin`, `/signup` | Self-hosted accounts. Both honour a validated `?next=` |
 | `/app` | The dashboard: audit form and your sites |
 | `/sites/[id]` | One site: score, opportunities, competitors, Search Console, strategy report |
 | `/audits/[id]` | A single crawl's findings |
 | `/legal/terms`, `/legal/privacy` | Served as pages, not markdown |
 | `/scan/[id]` | Tokenised public report for someone not signed in |
 | `/robots.txt`, `/sitemap.xml` | Generated from the public route list |
+
+Internal API routes worth knowing about:
+
+| Route | What it is |
+| --- | --- |
+| `POST /api/claim` | Attaches scans run before sign-up to the new account. See Part 8 |
+| `POST /api/auth/*` | Better Auth. Requires `application/json`; a plain form POST gets a 415 |
+| `POST /api/leads` | The free scan. Not rate-limited yet — see Part 8 |
 
 The marketing and app pages live in separate route groups
 (`src/app/(marketing)/`, `src/app/(app)/`). Route groups do not affect URLs, so
@@ -1121,3 +1128,295 @@ the `%` was stripped, and a `property` query parameter Google can never send.
 The pattern to avoid: verifying against a fixture where the real call should
 have gone. Test against the live integration at least once before calling a
 boundary done.
+
+# Part 8 — interface, identity and the session funnel
+
+A UI audit pass. Most of this fixes bugs that only showed up when the thing was
+actually used in a browser, which is the recurring lesson of Part 7.
+
+Every claim below was verified against the running app, not reasoned about. Where
+a bug is described, the way it was found is recorded, because that is the part
+worth keeping.
+
+## The bugs that were there
+
+### Two "Dashboard" links, and a logo that left the app
+
+The app header rendered a hardcoded `<Link href="/app">Dashboard</Link>` next to
+an `APP_NAV.map()` whose first entry was *also* Dashboard. Two identical links
+adjacent to each other.
+
+Separately, `Logo` defaulted to `href="/"`, so pressing the logo inside the app
+navigated to the marketing homepage. "Home" meant two different places depending
+on which control you pressed.
+
+Fixed: one Dashboard link, from `APP_NAV`; the app logo points at `/app`.
+
+### The homepage had no route to the app
+
+When the marketing CTA was changed to `/scan`, the only remaining link to `/app`
+was in the footer. A signed-in user landing on the homepage had no way to reach
+their own dashboard.
+
+Fixed: `SessionAwareLink` in the marketing header renders "Dashboard" to someone
+with a session and "Sign in" to a stranger, in the same slot.
+
+### Sign-out did not work at all
+
+```tsx
+<form action="/api/auth/sign-out" method="post">
+  <button type="submit">Sign out</button>
+</form>
+```
+
+A native form POST sends `Content-Type: application/x-www-form-urlencoded`.
+Better Auth only accepts `application/json` and replies **`415 Unsupported Media
+Type`**. The button looked functional, the request was sent, and the user stayed
+signed in with no visible error — the 415 went to a form navigation the browser
+discarded.
+
+Found by clicking the button and reading the access log, not by reading the code.
+
+Replaced with `SignOutButton`, which `fetch`es with the right header and then
+calls `router.refresh()`. The refresh matters as much as the redirect: without
+it Next keeps serving the cached server component tree and the header still
+shows the signed-in email after the cookie is gone.
+
+### The cookie notice never appeared in a background tab
+
+`useEffect` waited on a `requestAnimationFrame` before showing the notice.
+
+**rAF does not fire in a hidden tab.** Anyone who opened the site in a background
+tab, or switched away while it loaded, would not see the notice until they
+happened to focus the tab — at which point it would slide in unexpectedly.
+
+The rAF was pointless to begin with: a freshly inserted element always runs its
+CSS animation. Removing it fixed both problems.
+
+Found because the audit browser tab was unfocused, which made the notice
+impossible to see, and it turned out that was not an artefact of testing.
+
+### The logo announced itself twice to a screen reader
+
+`LogoMark` defaulted its `<title>` to "Techia SEO", and `Logo` rendered it
+immediately before a wordmark reading "Techia SEO". Every screen reader
+announced the logo as "Techia SEO Techia SEO".
+
+Fixed by making the title opt-in rather than opt-out, so forgetting to suppress
+it produces silence rather than a stutter.
+
+### `<a>` nested inside `<a>`
+
+The auth shell did `<Link href="/"><Logo /></Link>` while `Logo` defaults to
+`href="/"` itself. Nested anchors are invalid HTML — the parser closes the outer
+one and the DOM ends up with two links and an orphaned element.
+
+Also switched `Logo` from a bare `<a>` to `next/link`. A raw anchor discards the
+client-side router and re-downloads the bundles, which is a visible full-page
+flash on every press for a signed-in user.
+
+### Neither legal page had an `<h1>`
+
+Both rendered their title as an `<h2>` and each section as an `<h3>`, so the
+outline was `h2 → h3` with no `h1` anywhere. Both files had the same bug
+because both had the same markup, so the markup is now shared in
+`components/legal-page.tsx` and fixed once.
+
+### The homepage title read `Techia SEO — Know what to fix first. · Techia SEO`
+
+The root layout declares `title.template: "%s · Techia SEO"`, which is right for
+inner pages (`Pricing · Techia SEO`) but re-appends the brand to a homepage title
+that already contains it.
+
+Fixed with `title: { absolute: ... }` on the homepage — the root of the site
+should not inherit a template. Verified against
+`node_modules/next/dist/docs/.../generate-metadata.md`.
+
+## Scans now follow you into your account
+
+The gap worth the most work: somebody runs a free scan, gets a report, is
+interested, signs up — and their dashboard is empty. The scan they just ran
+belongs to nobody. That is the worst moment in the funnel, because they have
+already given you an email address and a minute of waiting.
+
+`POST /api/claim` attaches those scans. It matches on **email address**, from the
+`Lead` rows the scan already wrote:
+
+- A cookie set at scan time only works in the same browser, which is exactly the
+  case where the user least needs help remembering.
+- "Claim the most recent unowned site" guesses, and two people on a shared office
+  machine race for it.
+
+Email matching cannot claim someone else's site, because writing a `Lead`
+required typing an address you control.
+
+Sites are attached with `updateMany` behind an `ownerId IS NULL OR ownerId = me`
+condition rather than a bare `update`, so auditing a domain another account owns
+cannot silently transfer their audit history. When that happens the endpoint says
+so instead of reporting a silent zero.
+
+The result is shown once on the dashboard via `ClaimNotice`, carried in
+`sessionStorage` — `localStorage` would greet the user with it again tomorrow.
+
+Verified end to end: seeded a `Lead` for a new address against an unowned site,
+signed up through the browser, and the site arrived with the notice.
+
+## `?next=` is now honoured, and cannot be used to phish
+
+`/app` redirects to `/signin?next=/app` when there is no session, but the form
+ignored `next` and always went to `/app`. Support was added — carefully, because
+the naive version is an open redirect:
+
+```
+https://our-real-site.com/signin?next=https://evil.example/login
+```
+
+The victim types their real password into our genuine form, we sign them in, and
+bounce them to a convincing fake dashboard that asks for the password again. The
+capture happens on a domain they have no reason to distrust, because we sent them
+there.
+
+`safeNext` in `src/lib/auth/next.ts` accepts a value only when it is a single
+string, starts with one `/`, is not `//`, and contains no `\`. That last one
+matters: browsers normalise `\` to `/`, so `/\evil.example` would otherwise slip
+through a check that only looks for `//`.
+
+Sanitised on the server so there is one implementation and one test file.
+Verified against a real sign-in with a hostile `next`: the user landed on `/app`,
+not the attacker's host.
+
+## Interface work
+
+### Fonts
+
+The stack was `ui-sans-serif, -apple-system, ...`, which renders differently on
+every OS — which is a large part of why the marketing pages and the app felt
+like two products.
+
+Now Inter (variable) and JetBrains Mono, self-hosted at build time by
+`next/font`. Variable so weights 400–700 are one file rather than one per weight.
+JetBrains Mono rather than generic `ui-monospace` because scores and impression
+counts are set in columns and real tabular figures keep them aligned.
+
+13 `.woff2` files land on disk (~300K) but each carries a `unicode-range`, so a
+Latin page downloads one or two, not all thirteen. The literal system stack is
+kept after the token so a font-load failure degrades rather than blanks.
+
+**Risk to know about:** `next/font/google` fetches at build time. This network has
+been flaky, and a build that cannot reach Google fails. If that ever bites, the
+fallback is `next/font/local` with downloaded files.
+
+### Contrast, measured rather than eyeballed
+
+Lighthouse flagged `.step-n` at **2.57:1** against a required 4.5:1 — accent blue
+on a dim blue three steps away. Light-on-dim measures 6.76:1.
+
+The link failure is more interesting, because the obvious fix does not work.
+`link-in-text-block` needs 3:1 between the link and surrounding text. The accent
+blue against the muted grey measures **1.05:1**; lightening the link to the palest
+blue still recognisably ours reached only **1.59:1**. No colour in the palette
+closes that gap, because both are mid-lightness. So the fix is an underline —
+the non-colour distinction WCAG 1.4.1 actually asks for — applied to links in
+prose so standalone nav links and buttons keep their undecorated look.
+
+### Motion
+
+Three rules, applied throughout:
+
+1. **Motion explains state, it does not decorate.** A card lifts when it can be
+   pressed; a notice slides in because it just appeared and would otherwise be
+   missed.
+2. **Nothing animates on load.** No fade-ups as the page renders. Content that
+   appears is content the reader is waiting for.
+3. **Short.** 160ms for feedback, 260ms for something entering the page.
+   Anything slower reads as lag.
+
+All of it is inside `prefers-reduced-motion: no-preference`, and the hero's large
+soft glow is dropped outright under `reduce` rather than merely not animated —
+large gradients are a known vestibular trigger.
+
+Also added: a single fluid `clamp()` type scale, a `72ch` measure on prose,
+`:focus-visible` rings on everything focusable, dark scrollbars, and `::selection`.
+
+### Cookie notice, and the policy behind it
+
+We set exactly one cookie, the session cookie, without which sign-in cannot work.
+Under UK and EU rules strictly necessary cookies need no consent.
+
+So this is deliberately **not** a consent dialog with Accept/Reject gating the
+page. There is nothing to reject — no analytics, no tag manager, no pixel, no
+retargeting, no third-party script. A dialog offering to refuse the only cookie
+we set would be theatre, and would put a login form behind a click.
+
+It is a transparency notice instead: what we set, why, how to refuse it, and a
+link to the policy. Dismissal is remembered in `localStorage`.
+
+Section 8 of the privacy policy now names the actual cookie
+(`techia-seo.session_token`), states that it holds a session id and nothing else,
+and covers the two storage keys. The old text said analytics "if added, will be
+cookie-free and IP-stripped" — a promise about a thing that does not exist.
+
+### The policy also claimed a deletion that does not exist
+
+Found while deleting the test account created for the claim-flow check.
+
+Sections 1, 4 and 6 said **"You can delete everything by disconnecting"** and
+**"click Disconnect and it is gone"**. `unlinkSite` removes the property link and
+that site's Search Console rows. It does not remove the account, the site, the
+audits, the findings or the reports — all of which survive.
+
+Corrected in all three sections, with an explicit table of what each action
+removes. A privacy policy that overstates your own deletion rights is worse than
+one that admits the process is manual.
+
+### `Site.ownerId` is `onDelete: Cascade`
+
+Deleting a user deletes their sites, and by cascade their crawls, findings,
+snapshots and Search Console rows. That is the correct behaviour for a GDPR
+erasure request and is now what section 4 says happens — but it was previously
+undocumented, and it was discovered by watching a site vanish during test cleanup.
+
+Two consequences worth knowing:
+
+- **No code path deletes a `User` today**, so this is latent rather than live. It
+  becomes a hazard the moment self-service account deletion is added, which is the
+  natural next feature.
+- `Lead.ownerId` is `onDelete: SetNull`, so the record that someone asked for a
+  scan survives account deletion — but its `crawlRunId` then points at a row that
+  no longer exists. `/api/claim` degrades safely (the id simply matches nothing),
+  which is worth preserving if that code is ever touched.
+
+## Verified
+
+| | |
+|---|---|
+| Lighthouse, all public pages | accessibility 1.00, best practices 1.00, SEO 1.00, zero failures |
+| Tests | 409 passing, 24 files (+8 for `safeNext`) |
+| Typecheck | clean |
+| Build | clean |
+| Claim flow | seeded `Lead` → signed up in-browser → scan arrived with its notice |
+| Tenancy | another tenant's site still returns 404; no client domains in HTML |
+| Sign-out | `415` → `200`, lands on `/` with "Sign in" restored |
+| Open redirect | `?next=https://evil.example/steal` lands on `/app` |
+| Fonts | Inter loaded, self-hosted, no layout shift |
+
+`/app` now redirects to `/signin` when there is no session. Previously it rendered
+a dashboard whose every action 401s, which reads as a broken product rather than
+"you are not signed in".
+
+## Still not done
+
+- **`/api/leads` is not rate-limited.** It needs a shared store; in-memory
+  limiting does nothing on serverless.
+- **There is no self-service account deletion.** Deletion is an email request, and
+  it cascades to every site, audit and finding. Adding a delete button means
+  deciding what "delete" prompts with first — this is irreversible and there is no
+  undo, because nothing backs the data up except the nightly dump.
+- **`RESEND_API_KEY` / `EMAIL_FROM` are unset**, so the free scan returns a
+  working report link and says no email was sent. This is still the highest-value
+  thing to fix, because the free scan is the conversion mechanism.
+- **No screenshots or visual regression tests.** The interface was audited by
+  reading the DOM, computed styles and the accessibility tree, which catches
+  semantics and contrast but not whether a layout looks wrong.
+- **Mobile was not audited.** Only a 360px viewport-width overflow check was run
+  per page; no touch-target sizes, no orientation, no real device.

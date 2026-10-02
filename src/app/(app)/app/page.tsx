@@ -1,9 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
 import { loadAllSites } from "@/lib/site/overview";
 import { getPlan } from "@/lib/pricing";
 import { scoreBand } from "@/lib/audit/scoring";
 import { AuditForm } from "./audit-form";
+import { ClaimNotice } from "../claim-notice";
 
 /**
  * Dashboard.
@@ -21,6 +24,11 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
+  // The dashboard is per-account. Rendering it to a stranger shows an empty list
+  // and a form that fails on submit, which reads as a broken product rather than
+  // "you are not signed in".
+  if (!(await getSession())) redirect("/signin?next=/app");
+
   const sites = await loadAllSites();
 
   // Every account is currently on the trial; there is no auth yet, so this is
@@ -48,6 +56,8 @@ export default async function DashboardPage() {
       </section>
 
       <div className="container">
+        <ClaimNotice />
+
         <AuditForm />
 
         <p className="form-hint">

@@ -5,7 +5,14 @@ import { LogoMark } from "@/components/logo";
 import { PLANS, TRIAL_DAYS } from "@/lib/pricing";
 
 export const metadata: Metadata = {
-  title: `${BRAND} — ${TAGLINE}`,
+  // `absolute`, not a plain string. The root layout declares
+  // `template: "%s · Techia SEO"`, which is correct for inner pages ("Pricing ·
+  // Techia SEO") but appends the brand again to a title that already contains
+  // it. As a plain string this rendered as:
+  //   "Techia SEO — Know what to fix first. · Techia SEO"
+  // `absolute` opts out of the template, which is what the homepage wants: it is
+  // the root of the site, not a child of it.
+  title: { absolute: `${BRAND} — ${TAGLINE}` },
   description: DESCRIPTION,
   alternates: { canonical: SITE_URL },
 };
