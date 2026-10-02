@@ -64,10 +64,14 @@ DATABASE_URL="postgresql://<your-username>@127.0.0.1:5432/oc_seo?schema=public"
 | --- | --- |
 | `/` | Marketing landing page |
 | `/pricing` | Plans, limits and the comparison table |
+| `/scan` | Free ten-page audit for an email address. The funnel |
+| `/signin`, `/signup` | Self-hosted accounts |
+| `/scan` | Free ten-page audit for an email address. The funnel |
 | `/app` | The dashboard: audit form and your sites |
-| `/sites/[id]` | One site: score, opportunities, Search Console, strategy report |
+| `/sites/[id]` | One site: score, opportunities, competitors, Search Console, strategy report |
 | `/audits/[id]` | A single crawl's findings |
 | `/legal/terms`, `/legal/privacy` | Served as pages, not markdown |
+| `/scan/[id]` | Tokenised public report for someone not signed in |
 | `/robots.txt`, `/sitemap.xml` | Generated from the public route list |
 
 The marketing and app pages live in separate route groups
@@ -795,139 +799,264 @@ still render — the analysis layer never depended on the model.
 
 ---
 
-# Part 5 — commercial model
+# Part 7 — accounts, ownership and the free scan
 
-## Plans
+## The tenancy boundary
 
-Defined once in `src/lib/pricing.ts`. That file is the source of truth: the
-pricing page renders from it, the FAQ renders from it, and the enforcement
-checks are derived from the same limits, so the table and the code cannot drift
-apart.
+`Site.ownerId` is the load-bearing change. Until it existed, `loadAllSites`
+returned every site in the database to anyone who loaded the page — correct for a
+single operator, and a data leak the moment a second customer appeared, because it
+exposed one agency's clients' Search Console queries and audit history.
 
-| | Trial | Personal | Agency |
-| --- | --- | --- | --- |
-| Price | £0 | £12/mo | £29/mo |
-| Sites | 1 | 3 | Unlimited |
-| Pages per crawl | 100 | 500 | 2,000 |
-| Syncs per day | 1 | 4 | 24 |
-| Connected properties | 1 | 3 | Unlimited |
-| AI reports / month | 2 | 30 | Unlimited |
-| Seats | 1 | 1 | 1 |
+The rule now enforced throughout: **a site id alone is never sufficient authority
+to read a site.** `loadAllSites`, `loadSiteOverview` and the audit route are all
+scoped by owner.
 
-Crawl size is capped on every tier, including Agency, which is unlimited in
-*sites* but not in pages per crawl. A crawl is real load on a third party's web
-server, and an uncapped plan makes the tool cheap to point at a very large site
-and expensive to serve.
+`loadSiteOverview` returns `null` for both "no such site" and "not yours" — the
+same answer on purpose, because distinguishing them is a free enumeration oracle
+for site ids.
 
-## Enforcement
+`Site.ownerId` is nullable, and that is deliberate. The migration cannot know who
+should own rows that already exist, and assigning an owner by guess would be
+worse than leaving them visibly unowned: a guessed owner then reads as a real
+boundary, and a trusted-but-wrong boundary is a data leak. Unowned sites are
+operator-visible and claimable.
 
-`checkSites`, `checkCrawlPages` and `checkAiReports` return
-`{ allowed, reason }` rather than a boolean, because "upgrade" is only actionable
-if the caller can say *which* limit was hit. The UI already has a pattern for
-explaining a refusal, so it gets a sentence rather than a boolean.
+### Sign-in
 
-## What is not built yet
+Self-hosted (Better Auth), in our own Postgres. A managed provider would be less
+code but would put a vendor between an agency's tool and its clients' commercial
+search data, and would add a per-user fee to a product priced for small
+businesses.
 
-**There is no authentication and no payment processor.** A plan is currently
-something the *operator* applies, not something a visitor can buy.
+Sessions are server-side rows, not signed JWTs, so a session can be revoked.
+When an agency loses a client, "log that account out everywhere, today" has to
+work.
 
-This is a deliberate line rather than an oversight. A card form that silently
-does nothing is worse than no card form: it takes a customer's money-shaped
-detail and produces a support ticket about it. The trial runs in full and the
-limits are real, but there is no checkout to complete and no card details
-collected. The pricing page says so on it rather than hiding it in a footnote.
+Passwords are 12 characters minimum.
 
-To take money, in order:
+New environment variables:
 
-1. **Auth.** No `User` model exists and `Site` has no owner column. Sessions,
-   password reset, and per-user site scoping are the real work here — the
-   dashboard currently shows every site in the database to anyone who loads it.
-   That is correct for a single-operator tool and wrong the moment there are two
-   customers.
-2. **An `ownerId` on `Site`**, so a query can be scoped to a session. Every
-   `loadAllSites` call site needs it.
-3. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
-   and the customer portal for cancellation. `pricing.ts` already carries the
-   plan ids this needs.
-4. **Limit enforcement at the call sites** — `createStrategyReport` for reports,
-   the audit endpoint for crawl pages, `loadAllSites` for the site count.
+```
+BETTER_AUTH_SECRET      openssl rand -base64 32
+BETTER_AUTH_URL         https://your-domain
+DATAFORSEO_LOGIN        (optional — keyword volume, ~$0.06/1k phrases)
+DATAFORSEO_PASSWORD
+DATAFORSEO_LOCATION_CODE   2820 = United Kingdom
+```
 
-Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
-fix the data leak; the scoping is the load-bearing part.
+`BETTER_AUTH_SECRET` must be identical in every environment. Changing it signs
+everyone out.
+
+## The free scan
+
+`/scan` — a URL and an email address, in exchange for a real ten-page audit.
+
+This is the conversion mechanism. The competitor gates an email behind a Stripe
+checkout, so nobody sees anything before paying; giving a genuine audit away
+first is both better-converting and the honest version of the same funnel.
+
+### Honest degradation
+
+With no `RESEND_API_KEY` the scan still runs, still returns a working report
+link, and says plainly that the email could not be sent. Collecting an address
+and then silently not using it is the pattern this feature exists to beat.
+
+The lead row is written **before** the email is attempted, so a provider failure
+cannot lose the record.
+
+### Consent
+
+`marketingOptIn` is a separate unchecked box, distinct from the transactional
+permission to receive the report they asked for. One pre-ticked box covering both
+is the pattern that draws regulatory attention and wrecks deliverability.
+
+### Hardened, because it is unauthenticated
+
+The most exposed route in the app. The target goes through the crawler's SSRF
+guards — verified against a running server for `127.0.0.1`, `localhost`,
+`169.254.169.254` and RFC1918 ranges, all rejected.
+
+**Rate limiting is not implemented.** It needs a shared store; an in-memory limit
+is useless here because every serverless invocation gets a fresh one. This is the
+first thing to add before the form is promoted.
+
+### Wording rules for the report email
+
+- **No fake urgency.** "Your site will lose traffic" is false and lands in spam.
+- **No soft unsubscribe.** Transactional mail they requested; a fake one trains
+  people to distrust the sender.
+- **States the ceiling.** Verifiable from page source; not a ranking promise;
+  says nothing about backlinks.
+
+A test pins each of these, plus the escaping of page-derived text — a finding
+message can contain a page title, and a hostile title would otherwise inject into
+the email.
 
 ---
 
-# Part 6 — keyword opportunities
+## Content briefs
 
-Tiers 1 and 2 of the keyword plan. Both are free and need no new dependency.
+**Not an article writer, and that is a considered refusal.**
 
-## Why this exists when backlinks do not
+Google's scaled content abuse policy covers "many pages generated for the primary
+purpose of manipulating search rankings and not helping users", applied
+identically to humans and to models. The data is not encouraging about the
+alternative: of 220 sites publicly identified as AI-content customers, **54% lost
+30%+ of peak traffic and 22% lost more than three quarters of it**. Meanwhile
+86.5% of top-ranking pages contain *some* AI content.
 
-Backlinks were a flat no because the data only exists inside Google's ranking
-systems. Keywords are different: what people type is observable, and Google
-publishes some of it. So this is a coverage problem, not a scraping problem.
+AI-written ranks. AI-written **at volume with no editorial pass** collapses.
+"Publishes daily, zero writing" is the exact fingerprint of the collapse.
 
-What this cannot produce is **absolute monthly volume**. Google exposes no
-keyword-volume API that does not sit behind an active Ads account, and the paid
-providers charge $50+/month for the privilege. Rather than invent a number,
-`estimatedMonthlyClicks` is `null` whenever there is no Search Console impression
-to reason from — null rather than zero, because null reads as "unknown" and zero
-reads as "worthless".
+So this builds a brief instead: a specific page, a specific query, the evidence
+for why it is worth writing, and the observed material already on the site.
 
-## Tier 1 — what the site is about
+### Three signals, ranked by how much they prove
 
-Reads the crawl. Titles, meta descriptions and JSON-LD types are already
-extracted and stored, so topic extraction costs nothing extra to compute.
+| Signal | Why |
+| --- | --- |
+| `UNDER_PERFORMING` | Impressions already earned, clicks not earned. Demand is **measured** |
+| `COMPETITOR_GAP` | They have a page, you do not. Coverage, not demand |
+| `UNCLAIMED_TOPIC` | Your own copy mentions it, nobody finds it. Weakest |
 
-Candidates are labelled `CRAWL` and shown with **no numbers at all** — no
-impressions, no position, no estimate — because there are none. They are called
-hypotheses in the UI. A tool that cannot distinguish a measured query from a
-guessed one gets a client to write six months of content for nothing.
+A competitor having written about something is weak evidence that it is worth
+writing about, so that brief ranks below a measured shortfall and says so.
 
-## Tier 2 — what Google already shows us
+### The refusal is the feature
 
-Mines the site's own Search Console rows. This is first-party and measured,
-which makes it higher quality than anything a third-party database offers,
-because it is not modelled.
+With no Search Console data this returns **nothing**, and says why. A brief
+generated from a keyword list alone is a content farm generator with a nicer
+interface.
 
-The action is decided by **position first**, because position determines what
-kind of work fixes it:
+Every brief carries a `limits` section stating what we do not know — for an
+under-performing page, that we can measure the gap but cannot see into the page to
+explain it.
 
-| Action | Condition | The fix |
-| --- | --- | --- |
-| `HELD_QUERY` | Top 5, zero clicks | Rewrite title and description |
-| `PUSH_TO_PAGE_1` | Positions 6–20 | Strengthen the matching section |
-| `WIN_CLICKS_BACK` | Top 5, far under expected CTR | Answer directly, snippet-shaped |
-| `NEW_CONTENT` | No Search Console data at all | A content decision, not an optimisation |
-| `HOLD` | Ranking and earning | Nothing |
+---
 
-## Two bugs that only real data found
+## Keyword volume
 
-Both shipped past a passing test suite and were caught by running the engine
-against a real Search Console export. Both are now pinned by tests.
+The one source in this product that costs money, so it is metered, optional and
+built to degrade to *nothing* rather than to an invented number.
 
-**Position was ignored when choosing the action.** A query at position 11 with 2
-clicks out of 890 impressions was labelled `WIN_CLICKS_BACK` — advice to
-"restructure for a featured snippet" for a page sitting on page two. A snippet
-cannot be won from position 11, so the advice cannot work. Position now decides
-the action, and CTR only decides between actions available at that position.
+### Why it is off by default
 
-**An absolute CTR-shortfall floor was unusable past position 5.** The existing
-CTR-deficit detector requires a 2-percentage-point shortfall, which is correct
-in the top 5 where expected CTR is 6%+. Keywords are assessed out to position 20,
-where expected CTR is about 0.5% — so a 2-point floor is unsatisfiable and every
-low-position query read as "healthy". The keyword engine uses a relative test
-only, and the comment explains why the two detectors differ.
+Google exposes no keyword-volume API that does not sit behind an active Ads
+account. **DataForSEO** proxies Google's own Keyword Planner:
 
-## Running it
+| | |
+| --- | --- |
+| Price | ~$0.06 per 1,000 phrases |
+| Minimum | $50 top-up, credits never expire |
+| Trial | $1 credit, no card |
+| Figures | Google's own, not someone's model of Google |
 
-```bash
-npx tsx scripts/keyword-check.ts <siteId>
-```
+At 300 phrases that is **six cents**. Cheap enough to enable, still a paid
+account and a bill, so it stays opt-in.
 
-Prints the ranked output with the arithmetic, rather than a pass/fail. A ranking
-engine can be subtly wrong and still "work" — it just quietly recommends the
-wrong page.
+The alternative — running a Google Ads account with token spend to read the API
+directly — was rejected: it means operating an Ads account to serve a feature,
+and without real spend it returns the useless "1K–10K" ranges.
+
+### Never invented
+
+`volume` is `null`, never `0`. Null means nobody has measured it; zero means
+measured and found to be nothing. The UI renders "not measured", not a figure.
+
+Verified against the live database with no credentials configured: no candidate
+carries a volume, none report zero, all providers are null.
+
+Every figure is attributed inline. A number with no source is not worth showing.
+
+### Batching is the unit economics
+
+$0.06 buys 1,000 phrases in one *task*. Asking one at a time costs 1,000x more
+for identical data.
+
+Batching started inside the DataForSEO adapter, which made it an implementation
+detail rather than a guarantee — a test proved it, because a stub provider
+received an unsplit list. It now lives in `fetchVolumes`, so any provider
+inherits it. A mid-way failure keeps the batches that succeeded rather than
+re-buying them.
+
+### Storage
+
+`VOLUME_TTL_DAYS` is 25 because Google's figure changes monthly. Nulls are stored
+too, so a phrase the provider has no data for is not re-requested forever at
+their expense.
+
+### Four bugs the tests caught
+
+- **CPC was being rounded** — it shared an integer coercion with volume, so £1.85
+  became £2. A rounding error on a price is the one number this product must not
+  quietly alter.
+- **Competition read from a 0-1 index as 1 out of 100**, making every keyword look
+  effortless.
+- **`-1` is the provider's "no data" sentinel.** Read as a number it shows a
+  keyword with minus one search a month.
+- **A malformed response returned zero rows** rather than one null row per
+  requested phrase — indistinguishable from "no data", and it got cached as if it
+  were a measurement.
+
+---
+
+## Competitors
+
+Crawl-based, not SERP-based, and the distinction is the whole design.
+
+### Why it is built this way
+
+Both sites go through the *same* crawler and the *same* rules, so the comparison
+is genuinely apples-to-apples:
+
+- "They have structured data on 40 of 60 pages. You have it on 2."
+- "They cover four subjects you have no page for."
+- "Their crawl found 12 broken internal links. Yours found 31."
+
+The competitor's crawl is summarised and discarded, not stored as a full page
+tree. That is both a storage decision and a posture one: it is our analysis, not
+data we were given.
+
+### What it cannot do
+
+**It cannot say who ranks.** That is a SERP question and Google does not publish
+SERPs. Anything claiming to know from a crawl who outranks whom is guessing, and
+a guess in a client report is worse than silence. `CompetitorSerp` stores the real
+answer when a provider is configured, and every feature works with that table
+empty.
+
+### Symmetry
+
+The comparison reports gaps in both directions. A report that only ever says
+"you are behind" is the vendor talking to itself, and a client who notices that
+stops believing the rest of it.
+
+### Two honesty checks, both added after a live run
+
+**Crawl-depth caveat.** A real comparison against a SaaS competitor reported
+"435 subjects you have no page for" — while comparing 25 of our crawled pages
+against 60 of theirs. Much of that "gap" was simply pages we had not looked at.
+A comparison now refuses to report a topic gap of more than 2:1 without saying
+so.
+
+**Subject matching tolerates inflection.** Without it, "dental implants" and
+"dental implant cost" read as unrelated subjects — the most obvious way this
+comparison could be wrong. Stem matching is conservative: five characters minimum,
+so "cat" does not match "catalogue".
+
+**Near-duplicate topics collapse.** An early run produced both "leados — most
+CRMs store data" and "most CRMs store data" as separate subjects. Dedupe is by
+token overlap, not exact string.
+
+### Single-word topics
+
+A short single word is navigation furniture ("home", "blog"). A *long* one is
+often exactly the subject a competitor covers and you do not — "invisalign",
+"implantdentistry". Those were being dropped, which is a false negative on a real
+gap, so one-word topics are kept from eight characters.
+
+---
 
 ## Known limitations
 
@@ -935,6 +1064,15 @@ wrong page.
 - SERP scraping of "People Also Ask" is not attempted. It needs residential
   proxies to work reliably, which costs real money and adds a fragile
   dependency. Tier 3 autocomplete covers the same intent for free.
+- **The free scan is not rate limited.** It needs a shared store — an in-memory
+  limit is useless because every serverless invocation gets a fresh one. First
+  thing to add before promoting `/scan`.
+- **Email is not configured in production.** `RESEND_API_KEY` and `EMAIL_FROM` are
+  unset, so scans return a working report link and say plainly that no email was
+  sent. That is the intended degradation, not a bug.
+- Email verification is off (`requireEmailVerification: false`) because no SMTP
+  provider is configured. Turn it on in production — an unverified address cannot
+  receive the transactional mail the product sends.
 - Tier 3 is uncached, so an expansion refetches each time. It is gated behind an
   operator flag precisely because it is not cheap; a durable cache in
   `SuggestionCache` is the change to make before enabling it broadly. Google Keyword Planner needs

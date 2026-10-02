@@ -8,6 +8,7 @@ import {
 } from "@/lib/intel/keywords";
 import { AUTOCOMPLETE_ENABLED, expandSeed } from "@/lib/intel/suggest";
 import { remaining } from "@/lib/intel/http-guard";
+import { loadVolumes } from "@/lib/intel/volume-service";
 
 /**
  * How many crawl topics to expand into autocomplete suggestions.
@@ -163,6 +164,27 @@ async function collectSuggestions(
   return collected;
 }
 
+/**
+ * The phrases a volume lookup would be asked about.
+ *
+ * Only the ones the engine actually produces candidates for, so a lookup cannot
+ * be used to measure an arbitrary list of phrases someone supplied.
+ */
+function seedPhrases(
+  pages: PageTopic[],
+  rows: KeywordRow[],
+): string[] {
+  return [
+    ...new Set([
+      ...rows.map((r) => r.query),
+      ...pages.flatMap((p) => (p.title ? [p.title] : [])),
+    ]),
+  ]
+    .map((p) => p.trim().toLowerCase())
+    .filter((p) => p.length >= 3)
+    .slice(0, 500);
+}
+
 export async function loadKeywordInsights(
   siteId: string,
   options: { includeSuggestions?: boolean; market?: string } = {},
@@ -224,9 +246,17 @@ export async function loadKeywordInsights(
       ? await collectSuggestions(pageTopics, options.market ?? "en-GB")
       : [];
 
+  // Measured volume, if any has been purchased. A database read, never a provider
+  // call: a page render must not cost money.
+  const volumes = await loadVolumes(
+    siteId,
+    seedPhrases(pageTopics, keywordRows),
+  );
+
   const opportunities = findKeywordOpportunities({
     pages: pageTopics,
     rows: keywordRows,
+    volumes,
     suggested,
     // Only pages above the impression floor, so "earns impressions" means
     // something. A page with four impressions all week is not evidence.
