@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getSession, isOperator } from "@/lib/auth/session";
 import { findOpportunities, type Opportunity } from "@/lib/intel/opportunities";
 import type { Severity } from "@/lib/audit/types";
 
@@ -41,9 +42,21 @@ export interface SiteOverview {
   queryRows: number;
 }
 
+/**
+ * One site's workspace, or null.
+ *
+ * Scoped by owner, and returns null both for "no such site" and "not yours" —
+ * the same answer on purpose, because distinguishing them tells an attacker
+ * which site ids are real.
+ */
 export async function loadSiteOverview(siteId: string): Promise<SiteOverview | null> {
-  const site = await prisma.site.findUnique({
-    where: { id: siteId },
+  const session = await getSession();
+  if (!session) return null;
+
+  const operator = await isOperator();
+
+  const site = await prisma.site.findFirst({
+    where: operator ? { id: siteId } : { id: siteId, ownerId: session.user.id },
     include: {
       propertyAccess: {
         select: {
@@ -182,8 +195,28 @@ export async function loadCombinedFindings(
 }
 
 /** All sites with their most recent crawl, for the dashboard. */
+/**
+ * Every site the caller is allowed to see.
+ *
+ * Scoped by owner. This used to be an unfiltered `findMany`, which meant the
+ * dashboard showed every site in the database to anyone who loaded it — correct
+ * for a single operator, and a data leak the moment a second customer exists,
+ * since it exposes one agency's clients' Search Console queries.
+ *
+ * The operator sees unowned sites too, so rows that predate the ownership
+ * migration stay claimable rather than invisible.
+ */
 export async function loadAllSites() {
+  const session = await getSession();
+  const operator = await isOperator();
+
   const sites = await prisma.site.findMany({
+    where: session
+      ? operator
+        ? {}
+        : { ownerId: session.user.id }
+      : // No session: return nothing rather than everything.
+        { id: "__none__" },
     orderBy: { createdAt: "desc" },
     include: {
       crawlRuns: {

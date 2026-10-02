@@ -99,6 +99,14 @@ export function KeywordPanel({
                 <span className="keyword-score mono">{Math.round(keyword.score)}</span>
               </header>
 
+              {/* Attribute the volume figure inline, so a number is never anonymous. */}
+              {keyword.volumeProvider ? (
+                <p className="keyword-volume-note">
+                  Search volume from {keyword.volumeProvider}. Google&apos;s own
+                  figure, refreshed monthly.
+                </p>
+              ) : null}
+
               {keyword.source === "SUGGEST" ? (
                 <p className="keyword-suggest-note">
                   From Google autocomplete. A suggestion, not evidence.
@@ -108,15 +116,23 @@ export function KeywordPanel({
               <p className="keyword-rationale">{keyword.rationale}</p>
 
               <dl className="keyword-stats">
-                {keyword.source === "GSC" ? (
+                {keyword.source === "GSC" || keyword.volume !== null ? (
                   <>
                     <div>
                       <dt>Impressions</dt>
-                      <dd>{keyword.impressions.toLocaleString("en-GB")}</dd>
+                      <dd>
+                        {keyword.source === "GSC"
+                          ? keyword.impressions.toLocaleString("en-GB")
+                          : "—"}
+                      </dd>
                     </div>
                     <div>
                       <dt>Clicks</dt>
-                      <dd>{keyword.clicks.toLocaleString("en-GB")}</dd>
+                      <dd>
+                        {keyword.source === "GSC"
+                          ? keyword.clicks.toLocaleString("en-GB")
+                          : "—"}
+                      </dd>
                     </div>
                     <div>
                       <dt>Position</dt>
@@ -130,6 +146,25 @@ export function KeywordPanel({
                           : `${keyword.estimatedMonthlyClicks.toLocaleString("en-GB")}/mo`}
                       </dd>
                     </div>
+                    {/* Search volume, only when a paid provider has supplied a
+                        figure. Null means nobody has measured it — which renders
+                        as a dash, never as zero. */}
+                    <div className="keyword-stat-wide">
+                      <dt>Monthly searches</dt>
+                      <dd>
+                        {keyword.volume === null ? (
+                          <span className="muted">not measured</span>
+                        ) : (
+                          keyword.volume.toLocaleString("en-GB")
+                        )}
+                      </dd>
+                    </div>
+                    {keyword.competition !== null ? (
+                      <div className="keyword-stat-wide">
+                        <dt>Paid competition</dt>
+                        <dd>{keyword.competition} / 100</dd>
+                      </div>
+                    ) : null}
                   </>
                 ) : (
                   <p className="keyword-no-data">
