@@ -2089,3 +2089,144 @@ code.inline {
   margin: 20px 0 0;
   text-align: center;
 }
+
+/* ---------- free scan ---------- */
+
+.scan-hero {
+  padding-bottom: 8px;
+}
+
+.scan-section {
+  padding-top: 0;
+}
+
+.scan-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 26px;
+}
+
+/* Two inputs and a button on one row at desktop, stacked below 760px. The
+   button is deliberately last in the DOM so it also lands last when stacked. */
+.scan-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 14px;
+  align-items: end;
+}
+
+.scan-submit {
+  height: 45px;
+  white-space: nowrap;
+}
+
+.scan-consent {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.scan-consent input {
+  margin-top: 2px;
+}
+
+.scan-footnote {
+  margin: 14px 0 0;
+}
+
+.scan-result {
+  border-color: var(--accent);
+}
+
+.scan-result-title {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+}
+
+.scan-benefits {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.scan-after {
+  margin-top: 28px;
+}
+
+.scan-report-head {
+  padding-bottom: 0;
+}
+
+.scan-report-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.score-block {
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+.score-value {
+  display: block;
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-band {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.issue-evidence {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.issue-evidence li {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.finding-url {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-cta {
+  margin-top: 32px;
+}
+
+.scan-report-disclaimer {
+  margin-top: 20px;
+  max-width: 72ch;
+}
+
+@media (max-width: 760px) {
+  .scan-row {
+    grid-template-columns: 1fr;
+  }
+
+  .scan-benefits {
+    grid-template-columns: 1fr;
+  }
+
+  .score-block {
+    text-align: left;
+  }
+}

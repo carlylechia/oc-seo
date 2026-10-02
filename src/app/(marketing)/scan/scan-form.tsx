@@ -1,0 +1,168 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+
+/**
+ * The free scan form.
+ *
+ * One field and a button, plus an email box below. The order matters: the URL is
+ * what they came for, and asking for the address first — before showing anything
+ * — is the wall this product exists to avoid.
+ *
+ * `marketingOptIn` starts unchecked and stays separate from the transactional
+ * permission to send the report. Bundling them into one pre-ticked box is the
+ * pattern that draws regulatory attention, and it would make our deliverability
+ * worse besides.
+ */
+
+export function ScanForm({ compact = false }: { compact?: boolean }) {
+  const [url, setUrl] = useState("");
+  const [email, setEmail] = useState("");
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    reportUrl: string;
+    score?: number;
+    emailSent: boolean;
+    emailReason?: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+
+    if (!url.trim()) {
+      setError("Enter the address of the site you want scanned.");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Enter an email address so we can send you the report.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url: url.trim(), email: email.trim(), marketingOptIn }),
+      });
+
+      const body = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        setError(body?.error ?? "That scan could not run.");
+        return;
+      }
+
+      setResult({
+        reportUrl: body.reportUrl,
+        score: body.score,
+        emailSent: body.emailSent,
+        emailReason: body.emailReason,
+      });
+    } catch {
+      setError("Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (result) {
+    return (
+      <div className="card scan-result">
+        <p className="eyebrow">Scan complete</p>
+        <h3 className="scan-result-title">
+          {result.score != null ? `Scored ${result.score}/100` : "Your report is ready"}
+        </h3>
+        <p className="muted">
+          {result.emailSent ? (
+            <>
+              The report is on its way to <strong>{email}</strong>. Check spam if it
+              has not arrived in a couple of minutes.
+            </>
+          ) : (
+            <>
+              <strong>We could not send the email</strong>
+              {result.emailReason ? ` — ${result.emailReason}` : "."} Nothing was
+              charged and your address was not passed to anyone. The full report is
+              on the link below, and this page stays live.
+            </>
+          )}
+        </p>
+
+        <div className="hero-actions">
+          <Link href={result.reportUrl} className="button">
+            Open the report
+          </Link>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => setResult(null)}
+          >
+            Scan another site
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className={compact ? "scan-form is-compact" : "scan-form"}>
+      <div className="scan-row">
+        <label className="field scan-url">
+          <span className="field-label">Your website</span>
+          <input
+            type="url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://example.com"
+            required
+            autoComplete="url"
+          />
+        </label>
+
+        <label className="field scan-email">
+          <span className="field-label">Send the report to</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+            required
+            autoComplete="email"
+          />
+        </label>
+
+        <button type="submit" className="button scan-submit" disabled={busy}>
+          {busy ? "Scanning…" : "Scan my site"}
+        </button>
+      </div>
+
+      <label className="consent-check scan-consent">
+        <input
+          type="checkbox"
+          checked={marketingOptIn}
+          onChange={(e) => setMarketingOptIn(e.target.checked)}
+        />
+        <span className="small muted">
+          Also send me product email. Unchecked by default — the report itself is
+          sent either way, because you asked for it.
+        </span>
+      </label>
+
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <p className="small muted scan-footnote">
+        Ten pages, no account, no card. We do not sell addresses or pass them to
+        anyone.
+      </p>
+    </form>
+  );
+}
