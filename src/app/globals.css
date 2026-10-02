@@ -2230,3 +2230,82 @@ code.inline {
     text-align: left;
   }
 }
+
+/* ---------- competitors ---------- */
+
+.competitors {
+  margin-top: 44px;
+}
+
+.scan-form.is-competitor {
+  margin-bottom: 20px;
+}
+
+.comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.comparison-limits {
+  border-color: var(--accent-dim);
+}
+
+.comparison-caveat {
+  color: var(--medium);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+.comparison-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comparison-card {
+  margin: 0;
+  border-left: 3px solid var(--border);
+}
+
+.comparison-card.is-medium {
+  border-left-color: var(--high);
+}
+
+.comparison-card.is-low {
+  border-left-color: var(--medium);
+}
+
+.comparison-card.is-info {
+  border-left-color: var(--accent);
+}
+
+.comparison-headline {
+  font-size: 16px;
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+
+.comparison-subjects {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.comparison-subjects li {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.comparison-foot {
+  margin: 4px 0 0;
+  max-width: 72ch;
+}

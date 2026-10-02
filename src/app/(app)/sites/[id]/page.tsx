@@ -21,6 +21,7 @@ import {
 } from "./trend-parts";
 import { StrategyReport } from "./strategy-report";
 import { KeywordPanel } from "./keyword-panel";
+import { CompetitorPanel } from "./competitor-panel";
 import { loadKeywordInsights } from "@/lib/intel/keyword-service";
 
 export const dynamic = "force-dynamic";
@@ -314,6 +315,8 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
         note={keywords.note}
         meta={keywords.meta}
       />
+
+      <CompetitorPanel siteId={id} />
     </>
   );
 }

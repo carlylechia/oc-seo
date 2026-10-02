@@ -68,6 +68,9 @@ model Site {
   /// Every site read is scoped by owner, so this index is on the hot path of
   /// the dashboard. Without it a signed-in user's list is a sequential scan
   /// across every other customer's sites.
+  competitors  Competitor[]
+  serpEntries  CompetitorSerp[]
+
   @@index([ownerId])
 }
 
@@ -510,4 +513,75 @@ model Lead {
 
   @@index([email])
   @@index([createdAt])
+}
+
+/// A competitor the client nominated, compared against their own crawl.
+///
+/// Crawl-based rather than SERP-based by default. Both sides are produced by the
+/// same crawler and the same rules, so the comparison is apples-to-apples;
+/// discovering *who ranks* for a query needs paid SERP data, which is optional
+/// and lives in `CompetitorSerp`.
+model Competitor {
+  id     String @id @default(cuid())
+  siteId String
+  site   Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  /// Normalised origin. Unique per site, so adding the same competitor twice
+  /// updates it rather than producing two rows that drift apart.
+  origin    String
+  name      String?
+  createdAt DateTime @default(now())
+
+  snapshots CompetitorSnapshot[]
+
+  @@unique([siteId, origin])
+  @@index([siteId])
+}
+
+/// One crawl of a competitor, summarised.
+///
+/// Only the aggregate is stored. A full Page/Issue tree per competitor would
+/// multiply storage by every client, and the comparison only reads the summary.
+/// The client's own crawl is kept in full, because that one is theirs to inspect.
+model CompetitorSnapshot {
+  id           String     @id @default(cuid())
+  competitorId String
+  competitor   Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  score        Int?
+  pagesCrawled Int        @default(0)
+  pagesFailed  Int        @default(0)
+
+  /// Lowercased topic phrases from titles and h1/h2. The overlap against the
+  /// client's own topics is the core comparison signal.
+  topics Json @default("[]")
+
+  /// Rule code -> pages that fired it. Lets the comparison say "they have no
+  /// structured data and you do" without either side guessing.
+  issueCounts Json @default("{}")
+
+  @@index([competitorId, createdAt])
+}
+
+/// Paid SERP results for a site's tracked queries.
+///
+/// Optional by design: every feature works with this table empty. `position`
+/// starts at 1, matching how results are described in conversation, and is 10
+/// when the client's page is absent from the top ten — not null, because "not in
+/// the top 10" is a real and useful finding.
+model CompetitorSerp {
+  id     String @id @default(cuid())
+  siteId String
+  site   Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  query    String
+  position Int
+  url      String?
+  title    String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([siteId, query, position])
+  @@index([siteId])
 }

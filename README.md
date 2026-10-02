@@ -67,7 +67,7 @@ DATABASE_URL="postgresql://<your-username>@127.0.0.1:5432/oc_seo?schema=public"
 | `/scan` | Free ten-page audit for an email address. The funnel |
 | `/signin`, `/signup` | Self-hosted accounts |
 | `/app` | The dashboard: audit form and your sites |
-| `/sites/[id]` | One site: score, opportunities, Search Console, strategy report |
+| `/sites/[id]` | One site: score, opportunities, competitors, Search Console, strategy report |
 | `/audits/[id]` | A single crawl's findings |
 | `/legal/terms`, `/legal/privacy` | Served as pages, not markdown |
 | `/scan/[id]` | Tokenised public report for someone not signed in |
@@ -859,6 +859,63 @@ first thing to add before the form is promoted.
 A test pins each of these, plus the escaping of page-derived text — a finding
 message can contain a page title, and a hostile title would otherwise inject into
 the email.
+
+---
+
+## Competitors
+
+Crawl-based, not SERP-based, and the distinction is the whole design.
+
+### Why it is built this way
+
+Both sites go through the *same* crawler and the *same* rules, so the comparison
+is genuinely apples-to-apples:
+
+- "They have structured data on 40 of 60 pages. You have it on 2."
+- "They cover four subjects you have no page for."
+- "Their crawl found 12 broken internal links. Yours found 31."
+
+The competitor's crawl is summarised and discarded, not stored as a full page
+tree. That is both a storage decision and a posture one: it is our analysis, not
+data we were given.
+
+### What it cannot do
+
+**It cannot say who ranks.** That is a SERP question and Google does not publish
+SERPs. Anything claiming to know from a crawl who outranks whom is guessing, and
+a guess in a client report is worse than silence. `CompetitorSerp` stores the real
+answer when a provider is configured, and every feature works with that table
+empty.
+
+### Symmetry
+
+The comparison reports gaps in both directions. A report that only ever says
+"you are behind" is the vendor talking to itself, and a client who notices that
+stops believing the rest of it.
+
+### Two honesty checks, both added after a live run
+
+**Crawl-depth caveat.** A real comparison against a SaaS competitor reported
+"435 subjects you have no page for" — while comparing 25 of our crawled pages
+against 60 of theirs. Much of that "gap" was simply pages we had not looked at.
+A comparison now refuses to report a topic gap of more than 2:1 without saying
+so.
+
+**Subject matching tolerates inflection.** Without it, "dental implants" and
+"dental implant cost" read as unrelated subjects — the most obvious way this
+comparison could be wrong. Stem matching is conservative: five characters minimum,
+so "cat" does not match "catalogue".
+
+**Near-duplicate topics collapse.** An early run produced both "leados — most
+CRMs store data" and "most CRMs store data" as separate subjects. Dedupe is by
+token overlap, not exact string.
+
+### Single-word topics
+
+A short single word is navigation furniture ("home", "blog"). A *long* one is
+often exactly the subject a competitor covers and you do not — "invisalign",
+"implantdentistry". Those were being dropped, which is a false negative on a real
+gap, so one-word topics are kept from eight characters.
 
 ---
 
