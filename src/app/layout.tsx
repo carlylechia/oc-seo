@@ -1,39 +1,53 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { BRAND, DESCRIPTION, SITE_URL } from "@/lib/brand";
+
+/**
+ * Root layout.
+ *
+ * Owns `<html>` and `<body>` and nothing else. Each route group supplies its own
+ * shell — `(marketing)` for public pages, `(app)` for signed-in ones — because
+ * route groups do not nest and a document may only be declared once.
+ */
 
 export const metadata: Metadata = {
-  title: "OC SEO — automated technical SEO audits",
-  description:
-    "Crawl any website and get a prioritised list of on-page and technical SEO issues.",
+  // Without this, Next warns and social cards build relative URLs, which Slack
+  // and LinkedIn then refuse to render.
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${BRAND} — ${DESCRIPTION.split(".")[0]}`,
+    template: `%s · ${BRAND}`,
+  },
+  description: DESCRIPTION,
+  applicationName: BRAND,
+  authors: [{ name: "Techia Digital" }],
+  openGraph: {
+    type: "website",
+    siteName: BRAND,
+    title: `${BRAND} — ${DESCRIPTION.split(".")[0]}`,
+    description: DESCRIPTION,
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${BRAND} — ${DESCRIPTION.split(".")[0]}`,
+    description: DESCRIPTION,
+  },
+  robots: { index: true, follow: true },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b0d12",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body>
-        <div className="container">
-          <header className="site-header">
-            <h1>OC SEO</h1>
-            <p>Automated technical SEO auditing</p>
-          </header>
-
-          <main>{children}</main>
-
-          <footer className="site-footer">
-            <p>
-              Built for <a href="https://techiadigital.com">Techiadigital</a>.{" "}
-              Reports describe issues we can verify from the page source; they
-              are not a guarantee of search rankings.
-            </p>
-            <p className="footer-links">
-              <Link href="/legal/terms">Terms</Link> · <Link href="/legal/privacy">Privacy</Link>
-            </p>
-          </footer>
-        </div>
-      </body>
+    <html lang="en-GB">
+      <body>{children}</body>
     </html>
   );
 }

@@ -274,6 +274,24 @@ model Page {
   /// JSON-LD blocks found, and whether all of them parsed
   jsonLdValid   Boolean?
 
+  /// Heading outline in document order, as `{level, text}`.
+  ///
+  /// Stored rather than discarded because headings are the strongest signal a
+  /// page gives about its own subject: a title is often written for click-through
+  /// and padded with the brand name, while the h2s say what the page is actually
+  /// about. Keyword topic extraction reads this.
+  ///
+  /// Json rather than two scalar columns because the pairs have to stay
+  /// together — a level without its text, or a text with no level, is useless.
+  headings Json?
+
+  /// `@type` values from the page's JSON-LD, e.g. `Service`, `FAQPage`.
+  /// Deduplicated and lowercased at write time.
+  ///
+  /// A `Service` or `Product` type means the page is *about* that thing, which a
+  /// loosely-phrased heading often does not say.
+  structuredTypes String[] @default([])
+
   fetchedAt    DateTime @default(now())
 
   issues       Issue[]

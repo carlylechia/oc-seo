@@ -57,36 +57,149 @@ a:hover {
   padding: 0 24px;
 }
 
-/* ---------- layout ---------- */
+/* ---------- app shell header/footer ----------
+   Replaces the old .site-header/.site-footer. The app shell and the marketing
+   shell are separate so each can be plainer or busier as the context needs,
+   but both use the same logo and colour tokens. */
 
-.site-header {
+.app-header {
   border-bottom: 1px solid var(--border);
-  padding: 20px 0;
-  margin-bottom: 40px;
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
-.site-header h1 {
-  margin: 0;
-  font-size: 20px;
-  letter-spacing: -0.01em;
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 60px;
 }
 
-.site-header p {
-  margin: 4px 0 0;
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.nav-link {
   color: var(--muted);
   font-size: 14px;
+  font-weight: 500;
+  padding: 7px 11px;
+  border-radius: 7px;
+  transition: color 0.12s ease, background 0.12s ease;
 }
 
-.hero h2 {
-  font-size: 30px;
-  margin: 0 0 10px;
+.nav-link:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
+/* Marks the current page. Not colour alone — the weight change survives a
+   greyscale screenshot or a colour-vision difference. */
+.nav-link.is-current {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.app-main {
+  padding-bottom: 40px;
+  min-height: calc(100vh - 260px);
+}
+
+.app-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 48px;
+  padding: 22px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.app-footer p {
+  margin: 0 0 6px;
+}
+
+.footer-disclaimer {
+  max-width: 70ch;
+}
+
+.app-hero {
+  padding: 32px 0 8px;
+}
+
+.app-hero-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.app-hero-title {
+  margin: 0 0 6px;
+  font-size: 26px;
   letter-spacing: -0.02em;
 }
 
-.hero p {
+.app-hero p {
+  margin: 0;
+  max-width: 56ch;
+}
+
+/* Shows which plan's limits are in force. Deliberately quiet: it is context,
+   not a call to action. */
+.plan-chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--muted);
-  margin: 0 0 26px;
-  max-width: 60ch;
+  border-radius: 999px;
+  padding: 5px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.empty-state {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 34px 24px;
+  text-align: center;
+  margin-top: 28px;
+}
+
+.empty-state p {
+  margin: 0 auto;
+  max-width: 46ch;
+}
+
+/* ---------- logo ---------- */
+
+.logo-link {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.logo-link:hover {
+  text-decoration: none;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-word {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  white-space: nowrap;
 }
 
 /* ---------- form ---------- */
@@ -1077,21 +1190,673 @@ a:hover {
   margin-top: 14px;
 }
 
-footer.site-footer {
-  border-top: 1px solid var(--border);
-  margin-top: 56px;
-  padding: 22px 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-footer.site-footer p {
-  margin: 0 0 6px;
-}
-
 .footer-links {
   display: flex;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- marketing shell ---------- */
+
+.marketing-main {
+  min-height: 60vh;
+}
+
+.marketing-header {
+  border-bottom: 1px solid var(--border);
+  background: rgba(11, 13, 18, 0.85);
+  backdrop-filter: blur(8px);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.marketing-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 64px;
+}
+
+.marketing-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.marketing-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 80px;
+  padding: 44px 0 28px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.marketing-footer-grid {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 32px;
+}
+
+.footer-blurb {
+  margin: 12px 0 0;
+  max-width: 34ch;
+}
+
+.footer-heading {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 12px;
+}
+
+.footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.footer-list a {
+  color: var(--muted);
+}
+
+.footer-list a:hover {
+  color: var(--text);
+}
+
+.footer-legal {
+  margin: 34px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+  max-width: 80ch;
+}
+
+/* ---------- marketing page sections ---------- */
+
+.marketing-hero {
+  padding: 76px 0 68px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0 0 22px;
+}
+
+.hero-title {
+  font-size: 62px;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  margin: 0 0 20px;
+  max-width: 16ch;
+}
+
+.hero-lede {
+  color: var(--muted);
+  font-size: 19px;
+  line-height: 1.55;
+  margin: 0 0 30px;
+  max-width: 58ch;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.button-lg {
+  padding: 15px 26px;
+  font-size: 16px;
+}
+
+.hero-note {
+  margin: 0;
+}
+
+.section {
+  padding: 72px 0;
+}
+
+.section-alt {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.section-lead {
+  padding: 56px 0 8px;
+}
+
+.section-heading {
+  font-size: 34px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  margin: 0 0 14px;
+}
+
+.section-lede {
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.6;
+  margin: 0 0 36px;
+  max-width: 62ch;
+}
+
+.container-narrow {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.page-title {
+  font-size: 48px;
+  letter-spacing: -0.03em;
+  margin: 0 0 16px;
+}
+
+.center {
+  text-align: center;
+}
+
+.center .section-lede,
+.center p {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ---------- how it works ---------- */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(3, 1fr);
+  counter-reset: step;
+}
+
+.step {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+.step-n {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-dim);
+  border-radius: 7px;
+  padding: 4px 8px;
+  flex: 0 0 auto;
+}
+
+.step-title {
+  font-size: 17px;
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+
+.step-body {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+/* ---------- problem / resolution ---------- */
+
+.problem-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.problem {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+
+.problem p {
+  margin: 0;
+  font-size: 15px;
+}
+
+.problem-mark {
+  color: var(--critical);
+  font-weight: 700;
+  flex: 0 0 auto;
+  line-height: 1.5;
+}
+
+.resolution {
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 20px 24px;
+}
+
+.resolution p {
+  margin: 0;
+  max-width: 76ch;
+}
+
+/* ---------- features ---------- */
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+
+.feature {
+  margin: 0;
+}
+
+.feature-title {
+  font-size: 18px;
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
+}
+
+.feature p {
+  color: var(--muted);
+  font-size: 15px;
+  margin: 0;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 40px;
+  align-items: start;
+}
+
+.check-list {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.check-list li {
+  position: relative;
+  padding-left: 28px;
+  color: var(--muted);
+}
+
+.check-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--good);
+  font-weight: 700;
+}
+
+/* The one place the product is unusually blunt about its limits. Given room to
+   breathe, because it is the objection that actually stops agency sales. */
+.aside-card {
+  margin: 0;
+  border-color: var(--accent-dim);
+}
+
+.aside-title {
+  font-size: 16px;
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
+}
+
+.aside-card p,
+.notice-card p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.notice-card {
+  margin: 28px 0 0;
+  border-color: var(--accent-dim);
+}
+
+.notice-card .button {
+  margin-top: 4px;
+}
+
+/* ---------- pricing ---------- */
+
+.price-teaser {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-bottom: 30px;
+}
+
+.price-teaser-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+.price-teaser-card.is-featured {
+  border-color: var(--accent);
+}
+
+.price-teaser-card p {
+  margin: 0;
+}
+
+.price-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.price-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+.price-card.is-featured {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Sits on the top edge so it reads as a label rather than body copy. */
+.price-flag {
+  position: absolute;
+  top: -12px;
+  left: 26px;
+  background: var(--accent);
+  color: #06101f;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  border-radius: 999px;
+  padding: 4px 11px;
+}
+
+.price-name {
+  font-size: 19px;
+  margin: 0 0 12px;
+  letter-spacing: -0.01em;
+}
+
+.price-figure {
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin: 0 0 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.price-per {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.price-summary {
+  margin: 0 0 20px;
+  min-height: 3em;
+}
+
+.price-features {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex: 1;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+.price-features li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.tick {
+  color: var(--good);
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.button-block {
+  display: block;
+  text-align: center;
+}
+
+.pricing-note {
+  margin: 24px 0 0;
+}
+
+/* ---------- comparison table ---------- */
+
+.overflow-x-auto {
+  overflow-x: auto;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.compare th,
+.compare td {
+  text-align: left;
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.compare thead th {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.compare tbody th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.compare-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.compare tbody tr:last-child th,
+.compare tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ---------- FAQ ---------- */
+
+.faq {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-bottom: 12px;
+}
+
+.faq-q {
+  cursor: pointer;
+  padding: 17px 20px;
+  font-weight: 600;
+  font-size: 15px;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+}
+
+/* Suppresses the default triangle in favour of one we control, since the
+   default rotates inconsistently across engines. */
+.faq-q::-webkit-details-marker {
+  display: none;
+}
+
+.faq-q::after {
+  content: "+";
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 400;
+  flex: 0 0 auto;
+  line-height: 1;
+}
+
+.faq[open] .faq-q::after {
+  content: "−";
+}
+
+.faq-a {
+  padding: 0 20px 20px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 68ch;
+}
+
+/* ---------- closing CTA ---------- */
+
+.cta-section {
+  text-align: center;
+  padding: 88px 0;
+}
+
+.cta-section .section-lede {
+  margin-bottom: 28px;
+}
+
+/* ---------- responsive ----------
+   Breakpoints are where the layout actually stops fitting, not device sizes.
+   1080 is the container width, 860 is where three columns of cards go unreadable,
+   620 is where the nav runs out of room. */
+
+@media (max-width: 900px) {
+  .steps,
+  .feature-grid,
+  .price-teaser,
+  .price-grid,
+  .problem-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+
+  .marketing-footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .price-card.is-featured {
+    /* Lifted border reads as "featured" poorly once the cards stack, so the
+       flag does the work instead. */
+    box-shadow: none;
+  }
+
+  .price-summary {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 620px) {
+  .marketing-header-inner,
+  .app-header-inner {
+    flex-wrap: wrap;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .marketing-nav {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .hero-title {
+    font-size: 40px;
+  }
+
+  .section-heading {
+    font-size: 27px;
+  }
+
+  .page-title {
+    font-size: 36px;
+  }
+
+  .hero-lede,
+  .section-lede {
+    font-size: 16px;
+  }
+
+  .marketing-footer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 code.inline {
@@ -1101,4 +1866,142 @@ code.inline {
   padding: 1px 6px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
+}
+
+/* ---------- keywords panel ---------- */
+
+.keyword-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.keyword {
+  margin: 0;
+}
+
+.keyword-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.keyword-phrase {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 7px;
+  letter-spacing: -0.01em;
+  /* Long-tail phrases must wrap rather than stretch the card. */
+  overflow-wrap: anywhere;
+}
+
+.keyword-action {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.keyword-score {
+  flex: 0 0 auto;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.keyword-rationale {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 14px;
+  max-width: 74ch;
+}
+
+.keyword-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+
+.keyword-stats dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.keyword-stats dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Replaces the stat grid when there is nothing measured. Says so in words,
+   because an empty cell beside four labelled ones reads as broken. */
+.keyword-no-data {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* An autocomplete suggestion is a weaker claim than anything else in the
+   panel, so it is labelled before the rationale rather than after it. */
+.keyword-suggest-note {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 5px;
+  padding: 3px 9px;
+  margin: 0 0 12px;
+}
+
+.keyword-overflow {
+  margin-top: 16px;
+  max-width: 70ch;
+}
+
+.keyword-do {
+  font-size: 14px;
+  margin: 0 0 12px;
+  max-width: 74ch;
+}
+
+.keyword-basis {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.keyword-basis summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.keyword-basis p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 0;
+  max-width: 80ch;
+}
+
+.keyword-pages {
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .keyword-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

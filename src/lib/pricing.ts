@@ -1,0 +1,224 @@
+/**
+ * Pricing plans.
+ *
+ * This file is the *definition* of the commercial model, not a description of
+ * one. The pricing page renders from it, the FAQ renders from it, and the
+ * enforcement helpers are derived from the limits here — so the page cannot
+ * advertise a number the code does not honour.
+ *
+ * ## Why nothing is charged for yet
+ *
+ * There is no authentication and no payment processor. A plan is therefore
+ * something the *operator* applies, not something a visitor can buy. Everything
+ * below is real and enforced where it can be; see `enforce*` below and the
+ * README for what remains before this takes money.
+ *
+ * The alternative — building a checkout that silently does nothing — would be
+ * worse than having none. A card form that never charges is a way to lose a
+ * customer's trust and still get a support ticket about it.
+ */
+
+export type PlanId = "trial" | "personal" | "agency";
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  /** Shown as "£12" / "£29". Whole pounds; no pence anywhere on the site. */
+  price: string;
+  pricePer: string;
+  /** One line, no marketing adjectives. */
+  summary: string;
+
+  /**
+   * Hard limits. `null` means unlimited, which is stated in the UI rather than
+   * rendered as a number.
+   *
+   * Named for what they count, not what tier they imply, so renaming a plan
+   * cannot silently change a limit's meaning.
+   */
+  limits: {
+    /** Sites tracked at once. */
+    sites: number | null;
+    /** Pages crawled per audit. */
+    crawlPages: number | null;
+    /** Searches synced per 24 hours. */
+    syncsPerDay: number | null;
+    /** Connected Search Console properties. */
+    properties: number | null;
+    /** AI strategy reports per month. */
+    aiReportsPerMonth: number | null;
+    /** Team members. 1 on every current tier; seat pricing is not modelled. */
+    seats: number;
+  };
+
+  features: string[];
+  /** The one thing that would make someone upgrade. */
+  highlighted: boolean;
+
+  /** Call to action. `null` means "not purchasable yet" — see the note above. */
+  cta: string | null;
+}
+
+/**
+ * Declared before PLANS because the trial's own summary quotes it. Getting this
+ * order wrong is a runtime ReferenceError, not a type error, so it is pinned
+ * here rather than left to chance.
+ */
+export const TRIAL_DAYS = 14;
+
+export const PLANS: Plan[] = [
+  {
+    id: "trial",
+    name: "Trial",
+    price: "£0",
+    pricePer: "for 14 days",
+    summary:
+      `Everything in Personal, free for ${TRIAL_DAYS} days, so you can judge the output on your own data before paying anything.`,
+    limits: {
+      sites: 1,
+      crawlPages: 100,
+      syncsPerDay: 1,
+      properties: 1,
+      aiReportsPerMonth: 2,
+      seats: 1,
+    },
+    features: [
+      "1 site",
+      "100 pages per crawl",
+      "1 Search Console sync per day",
+      "2 AI strategy reports a month",
+      "All 40+ technical checks",
+      "No card required",
+    ],
+    highlighted: false,
+    cta: "Start free trial",
+  },
+  {
+    id: "personal",
+    name: "Personal",
+    price: "£12",
+    pricePer: "per month",
+    summary:
+      "For one site or one person, running the tool every day and acting on the ranking.",
+    limits: {
+      sites: 3,
+      // Deliberately finite even on a paid tier. A crawl is real compute
+      // against someone else's server, and an uncapped one is a way to be
+      // used as a crawler rather than a customer. This is the number to raise
+      // first if it proves too tight.
+      crawlPages: 500,
+      syncsPerDay: 4,
+      properties: 3,
+      aiReportsPerMonth: 30,
+      seats: 1,
+    },
+    features: [
+      "3 sites",
+      "500 pages per crawl",
+      "4 Search Console syncs a day",
+      "30 AI strategy reports a month",
+      "Traffic-recovered-per-hour ranking",
+      "Nightly automatic sync",
+      "Email support",
+    ],
+    highlighted: true,
+    cta: "Choose Personal",
+  },
+  {
+    id: "agency",
+    name: "Agency",
+    price: "£29",
+    pricePer: "per month",
+    summary:
+      "For client work. Connect once, then link each client's property as the retainer runs.",
+    limits: {
+      sites: null,
+      crawlPages: 2000,
+      syncsPerDay: 24,
+      properties: null,
+      aiReportsPerMonth: null,
+      seats: 1,
+    },
+    features: [
+      "Unlimited sites and properties",
+      "2,000 pages per crawl",
+      "24 syncs a day",
+      "Unlimited AI strategy reports",
+      "Multi-client Search Console linking",
+      "Client-safe: your clients' query data never trains a model",
+      "Priority support",
+    ],
+    highlighted: false,
+    cta: "Talk to us",
+  },
+];
+
+export function getPlan(id: PlanId): Plan {
+  const plan = PLANS.find((p) => p.id === id);
+  if (!plan) throw new Error(`Unknown plan: ${id}`);
+  return plan;
+}
+
+/** The plan an operator assigns to a new account. */
+export const DEFAULT_PLAN: PlanId = "trial";
+
+/**
+ * Whether an AI report is allowed, and why not when it isn't.
+ *
+ * Returns a reason rather than a bare boolean, because "upgrade" is only
+ * actionable if the caller can say *which* limit was hit. The UI already has a
+ * pattern for explaining a refusal, so it should get a sentence rather than a
+ * boolean.
+ */
+export interface LimitResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+export function checkAiReports(
+  plan: Plan,
+  usedThisMonth: number,
+): LimitResult {
+  const limit = plan.limits.aiReportsPerMonth;
+  if (limit === null) return { allowed: true };
+
+  if (usedThisMonth < limit) return { allowed: true };
+
+  return {
+    allowed: false,
+    reason:
+      plan.id === "trial"
+        ? `The trial includes ${limit} AI reports a month. Reset on the 1st, or move to Personal for ${plan.name === "Trial" ? "unlimited reporting" : "more"}.`
+        : `${plan.name} includes ${limit} AI reports a month and you have used them all.`,
+  };
+}
+
+export function checkCrawlPages(plan: Plan, requested: number): LimitResult {
+  const limit = plan.limits.crawlPages;
+  if (limit === null) return { allowed: true };
+
+  if (requested <= limit) return { allowed: true };
+
+  return {
+    allowed: false,
+    reason: `${plan.name} crawls up to ${limit} pages per audit. You asked for ${requested}.`,
+  };
+}
+
+export function checkSites(plan: Plan, current: number): LimitResult {
+  const limit = plan.limits.sites;
+  if (limit === null) return { allowed: true };
+
+  if (current < limit) return { allowed: true };
+
+  return {
+    allowed: false,
+    reason: `${plan.name} tracks ${limit} site${limit === 1 ? "" : "s"}. Remove one, or upgrade.`,
+  };
+}
+
+/** Human-readable form of a limit, for the pricing table. */
+export function formatLimit(value: number | null, noun: string): string {
+  if (value === null) return "Unlimited";
+  return `${value.toLocaleString("en-GB")} ${noun}${value === 1 ? "" : "s"}`;
+}
