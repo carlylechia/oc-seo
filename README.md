@@ -217,6 +217,35 @@ npx prisma migrate diff --from-url "$DATABASE_URL" \
   --to-schema-datamodel prisma/schema.prisma --exit-code   # expects: no difference
 ```
 
+### Migrations on merge
+
+`.github/workflows/migrate.yml` runs `prisma migrate deploy` when `main` moves.
+
+**Not** part of `npm run build`, deliberately. Vercel can run several builds
+concurrently for a branch — preview deploys, retried builds — and two
+simultaneous `migrate deploy` calls on one database can deadlock or partially
+apply a migration. A build should be reproducible and side-effect free; a schema
+change should be an explicit, reviewable act.
+
+The workflow:
+
+- **Queues rather than cancels** on a second run (`cancel-in-progress: false`).
+  Cancelling a migration mid-flight leaves a schema change half-applied, which is
+  worse than waiting.
+- **Takes a `pg_dump` backup first** and uploads it as an artifact, so a bad
+  migration is a rollback rather than an incident. Refuses to migrate if the dump
+  comes out empty.
+- **Verifies after applying**, failing if production does not match
+  `schema.prisma`. That catches "edited the schema, merged without writing a
+  migration" — where the migrations apply cleanly and the app then breaks at the
+  first query touching a new column.
+
+Only `DATABASE_URL` is needed.
+
+One detail worth keeping: `pg_dump` rejects Prisma's `?schema=` parameter
+outright, so the workflow strips it before dumping. Production's URL happens not
+to include it; a local or preview one does.
+
 ### Scheduled sync
 
 `.github/workflows/sync.yml` runs `npm run sync:all` nightly at 03:17 UTC. Two
