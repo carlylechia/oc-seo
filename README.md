@@ -66,6 +66,7 @@ DATABASE_URL="postgresql://<your-username>@127.0.0.1:5432/oc_seo?schema=public"
 | `/pricing` | Plans, limits and the comparison table |
 | `/scan` | Free ten-page audit for an email address. The funnel |
 | `/signin`, `/signup` | Self-hosted accounts |
+| `/scan` | Free ten-page audit for an email address. The funnel |
 | `/app` | The dashboard: audit form and your sites |
 | `/sites/[id]` | One site: score, opportunities, competitors, Search Console, strategy report |
 | `/audits/[id]` | A single crawl's findings |
@@ -862,6 +863,46 @@ first thing to add before the form is promoted.
 A test pins each of these, plus the escaping of page-derived text — a finding
 message can contain a page title, and a hostile title would otherwise inject into
 the email.
+
+---
+
+## Content briefs
+
+**Not an article writer, and that is a considered refusal.**
+
+Google's scaled content abuse policy covers "many pages generated for the primary
+purpose of manipulating search rankings and not helping users", applied
+identically to humans and to models. The data is not encouraging about the
+alternative: of 220 sites publicly identified as AI-content customers, **54% lost
+30%+ of peak traffic and 22% lost more than three quarters of it**. Meanwhile
+86.5% of top-ranking pages contain *some* AI content.
+
+AI-written ranks. AI-written **at volume with no editorial pass** collapses.
+"Publishes daily, zero writing" is the exact fingerprint of the collapse.
+
+So this builds a brief instead: a specific page, a specific query, the evidence
+for why it is worth writing, and the observed material already on the site.
+
+### Three signals, ranked by how much they prove
+
+| Signal | Why |
+| --- | --- |
+| `UNDER_PERFORMING` | Impressions already earned, clicks not earned. Demand is **measured** |
+| `COMPETITOR_GAP` | They have a page, you do not. Coverage, not demand |
+| `UNCLAIMED_TOPIC` | Your own copy mentions it, nobody finds it. Weakest |
+
+A competitor having written about something is weak evidence that it is worth
+writing about, so that brief ranks below a measured shortfall and says so.
+
+### The refusal is the feature
+
+With no Search Console data this returns **nothing**, and says why. A brief
+generated from a keyword list alone is a content farm generator with a nicer
+interface.
+
+Every brief carries a `limits` section stating what we do not know — for an
+under-performing page, that we can measure the gap but cannot see into the page to
+explain it.
 
 ---
 

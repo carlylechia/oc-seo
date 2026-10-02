@@ -56,8 +56,8 @@ export default function LandingPage() {
           <p className="hero-lede">{DESCRIPTION}</p>
 
           <div className="hero-actions">
-            <Link href="/app" className="button button-lg">
-              Run a free audit
+            <Link href="/scan" className="button button-lg">
+              Scan a site free
             </Link>
             <Link href="/pricing" className="button button-ghost button-lg">
               See pricing
@@ -65,8 +65,9 @@ export default function LandingPage() {
           </div>
 
           <p className="small muted hero-note">
-            {TRIAL_DAYS} days free. No card. Your client&apos;s Search Console
-            data is never used to train anything.
+            No account needed for the first scan. {TRIAL_DAYS} days free after
+            that, no card. Your client&apos;s Search Console data is never used to
+            train anything.
           </p>
         </div>
       </section>
@@ -116,6 +117,51 @@ export default function LandingPage() {
               clicks it stands to win back, over the hours it costs you. Sort by
               it and the next hour of work is already chosen.
             </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="container">
+          <h2 className="section-heading">What it does</h2>
+          <p className="section-lede">
+            Four things, each built on data we already hold. No paid data provider
+            is required for any of it.
+          </p>
+
+          <div className="feature-grid">
+            <div className="card feature">
+              <h3 className="feature-title">Audits the technical side</h3>
+              <p>
+                40+ checks on every page you allow: titles, canonicals, headings,
+                structured data, indexability, redirects, broken internal links.
+                Each finding carries the value we found and what it should be.
+              </p>
+            </div>
+            <div className="card feature">
+              <h3 className="feature-title">Ranks the fixes by value</h3>
+              <p>
+                Four detectors read your Search Console alongside the crawl and
+                score every issue by clicks recovered per hour of work. A title
+                rewrite that wins 300 clicks outranks a link campaign.
+              </p>
+            </div>
+            <div className="card feature">
+              <h3 className="feature-title">Compares competitors</h3>
+              <p>
+                Add the competitors you know about. We crawl each with the same
+                code and the same rules, so the comparison is genuinely
+                like-for-like — and we tell you where they are ahead too.
+              </p>
+            </div>
+            <div className="card feature">
+              <h3 className="feature-title">Writes content briefs</h3>
+              <p>
+                Not articles — briefs. A specific query, the measured evidence
+                behind it, and what we do not know. You already get impressions
+                for some of these and earn nothing from them.
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -299,6 +345,56 @@ export default function LandingPage() {
           </details>
 
           <details className="faq">
+            <summary className="faq-q">Will it write my blog for me?</summary>
+            <p className="faq-a">
+              No, and that is deliberate. Google penalises content produced at
+              volume to chase rankings rather than readers — of 220 sites publicly
+              using AI content tools, more than half lost a third of their traffic
+              or more. It writes <em>briefs</em> instead: the query, the evidence
+              behind it, and what to cover. The judgement stays with you.
+            </p>
+          </details>
+
+          <details className="faq">
+            <summary className="faq-q">
+              Do you show keyword search volumes?
+            </summary>
+            <p className="faq-a">
+              Only when a volume provider is connected, and then every figure is
+              attributed to its source. Google does not publish volume data for
+              free, so when we have not measured something we say{" "}
+              <em>not measured</em>. We never show a zero for a phrase nobody has
+              bought data on.
+            </p>
+          </details>
+
+          <details className="faq">
+            <summary className="faq-q">
+              Will it tell me who outranks me?
+            </summary>
+            <p className="faq-a">
+              No. That needs search-result data, and Google does not publish it. We
+              compare you against the competitors you name by crawling both with
+              identical rules — which is honest and free. Anyone claiming to know
+              your competitors' rankings from a crawl is guessing.
+            </p>
+          </details>
+
+          <details className="faq">
+            <summary className="faq-q">
+              Do you buy backlinks for me?
+            </summary>
+            <p className="faq-a">
+              No, and we would talk you out of it if we could. Paid links that
+              pass ranking value break Google&apos;s spam policy, and the ones
+              that do comply carry <code className="inline">rel=&quot;sponsored&quot;</code>,
+              which means they pass nothing at all. So we find the outreach that
+              works instead: unlinked mentions, broken links worth fixing, and
+              where competitors are cited and you are not.
+            </p>
+          </details>
+
+          <details className="faq">
             <summary className="faq-q">Is there an API?</summary>
             <p className="faq-a">
               Not yet. The audit and strategy endpoints exist internally and the
@@ -315,8 +411,8 @@ export default function LandingPage() {
           <p className="section-lede">
             Point it at a site. The first audit is free and takes about a minute.
           </p>
-          <Link href="/app" className="button button-lg">
-            Run a free audit
+          <Link href="/scan" className="button button-lg">
+            Scan a site free
           </Link>
         </div>
       </section>

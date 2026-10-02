@@ -22,6 +22,8 @@ import {
 import { StrategyReport } from "./strategy-report";
 import { KeywordPanel } from "./keyword-panel";
 import { CompetitorPanel } from "./competitor-panel";
+import { BriefPanel } from "./brief-panel";
+import { loadContentBriefs } from "@/lib/intel/brief-service";
 import { loadKeywordInsights } from "@/lib/intel/keyword-service";
 
 export const dynamic = "force-dynamic";
@@ -176,13 +178,15 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
   // Trend, staleness and the stored report are independent of the findings, so
   // load them together rather than in sequence. Keywords reads the same crawl
   // and query rows, so it rides along here rather than costing a second round.
-  const [siteTrend, syncHealth, storedReportRow, consent, keywords] = await Promise.all([
-    loadSiteTrend(id),
-    loadSyncHealth(id),
-    loadLatestReport(id),
-    loadConsentState(id),
-    loadKeywordInsights(id),
-  ]);
+  const [siteTrend, syncHealth, storedReportRow, consent, keywords, briefs] =
+    await Promise.all([
+      loadSiteTrend(id),
+      loadSyncHealth(id),
+      loadLatestReport(id),
+      loadConsentState(id),
+      loadKeywordInsights(id),
+      loadContentBriefs(id),
+    ]);
 
   const storedReport = storedReportRow ? parseStoredReport(storedReportRow) : null;
 
@@ -317,6 +321,8 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
       />
 
       <CompetitorPanel siteId={id} />
+
+      <BriefPanel briefs={briefs.briefs} note={briefs.note} />
     </>
   );
 }

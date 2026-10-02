@@ -2323,3 +2323,110 @@ code.inline {
   color: var(--muted);
   margin: 0 0 12px;
 }
+
+/* ---------- content briefs ---------- */
+
+.briefs {
+  margin-top: 44px;
+}
+
+.brief-disclaimer {
+  margin-bottom: 18px;
+  border-color: var(--accent-dim);
+}
+
+.brief-disclaimer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.brief-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.brief {
+  margin: 0;
+}
+
+.brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.brief-reason {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.brief-target {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.brief-why {
+  margin: 0 0 12px;
+}
+
+.brief-angle {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0 0 16px;
+  max-width: 74ch;
+}
+
+.brief-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.brief-detail ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.brief-detail li {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.brief-links {
+  margin: 12px 0 0;
+}
+
+.brief-basis {
+  margin-top: 14px;
+}
+
+.brief-limits {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brief-limits li {
+  font-size: 13px;
+  color: var(--medium);
+}

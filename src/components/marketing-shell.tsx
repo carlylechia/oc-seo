@@ -24,8 +24,8 @@ export function MarketingHeader() {
           ))}
         </nav>
 
-        <Link href="/app" className="button button-sm">
-          Try it free
+        <Link href="/scan" className="button button-sm">
+          Free site scan
         </Link>
       </div>
     </header>
