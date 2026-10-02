@@ -64,10 +64,13 @@ DATABASE_URL="postgresql://<your-username>@127.0.0.1:5432/oc_seo?schema=public"
 | --- | --- |
 | `/` | Marketing landing page |
 | `/pricing` | Plans, limits and the comparison table |
+| `/scan` | Free ten-page audit for an email address. The funnel |
+| `/signin`, `/signup` | Self-hosted accounts |
 | `/app` | The dashboard: audit form and your sites |
 | `/sites/[id]` | One site: score, opportunities, Search Console, strategy report |
 | `/audits/[id]` | A single crawl's findings |
 | `/legal/terms`, `/legal/privacy` | Served as pages, not markdown |
+| `/scan/[id]` | Tokenised public report for someone not signed in |
 | `/robots.txt`, `/sitemap.xml` | Generated from the public route list |
 
 The marketing and app pages live in separate route groups
@@ -766,139 +769,98 @@ still render — the analysis layer never depended on the model.
 
 ---
 
-# Part 5 — commercial model
+# Part 7 — accounts, ownership and the free scan
 
-## Plans
+## The tenancy boundary
 
-Defined once in `src/lib/pricing.ts`. That file is the source of truth: the
-pricing page renders from it, the FAQ renders from it, and the enforcement
-checks are derived from the same limits, so the table and the code cannot drift
-apart.
+`Site.ownerId` is the load-bearing change. Until it existed, `loadAllSites`
+returned every site in the database to anyone who loaded the page — correct for a
+single operator, and a data leak the moment a second customer appeared, because it
+exposed one agency's clients' Search Console queries and audit history.
 
-| | Trial | Personal | Agency |
-| --- | --- | --- | --- |
-| Price | £0 | £12/mo | £29/mo |
-| Sites | 1 | 3 | Unlimited |
-| Pages per crawl | 100 | 500 | 2,000 |
-| Syncs per day | 1 | 4 | 24 |
-| Connected properties | 1 | 3 | Unlimited |
-| AI reports / month | 2 | 30 | Unlimited |
-| Seats | 1 | 1 | 1 |
+The rule now enforced throughout: **a site id alone is never sufficient authority
+to read a site.** `loadAllSites`, `loadSiteOverview` and the audit route are all
+scoped by owner.
 
-Crawl size is capped on every tier, including Agency, which is unlimited in
-*sites* but not in pages per crawl. A crawl is real load on a third party's web
-server, and an uncapped plan makes the tool cheap to point at a very large site
-and expensive to serve.
+`loadSiteOverview` returns `null` for both "no such site" and "not yours" — the
+same answer on purpose, because distinguishing them is a free enumeration oracle
+for site ids.
 
-## Enforcement
+`Site.ownerId` is nullable, and that is deliberate. The migration cannot know who
+should own rows that already exist, and assigning an owner by guess would be
+worse than leaving them visibly unowned: a guessed owner then reads as a real
+boundary, and a trusted-but-wrong boundary is a data leak. Unowned sites are
+operator-visible and claimable.
 
-`checkSites`, `checkCrawlPages` and `checkAiReports` return
-`{ allowed, reason }` rather than a boolean, because "upgrade" is only actionable
-if the caller can say *which* limit was hit. The UI already has a pattern for
-explaining a refusal, so it gets a sentence rather than a boolean.
+### Sign-in
 
-## What is not built yet
+Self-hosted (Better Auth), in our own Postgres. A managed provider would be less
+code but would put a vendor between an agency's tool and its clients' commercial
+search data, and would add a per-user fee to a product priced for small
+businesses.
 
-**There is no authentication and no payment processor.** A plan is currently
-something the *operator* applies, not something a visitor can buy.
+Sessions are server-side rows, not signed JWTs, so a session can be revoked.
+When an agency loses a client, "log that account out everywhere, today" has to
+work.
 
-This is a deliberate line rather than an oversight. A card form that silently
-does nothing is worse than no card form: it takes a customer's money-shaped
-detail and produces a support ticket about it. The trial runs in full and the
-limits are real, but there is no checkout to complete and no card details
-collected. The pricing page says so on it rather than hiding it in a footnote.
+Passwords are 12 characters minimum.
 
-To take money, in order:
+New environment variables:
 
-1. **Auth.** No `User` model exists and `Site` has no owner column. Sessions,
-   password reset, and per-user site scoping are the real work here — the
-   dashboard currently shows every site in the database to anyone who loads it.
-   That is correct for a single-operator tool and wrong the moment there are two
-   customers.
-2. **An `ownerId` on `Site`**, so a query can be scoped to a session. Every
-   `loadAllSites` call site needs it.
-3. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
-   and the customer portal for cancellation. `pricing.ts` already carries the
-   plan ids this needs.
-4. **Limit enforcement at the call sites** — `createStrategyReport` for reports,
-   the audit endpoint for crawl pages, `loadAllSites` for the site count.
-
-Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
-fix the data leak; the scoping is the load-bearing part.
-
----
-
-# Part 6 — keyword opportunities
-
-Tiers 1 and 2 of the keyword plan. Both are free and need no new dependency.
-
-## Why this exists when backlinks do not
-
-Backlinks were a flat no because the data only exists inside Google's ranking
-systems. Keywords are different: what people type is observable, and Google
-publishes some of it. So this is a coverage problem, not a scraping problem.
-
-What this cannot produce is **absolute monthly volume**. Google exposes no
-keyword-volume API that does not sit behind an active Ads account, and the paid
-providers charge $50+/month for the privilege. Rather than invent a number,
-`estimatedMonthlyClicks` is `null` whenever there is no Search Console impression
-to reason from — null rather than zero, because null reads as "unknown" and zero
-reads as "worthless".
-
-## Tier 1 — what the site is about
-
-Reads the crawl. Titles, meta descriptions and JSON-LD types are already
-extracted and stored, so topic extraction costs nothing extra to compute.
-
-Candidates are labelled `CRAWL` and shown with **no numbers at all** — no
-impressions, no position, no estimate — because there are none. They are called
-hypotheses in the UI. A tool that cannot distinguish a measured query from a
-guessed one gets a client to write six months of content for nothing.
-
-## Tier 2 — what Google already shows us
-
-Mines the site's own Search Console rows. This is first-party and measured,
-which makes it higher quality than anything a third-party database offers,
-because it is not modelled.
-
-The action is decided by **position first**, because position determines what
-kind of work fixes it:
-
-| Action | Condition | The fix |
-| --- | --- | --- |
-| `HELD_QUERY` | Top 5, zero clicks | Rewrite title and description |
-| `PUSH_TO_PAGE_1` | Positions 6–20 | Strengthen the matching section |
-| `WIN_CLICKS_BACK` | Top 5, far under expected CTR | Answer directly, snippet-shaped |
-| `NEW_CONTENT` | No Search Console data at all | A content decision, not an optimisation |
-| `HOLD` | Ranking and earning | Nothing |
-
-## Two bugs that only real data found
-
-Both shipped past a passing test suite and were caught by running the engine
-against a real Search Console export. Both are now pinned by tests.
-
-**Position was ignored when choosing the action.** A query at position 11 with 2
-clicks out of 890 impressions was labelled `WIN_CLICKS_BACK` — advice to
-"restructure for a featured snippet" for a page sitting on page two. A snippet
-cannot be won from position 11, so the advice cannot work. Position now decides
-the action, and CTR only decides between actions available at that position.
-
-**An absolute CTR-shortfall floor was unusable past position 5.** The existing
-CTR-deficit detector requires a 2-percentage-point shortfall, which is correct
-in the top 5 where expected CTR is 6%+. Keywords are assessed out to position 20,
-where expected CTR is about 0.5% — so a 2-point floor is unsatisfiable and every
-low-position query read as "healthy". The keyword engine uses a relative test
-only, and the comment explains why the two detectors differ.
-
-## Running it
-
-```bash
-npx tsx scripts/keyword-check.ts <siteId>
+```
+BETTER_AUTH_SECRET      openssl rand -base64 32
+BETTER_AUTH_URL         https://your-domain
 ```
 
-Prints the ranked output with the arithmetic, rather than a pass/fail. A ranking
-engine can be subtly wrong and still "work" — it just quietly recommends the
-wrong page.
+`BETTER_AUTH_SECRET` must be identical in every environment. Changing it signs
+everyone out.
+
+## The free scan
+
+`/scan` — a URL and an email address, in exchange for a real ten-page audit.
+
+This is the conversion mechanism. The competitor gates an email behind a Stripe
+checkout, so nobody sees anything before paying; giving a genuine audit away
+first is both better-converting and the honest version of the same funnel.
+
+### Honest degradation
+
+With no `RESEND_API_KEY` the scan still runs, still returns a working report
+link, and says plainly that the email could not be sent. Collecting an address
+and then silently not using it is the pattern this feature exists to beat.
+
+The lead row is written **before** the email is attempted, so a provider failure
+cannot lose the record.
+
+### Consent
+
+`marketingOptIn` is a separate unchecked box, distinct from the transactional
+permission to receive the report they asked for. One pre-ticked box covering both
+is the pattern that draws regulatory attention and wrecks deliverability.
+
+### Hardened, because it is unauthenticated
+
+The most exposed route in the app. The target goes through the crawler's SSRF
+guards — verified against a running server for `127.0.0.1`, `localhost`,
+`169.254.169.254` and RFC1918 ranges, all rejected.
+
+**Rate limiting is not implemented.** It needs a shared store; an in-memory limit
+is useless here because every serverless invocation gets a fresh one. This is the
+first thing to add before the form is promoted.
+
+### Wording rules for the report email
+
+- **No fake urgency.** "Your site will lose traffic" is false and lands in spam.
+- **No soft unsubscribe.** Transactional mail they requested; a fake one trains
+  people to distrust the sender.
+- **States the ceiling.** Verifiable from page source; not a ranking promise;
+  says nothing about backlinks.
+
+A test pins each of these, plus the escaping of page-derived text — a finding
+message can contain a page title, and a hostile title would otherwise inject into
+the email.
+
+---
 
 ## Known limitations
 
@@ -906,6 +868,15 @@ wrong page.
 - SERP scraping of "People Also Ask" is not attempted. It needs residential
   proxies to work reliably, which costs real money and adds a fragile
   dependency. Tier 3 autocomplete covers the same intent for free.
+- **The free scan is not rate limited.** It needs a shared store — an in-memory
+  limit is useless because every serverless invocation gets a fresh one. First
+  thing to add before promoting `/scan`.
+- **Email is not configured in production.** `RESEND_API_KEY` and `EMAIL_FROM` are
+  unset, so scans return a working report link and say plainly that no email was
+  sent. That is the intended degradation, not a bug.
+- Email verification is off (`requireEmailVerification: false`) because no SMTP
+  provider is configured. Turn it on in production — an unverified address cannot
+  receive the transactional mail the product sends.
 - Tier 3 is uncached, so an expansion refetches each time. It is gated behind an
   operator flag precisely because it is not cheap; a durable cache in
   `SuggestionCache` is the change to make before enabling it broadly. Google Keyword Planner needs
