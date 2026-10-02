@@ -23,6 +23,20 @@ model Site {
 
   crawlRuns   CrawlRun[]
   targets     TargetKeyword[]
+
+  /// The account this site belongs to. Null means unowned.
+  ///
+  /// Nullable rather than required so the migration never has to invent an owner
+  /// for rows that already exist. An owner assigned by a guess would be worse
+  /// than an obviously-unowned row, because the guess would then be trusted as a
+  /// real tenancy boundary — and for a tool that reads clients' commercial
+  /// Search Console data, a trusted-but-wrong boundary is a data leak.
+  ///
+  /// Scoped in `loadAllSites`, `loadSiteOverview` and every route handler. A site
+  /// id alone is never sufficient authority to read a site.
+  ownerId String?
+  owner   User?   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
   /// How this site's Search Console data is reached, if at all.
   propertyAccess PropertyAccess?
   /// Named `queryRows` because Prisma derives the delegate name from the model
@@ -50,6 +64,11 @@ model Site {
   /// Distinct from an error: nothing went wrong, but the user should know why
   /// the numbers are empty rather than assume the tool is broken.
   syncNote        String?
+
+  /// Every site read is scoped by owner, so this index is on the hot path of
+  /// the dashboard. Without it a signed-in user's list is a sequential scan
+  /// across every other customer's sites.
+  @@index([ownerId])
 }
 
 /// A verified Google account whose Search Console access we hold.
@@ -355,4 +374,140 @@ model TargetKeyword {
 
   @@unique([siteId, phrase])
   @@index([siteId])
+}
+// ---------------------------------------------------------------------------
+// Identity
+//
+// Sign-in is self-hosted: accounts live in this database, not a third party's.
+// That is a deliberate trade. A managed provider (Clerk, Auth0) is less code,
+// but it puts an external vendor between an agency's tool and its clients'
+// commercial search data, and adds a per-user fee to a product priced for
+// small businesses.
+//
+// The four models below are the shape Better Auth expects. They are written out
+// rather than generated because a migration that a CLI produces silently is a
+// migration nobody has read — which is how `1_google_accounts` shipped three
+// faults to production.
+// ---------------------------------------------------------------------------
+
+/// An account. One person, or one agency tenant.
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Commercial plan. Null in the database but defaulted to "trial" on read, so
+  /// an account created before pricing existed still resolves to a real plan
+  /// rather than throwing on a lookup.
+  plan String @default("trial")
+
+  /// When the trial ends. Null on a paid plan, which is how "expired trial" is
+  /// told apart from "never had one".
+  trialEndsAt DateTime?
+
+  /// Set when the account is operated by us rather than a paying customer.
+  /// The operator sees unowned sites and can claim them.
+  isOperator Boolean @default(false)
+
+  /// Opt-in to product email. Separate from account email, because a transactional
+  /// receipt and a marketing list are different consents under GDPR.
+  marketingOptIn Boolean @default(false)
+
+  sites     Site[]
+  sessions  Session[]
+  accounts  Account[]
+  leads     Lead[]
+
+  @@index([plan])
+}
+
+/// A login session.
+///
+/// Sessions are server-side rows rather than signed JWTs in a cookie: revoking
+/// one has to be possible. An agency's client leaving a retainer is exactly the
+/// case where "please log that user out everywhere, today" has to work.
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ipAddress String?
+  userAgent String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// An OAuth provider link, or a password credential.
+///
+/// The Google entry is not for sign-in convenience — it is so that connecting
+/// Search Console can reuse an existing login rather than asking a returning user
+/// to sign in twice.
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+/// A pending email-verification token or password-reset token.
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+/// Someone who gave us an email address for a free scan.
+///
+/// Separate from `User` on purpose: a lead has not signed up, has no password,
+/// and must never become a half-created account that later gets mistaken for a
+/// customer. `marketingOptIn` is false by default and cannot be set by a
+/// request body that does not say so explicitly.
+model Lead {
+  id        String   @id @default(cuid())
+  email     String
+  /// The site they asked to scan.
+  siteUrl   String
+  /// Links the lead to the crawl we ran for them, when there is one.
+  crawlRunId String?
+  createdAt DateTime @default(now())
+
+  /// True when they asked to hear from us, as opposed to just receiving a report.
+  marketingOptIn Boolean @default(false)
+
+  ownerId String?
+  owner   User?   @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([email])
+  @@index([createdAt])
 }

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuditRequestSchema } from "@/lib/audit/input";
 import { runAndSaveAudit } from "@/lib/audit/service";
+import { getSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
 
 /**
  * Audits are long-running, so this route must never be cached.
@@ -15,6 +17,16 @@ const BodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  // Authenticated. This route creates a `Site`, and an unauthenticated caller
+  // creating rows is how the database filled up with other people's sites.
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "Sign in to run an audit." },
+      { status: 401 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -50,6 +62,38 @@ export async function POST(request: Request) {
 
   try {
     const { crawlRunId, siteId, origin } = await runAndSaveAudit(validated.data);
+
+    // Attach the site to the caller. A site created by an anonymous request
+    // would be unowned and visible only to the operator, so the user who asked
+    // for the audit could never see the result.
+    //
+    // `updateMany` with both conditions rather than `update`, so a site that
+    // already belongs to someone else is left alone. `Site.origin` is globally
+    // unique, so two users auditing the same domain share one row — this is
+    // where that collision surfaces, and overwriting the owner would hand one
+    // customer another's audit history.
+    const claimed = await prisma.site.updateMany({
+      where: { id: siteId, OR: [{ ownerId: null }, { ownerId: session.user.id }] },
+      data: { ownerId: session.user.id },
+    });
+
+    if (claimed.count === 0) {
+      const existing = await prisma.site.findUnique({
+        where: { id: siteId },
+        select: { ownerId: true },
+      });
+      if (existing?.ownerId && existing.ownerId !== session.user.id) {
+        return NextResponse.json(
+          {
+            error:
+              "That site is already registered to another account. Each account " +
+              "audits its own sites.",
+          },
+          { status: 409 },
+        );
+      }
+    }
+
     return NextResponse.json({ crawlRunId, siteId, origin }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Audit failed";

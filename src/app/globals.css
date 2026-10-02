@@ -2005,3 +2005,87 @@ code.inline {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+/* ---------- auth ---------- */
+
+.auth-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+
+.auth-logo {
+  margin-bottom: 26px;
+  text-decoration: none;
+}
+
+.auth-logo:hover {
+  text-decoration: none;
+}
+
+.auth-inner {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 32px 30px;
+}
+
+.auth-title {
+  font-size: 25px;
+  letter-spacing: -0.025em;
+  margin: 0 0 8px;
+}
+
+.auth-sub {
+  margin: 0 0 24px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field input {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.field input:focus {
+  outline: 2px solid var(--accent-dim);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+.field-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.auth-switch {
+  margin: 20px 0 0;
+  text-align: center;
+}
