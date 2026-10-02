@@ -133,6 +133,19 @@ export const KeywordOpportunitySchema = z.object({
   position: z.number().nullable().default(null),
   /** Clicks per month recoverable. Null when we cannot estimate it. */
   estimatedMonthlyClicks: z.number().nullable().default(null),
+
+  /**
+   * Measured monthly searches, when a paid provider has supplied one.
+   *
+   * Null is the normal case and is not a gap in the product — it means nobody has
+   * paid for a volume database yet.
+   */
+  volume: z.number().int().nonnegative().nullable().default(null),
+  /** 0-100 paid competition. Null when unmeasured. */
+  competition: z.number().min(0).max(100).nullable().default(null),
+  /** Which provider supplied the figures above. Null when unmeasured. */
+  volumeProvider: z.string().nullable().default(null),
+
   /** The arithmetic, in words. Never a black box. */
   basis: z.string(),
 });
@@ -495,13 +508,63 @@ function isMaterialShortfall(position: number, clicks: number, impressions: numb
   return actualCtr < expected * 0.7;
 }
 
+/**
+ * Volume fields for one candidate.
+ *
+ * Spread into the object literal rather than assigned, so a candidate with no
+ * measurement gets explicit nulls and the shape stays identical either way. That
+ * keeps "unmeasured" representable in the output type rather than absent from it,
+ * which is what stops it being rendered as zero somewhere downstream.
+ */
+function volumeFields(
+  entry: KeywordVolumeInput | undefined,
+): Pick<
+  KeywordOpportunity,
+  "volume" | "competition" | "volumeProvider"
+> {
+  if (!entry) {
+    return { volume: null, competition: null, volumeProvider: null };
+  }
+  return {
+    volume: entry.volume,
+    competition: entry.competition,
+    volumeProvider: entry.provider,
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /* The engine                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * A measured keyword figure, from a paid provider.
+ *
+ * Never synthesised. `volume` of null means the provider has no number for this
+ * phrase, and the UI renders that as unknown rather than as zero — the same
+ * distinction the rest of this engine is built on.
+ */
+export interface KeywordVolumeInput {
+  phrase: string;
+  /** Average monthly searches. Null when unmeasured. */
+  volume: number | null;
+  /** 0-100 paid competition. Null when unmeasured. */
+  competition: number | null;
+  /** Attributable to a named provider, so a figure is never anonymous. */
+  provider: string;
+}
+
 export interface KeywordInput {
   pages: PageTopic[];
   rows: KeywordRow[];
+
+  /**
+   * Measured volume and competition, keyed by lowercased phrase.
+   *
+   * Optional in the strongest sense: with no provider configured this is an empty
+   * map and every candidate simply shows no volume. Nothing about the ranking
+   * changes, because volume was never an input to the score.
+   */
+  volumes?: Map<string, KeywordVolumeInput>;
   /**
    * Pages that earn at least one impression in Search Console.
    *
@@ -537,7 +600,15 @@ export interface KeywordInput {
  * measure.
  */
 export function findKeywordOpportunities(input: KeywordInput): KeywordOpportunity[] {
-  const { pages, rows, suggested = [], pagesWithImpressions = [] } = input;
+  const { pages, rows, suggested = [], pagesWithImpressions = [], volumes } = input;
+
+  // Keyed on the same normalisation the rest of the engine uses, so a volume
+  // fetched for "Dental Implants " matches a candidate phrase of "dental
+  // implants" rather than silently failing to attach.
+  const measured = new Map<string, KeywordVolumeInput>();
+  for (const [phrase, entry] of volumes ?? []) {
+    measured.set(normalisePhrase(phrase), entry);
+  }
 
   const validatedRows = rows.map((row) => KeywordRowSchema.parse(row));
   const observed = collapseQueries(validatedRows);
@@ -620,6 +691,7 @@ export function findKeywordOpportunities(input: KeywordInput): KeywordOpportunit
       clicks: data.clicks,
       position: Number(data.position.toFixed(1)),
       estimatedMonthlyClicks: uplift,
+      ...volumeFields(measured.get(phrase)),
       basis:
         `${data.impressions.toLocaleString("en-GB")} impressions at average position ` +
         `${data.position.toFixed(1)} → expected CTR about ${(expected * 100).toFixed(1)}%, ` +
@@ -674,6 +746,7 @@ export function findKeywordOpportunities(input: KeywordInput): KeywordOpportunit
       // Null, not zero. We genuinely do not know, and a zero here would read as
       // "worthless" rather than "unknown".
       estimatedMonthlyClicks: null,
+      ...volumeFields(measured.get(phrase)),
       basis:
         `Derived from crawl: appears in the title or headings of ${pageCount} page(s). ` +
         `No Search Console impressions recorded for this phrase, so no traffic can be estimated. ` +
@@ -714,6 +787,7 @@ export function findKeywordOpportunities(input: KeywordInput): KeywordOpportunit
       clicks: 0,
       position: null,
       estimatedMonthlyClicks: null,
+      ...volumeFields(measured.get(cleaned)),
       basis:
         `Google autocomplete suggestion for the seed “${seed}”. No Search Console impressions, ` +
         `so no traffic can be estimated. Ordering within autocomplete reflects Google's own ` +

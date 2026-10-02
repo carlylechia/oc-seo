@@ -2309,3 +2309,17 @@ code.inline {
   margin: 4px 0 0;
   max-width: 72ch;
 }
+
+/* Volume figures span the full grid so the row above keeps its four columns. */
+.keyword-stat-wide {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 2px;
+}
+
+.keyword-volume-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
