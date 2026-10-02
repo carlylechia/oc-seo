@@ -1,0 +1,161 @@
+import Link from "next/link";
+import type { KeywordOpportunity } from "@/lib/intel/keywords";
+
+/**
+ * Keyword opportunities panel.
+ *
+ * Two visual treatments, because the two sources are not equally trustworthy and
+ * presenting them identically would misrepresent that:
+ *
+ * - `GSC` entries carry measurements and show positions and impressions.
+ * - `CRAWL` entries are hypotheses read from the site's own copy. They show no
+ *   numbers at all, because there are none — a dash where a measurement would
+ *   go is more honest than a blank or a zero.
+ */
+
+const ACTION_LABEL: Record<KeywordOpportunity["action"], string> = {
+  HELD_QUERY: "Held query",
+  PUSH_TO_PAGE_1: "Almost there",
+  WIN_CLICKS_BACK: "Winning clicks back",
+  NEW_CONTENT: "No data — decide",
+  HOLD: "Healthy",
+};
+
+const ACTION_TONE: Record<KeywordOpportunity["action"], string> = {
+  HELD_QUERY: "tone-warn",
+  PUSH_TO_PAGE_1: "tone-bad",
+  WIN_CLICKS_BACK: "tone-warn",
+  NEW_CONTENT: "muted",
+  HOLD: "tone-good",
+};
+
+const ACTION_EXPLAINER: Record<KeywordOpportunity["action"], string> = {
+  HELD_QUERY: "Ranks on page 1, earns no clicks. A title and description problem.",
+  PUSH_TO_PAGE_1: "Positions 6–20. Close enough that a focused push gets it onto page 1.",
+  WIN_CLICKS_BACK: "Clicks, but far fewer than its position should produce.",
+  NEW_CONTENT: "From your own copy, not from Search Console. A hypothesis, not a measurement.",
+  HOLD: "Ranking and earning its clicks. Nothing to fix.",
+};
+
+export function KeywordPanel({
+  siteId,
+  opportunities,
+  note,
+  meta,
+}: {
+  siteId: string;
+  opportunities: KeywordOpportunity[];
+  note: string | null;
+  meta: { pagesConsidered: number; queriesConsidered: number; rowsUsed: number };
+}) {
+  return (
+    <section className="keywords" id="keywords">
+      <h3 className="section-title">Keywords</h3>
+
+      {note ? (
+        <div className="card">
+          <p className="muted">{note}</p>
+        </div>
+      ) : (
+        <p className="muted small section-note">
+          Ranked the same way as everything else: by clicks recoverable per hour
+          of work.{" "}
+          {meta.queriesConsidered > 0
+            ? `${meta.queriesConsidered.toLocaleString("en-GB")} queries from Search Console across ${meta.pagesConsidered.toLocaleString("en-GB")} crawled pages.`
+            : `${meta.pagesConsidered.toLocaleString("en-GB")} crawled pages.`}{" "}
+          There is no search-volume database behind this — Google does not publish
+          one for free — so no monthly volume is shown.
+        </p>
+      )}
+
+      {opportunities.length === 0 ? null : (
+        <div className="keyword-list">
+          {opportunities.map((keyword) => (
+            <article key={`${keyword.source}-${keyword.phrase}`} className="card keyword">
+              <header className="keyword-head">
+                <div>
+                  <h4 className="keyword-phrase">{keyword.phrase}</h4>
+                  <span className={`keyword-action ${ACTION_TONE[keyword.action]}`}>
+                    {ACTION_LABEL[keyword.action]}
+                  </span>
+                </div>
+                <span className="keyword-score mono">{Math.round(keyword.score)}</span>
+              </header>
+
+              <p className="keyword-rationale">{keyword.rationale}</p>
+
+              <dl className="keyword-stats">
+                {keyword.source === "GSC" ? (
+                  <>
+                    <div>
+                      <dt>Impressions</dt>
+                      <dd>{keyword.impressions.toLocaleString("en-GB")}</dd>
+                    </div>
+                    <div>
+                      <dt>Clicks</dt>
+                      <dd>{keyword.clicks.toLocaleString("en-GB")}</dd>
+                    </div>
+                    <div>
+                      <dt>Position</dt>
+                      <dd>{keyword.position?.toFixed(1) ?? "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Recoverable</dt>
+                      <dd>
+                        {keyword.estimatedMonthlyClicks === null
+                          ? "—"
+                          : `${keyword.estimatedMonthlyClicks.toLocaleString("en-GB")}/mo`}
+                      </dd>
+                    </div>
+                  </>
+                ) : (
+                  <p className="keyword-no-data">
+                    No measurements. This phrase does not appear in your Search
+                    Console data, so there is nothing to rank it against.
+                  </p>
+                )}
+              </dl>
+
+              <p className="keyword-do">
+                <strong>Do this:</strong> {keyword.action_}
+              </p>
+
+              <details className="keyword-basis">
+                <summary>How this was calculated</summary>
+                <p>{keyword.basis}</p>
+                <p className="small muted">
+                  {ACTION_EXPLAINER[keyword.action]}
+                </p>
+              </details>
+
+              {keyword.pages.length > 0 ? (
+                <p className="small muted keyword-pages">
+                  {keyword.pages.length === 1 ? "Page:" : "Pages:"}{" "}
+                  {keyword.pages.slice(0, 3).map((page, index) => (
+                    <span key={page}>
+                      {index > 0 ? ", " : ""}
+                      {/* The engine returns URLs rather than site ids because it
+                          is a pure function over crawl data. Every link on this
+                          panel points at the site it is rendered inside. */}
+                      <Link href={`/sites/${siteId}`}>{pageLabel(page)}</Link>
+                    </span>
+                  ))}
+                  {keyword.pages.length > 3 ? ` +${keyword.pages.length - 3} more` : null}
+                </p>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Keep the path readable without dumping a full URL into the link text. */
+function pageLabel(url: string): string {
+  try {
+    return new URL(url).pathname.replace(/\/$/, "") || "/";
+  } catch {
+    return url;
+  }
+}

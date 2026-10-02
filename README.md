@@ -561,9 +561,95 @@ To take money, in order:
 Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
 fix the data leak; the scoping is the load-bearing part.
 
+---
+
+# Part 6 — keyword opportunities
+
+Tiers 1 and 2 of the keyword plan. Both are free and need no new dependency.
+
+## Why this exists when backlinks do not
+
+Backlinks were a flat no because the data only exists inside Google's ranking
+systems. Keywords are different: what people type is observable, and Google
+publishes some of it. So this is a coverage problem, not a scraping problem.
+
+What this cannot produce is **absolute monthly volume**. Google exposes no
+keyword-volume API that does not sit behind an active Ads account, and the paid
+providers charge $50+/month for the privilege. Rather than invent a number,
+`estimatedMonthlyClicks` is `null` whenever there is no Search Console impression
+to reason from — null rather than zero, because null reads as "unknown" and zero
+reads as "worthless".
+
+## Tier 1 — what the site is about
+
+Reads the crawl. Titles, meta descriptions and JSON-LD types are already
+extracted and stored, so topic extraction costs nothing extra to compute.
+
+Candidates are labelled `CRAWL` and shown with **no numbers at all** — no
+impressions, no position, no estimate — because there are none. They are called
+hypotheses in the UI. A tool that cannot distinguish a measured query from a
+guessed one gets a client to write six months of content for nothing.
+
+## Tier 2 — what Google already shows us
+
+Mines the site's own Search Console rows. This is first-party and measured,
+which makes it higher quality than anything a third-party database offers,
+because it is not modelled.
+
+The action is decided by **position first**, because position determines what
+kind of work fixes it:
+
+| Action | Condition | The fix |
+| --- | --- | --- |
+| `HELD_QUERY` | Top 5, zero clicks | Rewrite title and description |
+| `PUSH_TO_PAGE_1` | Positions 6–20 | Strengthen the matching section |
+| `WIN_CLICKS_BACK` | Top 5, far under expected CTR | Answer directly, snippet-shaped |
+| `NEW_CONTENT` | No Search Console data at all | A content decision, not an optimisation |
+| `HOLD` | Ranking and earning | Nothing |
+
+## Two bugs that only real data found
+
+Both shipped past a passing test suite and were caught by running the engine
+against a real Search Console export. Both are now pinned by tests.
+
+**Position was ignored when choosing the action.** A query at position 11 with 2
+clicks out of 890 impressions was labelled `WIN_CLICKS_BACK` — advice to
+"restructure for a featured snippet" for a page sitting on page two. A snippet
+cannot be won from position 11, so the advice cannot work. Position now decides
+the action, and CTR only decides between actions available at that position.
+
+**An absolute CTR-shortfall floor was unusable past position 5.** The existing
+CTR-deficit detector requires a 2-percentage-point shortfall, which is correct
+in the top 5 where expected CTR is 6%+. Keywords are assessed out to position 20,
+where expected CTR is about 0.5% — so a 2-point floor is unsatisfiable and every
+low-position query read as "healthy". The keyword engine uses a relative test
+only, and the comment explains why the two detectors differ.
+
+## Running it
+
+```bash
+npx tsx scripts/keyword-check.ts <siteId>
+```
+
+Prints the ranked output with the arithmetic, rather than a pass/fail. A ranking
+engine can be subtly wrong and still "work" — it just quietly recommends the
+wrong page.
+
 ## Known limitations
 
-- Keyword volume and difficulty are not included. Google Keyword Planner needs
+- **Headings and JSON-LD types are not persisted.** `PageFacts` extracts them at
+  crawl time but `Page` stores only title, description and word count, so tier 1
+  topic extraction is working from two signals rather than four. Storing the
+  headings array on `Page` is the single highest-value improvement to this
+  engine and needs a migration.
+- No absolute search volume. See above.
+- Tier 3 (autocomplete expansion) is not built. It is free and would improve
+  coverage of long-tail phrases, but it relies on an undocumented Google
+  endpoint that its ToS prohibits automating, so it belongs behind a flag and a
+  cache rather than in the default path.
+- SERP scraping of "People Also Ask" is not attempted. It needs residential
+  proxies to work reliably, which costs real money and adds a fragile
+  dependency. Google Keyword Planner needs
   an active Ads account; the paid alternatives start around $50. We do not
   invent these numbers — the `TargetKeyword` model leaves them null.
 - Search Console data is now pulled automatically over OAuth (see Part 2). A
@@ -590,6 +676,9 @@ found during development:
 - a stored report that does not parse is dropped, not rendered half-broken
 - no limit may loosen going up a tier, and one may not be advertised as
   unlimited when the code caps it
+- a keyword's action is decided by position, never by click count alone
+- a crawl-derived keyword shows no measurements and returns null, not zero, for
+  unknown traffic
 
 ### A note on what "tested" means
 

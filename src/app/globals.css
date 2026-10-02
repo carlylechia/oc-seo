@@ -1867,3 +1867,124 @@ code.inline {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
 }
+
+/* ---------- keywords panel ---------- */
+
+.keyword-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.keyword {
+  margin: 0;
+}
+
+.keyword-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.keyword-phrase {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 7px;
+  letter-spacing: -0.01em;
+  /* Long-tail phrases must wrap rather than stretch the card. */
+  overflow-wrap: anywhere;
+}
+
+.keyword-action {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.keyword-score {
+  flex: 0 0 auto;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.keyword-rationale {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 14px;
+  max-width: 74ch;
+}
+
+.keyword-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+
+.keyword-stats dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.keyword-stats dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Replaces the stat grid when there is nothing measured. Says so in words,
+   because an empty cell beside four labelled ones reads as broken. */
+.keyword-no-data {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.keyword-do {
+  font-size: 14px;
+  margin: 0 0 12px;
+  max-width: 74ch;
+}
+
+.keyword-basis {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.keyword-basis summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.keyword-basis p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 0;
+  max-width: 80ch;
+}
+
+.keyword-pages {
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .keyword-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
