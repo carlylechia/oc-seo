@@ -46,8 +46,16 @@ export const PageTopicSchema = z.object({
   url: z.string().url(),
   title: z.string().nullable(),
   metaDescription: z.string().nullable(),
-  /** Heading text, in document order. h1 first when present. */
-  headings: z.array(z.string()).default([]),
+  /**
+   * Heading outline in document order.
+   *
+   * The level is kept rather than flattened to text, because it *is* the signal:
+   * an h2 is a section subject and an h4 is often a caption or a sentence that
+   * a template dumped into the wrong tag. Weighting by array index instead —
+   * which is what discarding the level forces — treats the tenth heading the
+   * same as the first, and pulls whole prose fragments into the keyword list.
+   */
+  headings: z.array(z.object({ level: z.number().int().min(1).max(6), text: z.string() })).default([]),
   /** @type values from JSON-LD, e.g. "Service", "FAQPage", "Article". */
   structuredTypes: z.array(z.string()).default([]),
   wordCount: z.number().int().nonnegative().default(0),
@@ -77,10 +85,12 @@ export type KeywordRow = z.infer<typeof KeywordRowSchema>;
  * is a tool that gets a client to write six months of content for nothing.
  */
 export const KeywordSourceSchema = z.enum([
-  /** Observed in our own Search Console data. */
+  /** Observed in our own Search Console data. Measured. */
   "GSC",
-  /** Derived from crawled titles, headings and structured data. */
+  /** Derived from crawled titles, headings and structured data. Inferred. */
   "CRAWL",
+  /** A string Google's autocomplete offered for one of our topics. Suggested. */
+  "SUGGEST",
 ]);
 export type KeywordSource = z.infer<typeof KeywordSourceSchema>;
 
@@ -204,9 +214,58 @@ const DISQUALIFYING_TOKENS = new Set([
  */
 const TITLE_SEPARATORS = /\s*[|·•–—:]\s*/;
 
+/**
+ * How much a heading's level says about the page's subject.
+ *
+ * An h1 restates the title, so it is not independent evidence. An h2 is the
+ * strongest signal here. h3 is usually a genuine subsection. h4 and below are
+ * where templates put captions, legal microcopy and, on badly-built pages,
+ * whole sentences.
+ */
+const HEADING_WEIGHT: Record<number, number> = {
+  1: 0.9,
+  2: 1.0,
+};
+
+/**
+ * Deepest heading treated as a topic.
+ *
+ * h1 and h2 are how a page states its subject. h3 and below are where a
+ * template puts its persuasion, and treating those as keywords produces a list
+ * that reads as noise.
+ */
+const TOPIC_HEADING_DEPTH = 2;
+
+/**
+ * Longest heading accepted as a topic, in words.
+ *
+ * A heading that reads as a sentence is not a topic. Real examples pulled from
+ * live crawls of this site: "mostly rely walk-ins referrals phone" and
+ * "business online but growth still depends whatsapp personal socials" — both
+ * entire sentences committed to a heading tag by a page template. They are not
+ * keywords, and a client seeing them would conclude the tool is broken.
+ */
+const MAX_TOPIC_WORDS = 8;
+
 /* -------------------------------------------------------------------------- */
 /* Tier 1 — what is the site about?                                            */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Compare URLs without tripping over the differences between what the crawler
+ * stores and what Search Console reports: trailing slashes, `www`, case, and
+ * fragments. Returns the path when the URL cannot be parsed rather than
+ * throwing, so one bad stored value cannot lose an entire page's evidence.
+ */
+function normaliseUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname.replace(/\/$/, "");
+    return `${parsed.hostname.toLowerCase().replace(/^www\./, "")}${path.toLowerCase()}`;
+  } catch {
+    return url.toLowerCase();
+  }
+}
 
 /** Strip a trailing nav/plural tail so "Dental implants" and "Implants" match. */
 function normalisePhrase(phrase: string): string {
@@ -234,6 +293,8 @@ function isUsableTopic(phrase: string): boolean {
   if (GENERIC_HEAD_WORDS.has(phrase)) return false;
   // A single common word is a topic about the whole business, not a keyword.
   if (!phrase.includes(" ")) return false;
+  // Prose committed to a heading tag. See MAX_TOPIC_WORDS.
+  if (phrase.split(" ").length > MAX_TOPIC_WORDS) return false;
   // Rejects legal and account vocabulary wherever it appears in the phrase.
   for (const token of phrase.split(" ")) {
     if (DISQUALIFYING_TOKENS.has(token)) return false;
@@ -288,20 +349,29 @@ function extractTopics(pages: PageTopic[]): Map<string, { pages: Set<string>; we
       if (topic) add(topic, 1.0, page.url);
     }
 
-    // h1/h2 outrank h4; structured types add intent the wording may lack.
-    page.headings.forEach((heading, index) => {
-      const level = Math.min(3, Math.floor(index / 2) + 1);
-      add(heading, 0.9 - (level - 1) * 0.15, page.url);
-    });
-
-    // A Service or Product schema type means this page is *about* that thing,
-    // which a heading phrased loosely may not say.
-    for (const type of page.structuredTypes) {
-      const cleaned = normalisePhrase(type);
-      if (cleaned.length > 3 && !GENERIC_HEAD_WORDS.has(cleaned)) {
-        add(cleaned, 0.7, page.url);
-      }
+    // Weighted by real heading level, not by position in the outline.
+    //
+    // h3 and below are deliberately ignored. They are the page's marketing copy
+    // as often as they are its structure, and on a well-built page they are
+    // detail under a heading we have already captured. Including them roughly
+    // quadrupled the topic list on techiadigital.com with fragments like
+    // "wherever business today help grow there" — five words, no subject, and
+    // not a thing anyone searches for.
+    for (const heading of page.headings) {
+      if (heading.level > TOPIC_HEADING_DEPTH) continue;
+      add(heading.text, HEADING_WEIGHT[heading.level] ?? 0.8, page.url);
     }
+
+    // Structured types are deliberately NOT used as a topic source.
+    //
+    // An early version of this read @type values as topics, which cannot work:
+    // schema.org types are single canonical words — Service, FAQPage,
+    // LocalBusiness — and `isUsableTopic` rejects single words. Every one of them
+    // was being filtered out, so the signal was dead weight pretending to be a
+    // fourth input. It says what kind of page this is, not what it is about.
+    //
+    // It is kept on the model because it is genuinely useful for the audit and
+    // for "does this site use structured data at all", just not here.
   }
 
   return topics;
@@ -432,6 +502,26 @@ function isMaterialShortfall(position: number, clicks: number, impressions: numb
 export interface KeywordInput {
   pages: PageTopic[];
   rows: KeywordRow[];
+  /**
+   * Pages that earn at least one impression in Search Console.
+   *
+   * Used to down-weight crawl topics. A heading on a page nobody ever reaches
+   * is not evidence that anyone wants that subject — it is evidence that the
+   * page exists. This is the closest thing to a demand signal that is free,
+   * measured, and not a linguistic heuristic.
+   */
+  pagesWithImpressions?: string[];
+
+  /**
+   * Tier 3 candidates from autocomplete, already fetched and de-duplicated by
+   * `suggest.ts`. Passed in rather than fetched here so this function stays pure
+   * and never makes a network call.
+   *
+   * Each entry is `{ phrase, seed }`, where `seed` is the crawl topic it was
+   * expanded from — needed to say *why* the phrase appeared, and to point the
+   * reader at the page that provoked the lookup.
+   */
+  suggested?: { phrase: string; seed: string }[];
 }
 
 /**
@@ -447,11 +537,16 @@ export interface KeywordInput {
  * measure.
  */
 export function findKeywordOpportunities(input: KeywordInput): KeywordOpportunity[] {
-  const { pages, rows } = input;
+  const { pages, rows, suggested = [], pagesWithImpressions = [] } = input;
 
   const validatedRows = rows.map((row) => KeywordRowSchema.parse(row));
   const observed = collapseQueries(validatedRows);
   const topics = extractTopics(pages);
+
+  // Normalised for comparison: Search Console reports absolute URLs and the
+  // crawl stores normalised ones, so a naive string compare matches nothing.
+  const earning = new Set(pagesWithImpressions.map((url) => normaliseUrl(url)));
+  const pageEarns = (url: string): boolean => earning.has(normaliseUrl(url));
 
   const opportunities: KeywordOpportunity[] = [];
 
@@ -546,15 +641,29 @@ export function findKeywordOpportunities(input: KeywordInput): KeywordOpportunit
     // probably site furniture.
     const specificity = pageCount === 1 ? 1 : 1 / Math.sqrt(pageCount);
 
+    // Does any page asserting this earn traffic at all?
+    //
+    // Without Search Console data to compare against, the only filter available
+    // is linguistic and it is a bad one — a live crawl of techiadigital.com
+    // produced headings like "wherever business today help grow there", which no
+    // length or word-list rule removes. This is measured instead: a topic held
+    // by a page that has never earned an impression is a page that exists, not
+    // a subject anyone has looked for.
+    const onEarningPage = pageList.some((url) => pageEarns(url));
+    const demandFactor = onEarningPage ? 1 : 0.55;
+
     opportunities.push({
       phrase,
-      score: clamp(18 + data.weight * 14 + specificity * 12),
+      score: clamp((18 + data.weight * 14 + specificity * 12) * demandFactor),
       action: "NEW_CONTENT",
       source: "CRAWL",
       rationale:
         `Your site says it offers this — it appears in the ${pageCount === 1 ? "title or headings of one page" : `headings of ${pageCount} pages`}. ` +
         "It does not appear in your Search Console data, so either nobody searches for it or " +
-        "the page is not ranking. This is a hypothesis, not a measured opportunity.",
+        "the page is not ranking. This is a hypothesis, not a measured opportunity." +
+        (onEarningPage
+          ? " The page it sits on does earn impressions for other queries, which is mild evidence the subject has traction."
+          : " The page it sits on has never earned an impression for anything, so treat this as unproven."),
       action_:
         "Decide whether this is worth a dedicated page. If the page already exists, strengthen " +
         "it around this phrase; if not, this is a content decision, not an optimisation.",
@@ -567,7 +676,48 @@ export function findKeywordOpportunities(input: KeywordInput): KeywordOpportunit
       estimatedMonthlyClicks: null,
       basis:
         `Derived from crawl: appears in the title or headings of ${pageCount} page(s). ` +
-        `No Search Console impressions recorded for this phrase, so no traffic can be estimated.`,
+        `No Search Console impressions recorded for this phrase, so no traffic can be estimated. ` +
+        (onEarningPage
+          ? "The page earns impressions for other queries."
+          : "The page earns no impressions for any query, so there is no evidence of demand for this subject."),
+    });
+  }
+
+  // ---- Tier 3: autocomplete suggestions -----------------------------------
+  // Scored lowest of the three. A suggestion is a string a search box offered,
+  // which is weaker evidence than a phrase the site asserts about itself and far
+  // weaker than a measured impression. It is here to surface long-tail phrasing
+  // the other two sources cannot see, not to compete with them.
+  for (const { phrase, seed } of suggested) {
+    const cleaned = trimFiller(normalisePhrase(phrase));
+    if (!isUsableTopic(cleaned)) continue;
+    // Measured or already inferred: never let a weaker source restate a stronger one.
+    if (observed.has(cleaned)) continue;
+    if (topics.has(cleaned)) continue;
+
+    const seedPages = [...(topics.get(seed)?.pages ?? [])];
+
+    opportunities.push({
+      phrase: cleaned,
+      score: 12,
+      action: "NEW_CONTENT",
+      source: "SUGGEST",
+      rationale:
+        `Google's autocomplete offered this when searching for “${seed}”. That means people type it ` +
+        `— but it is a suggestion, not a measurement. It carries no volume, no difficulty and no ` +
+        `evidence your site could rank for it.`,
+      action_:
+        "Worth checking against your own Search Console: if you already get impressions for it, this " +
+        "is a real keyword and the engine will rank it on evidence rather than on this suggestion.",
+      pages: seedPages,
+      impressions: 0,
+      clicks: 0,
+      position: null,
+      estimatedMonthlyClicks: null,
+      basis:
+        `Google autocomplete suggestion for the seed “${seed}”. No Search Console impressions, ` +
+        `so no traffic can be estimated. Ordering within autocomplete reflects Google's own ` +
+        `popularity ranking at the time of the request, not measured volume.`,
     });
   }
 

@@ -218,7 +218,11 @@ describe("tier 1 — crawl-derived topics", () => {
     page({
       url: "https://example.com/dental-implants",
       title: "Dental Implants in Manchester | Example Clinic",
-      headings: ["Dental implants", "What the procedure involves", "Implant costs"],
+      headings: [
+          { level: 2, text: "Dental implants" },
+          { level: 2, text: "What the procedure involves" },
+          { level: 2, text: "Implant costs" },
+        ],
       structuredTypes: ["MedicalProcedure"],
       wordCount: 1200,
     }),
@@ -253,7 +257,11 @@ describe("tier 1 — crawl-derived topics", () => {
 
   it("drops navigation and legal vocabulary", () => {
     const nav = findKeywordOpportunities({
-      pages: [page({ title: "Privacy Policy", headings: ["Contact us", "Terms and conditions", "Cookie policy"] })],
+      pages: [page({ title: "Privacy Policy", headings: [
+          { level: 2, text: "Contact us" },
+          { level: 2, text: "Terms and conditions" },
+          { level: 2, text: "Cookie policy" },
+        ] })],
       rows: [],
     });
     expect(nav).toHaveLength(0);
@@ -322,7 +330,10 @@ describe("ranking invariants", () => {
 describe("topicalFit", () => {
   const target = page({
     title: "Dental Implants in Manchester",
-    headings: ["What implants cost", "The implant procedure"],
+    headings: [
+      { level: 2, text: "What implants cost" },
+      { level: 2, text: "The implant procedure" },
+    ],
     metaDescription: "Affordable dental implants with a lifetime guarantee.",
   });
 
@@ -349,6 +360,272 @@ describe("topicalFit", () => {
 
   it("returns 0 rather than dividing by zero on a bare page", () => {
     expect(topicalFit("dental implants", page())).toBe(0);
+  });
+});
+
+describe("tier 1 uses headings once they are persisted", () => {
+  // Headings were extracted at crawl time and discarded until migration
+  // `2_page_topics`. These pin the behaviour that motivated storing them.
+
+  const withHeadings = findKeywordOpportunities({
+    pages: [
+      page({
+        url: "https://example.com/service",
+        title: "Example Clinic",
+        headings: [
+          { level: 2, text: "Dental implant procedure" },
+          { level: 2, text: "How long implants last" },
+        ],
+      }),
+    ],
+    rows: [],
+  });
+
+  it("reads topics out of headings, not just the title", () => {
+    // With the title alone the only phrase is the brand name, which is not a
+    // topic. The headings are the whole signal here.
+    expect(withHeadings.map((k) => k.phrase)).toContain("dental implant procedure");
+    expect(withHeadings.map((k) => k.phrase)).toContain("how long implants last");
+  });
+
+  it("takes topics from h1 and h2 and ignores h3 and below", () => {
+    // h3+ is where a template puts its persuasion. On a live crawl of
+    // techiadigital.com it roughly quadrupled the topic list with fragments
+    // like "wherever business today help grow there".
+    const result = findKeywordOpportunities({
+      pages: [
+        page({
+          url: "https://example.com/x",
+          title: null,
+          headings: [
+            { level: 2, text: "Dental implants procedure" },
+            { level: 3, text: "Book a dental implant" },
+            { level: 4, text: "Dental implant finance" },
+          ],
+        }),
+      ],
+      rows: [],
+    });
+
+    expect(result.map((k) => k.phrase)).toEqual(["dental implants procedure"]);
+  });
+
+  it("prefers an h2 over an h1 restating the title", () => {
+    const result = findKeywordOpportunities({
+      pages: [
+        page({
+          url: "https://example.com/x",
+          title: "Dental Clinic Manchester",
+          headings: [
+            { level: 1, text: "Dental Clinic Manchester" },
+            { level: 2, text: "Emergency dental appointments" },
+          ],
+        }),
+      ],
+      rows: [],
+    });
+
+    const emergency = result.find((k) => k.phrase === "emergency dental appointments");
+    // An h2 is the strongest independent statement a page makes; the h1 and the
+    // title are the same claim twice.
+    expect(emergency?.score).toBeGreaterThan(20);
+  });
+
+  it("down-weights a topic whose page has never earned an impression", () => {
+    // Measured, not linguistic: this is the only demand signal available that is
+    // free and honest. A page nobody reaches is not evidence of demand.
+    const pages = [
+      page({ url: "https://example.com/earning", title: null, headings: [{ level: 2, text: "dental implants finance" }] }),
+      page({ url: "https://example.com/dead", title: null, headings: [{ level: 2, text: "book dental implant" }] }),
+    ];
+
+    const withDemand = findKeywordOpportunities({
+      pages,
+      rows: [],
+      pagesWithImpressions: ["https://example.com/earning"],
+    });
+
+    const score = (phrase: string) => withDemand.find((k) => k.phrase === phrase)?.score;
+    expect(score("dental implants finance")).toBeGreaterThan(score("book dental implant")!);
+  });
+
+  it("still shows an unproven topic, just ranked lower", () => {
+    // Suppressing them entirely would hide real content gaps on sites that have
+    // no Search Console data at all.
+    const result = findKeywordOpportunities({
+      pages: [page({ url: "https://example.com/dead", title: null, headings: [{ level: 2, text: "dental implants finance" }] })],
+      rows: [],
+      pagesWithImpressions: [],
+    });
+
+    expect(result.map((k) => k.phrase)).toContain("dental implants finance");
+    expect(result[0]!.rationale).toMatch(/never earned an impression/i);
+  });
+
+  it("matches pages across trailing-slash, www and case differences", () => {
+    // Search Console reports absolute URLs; the crawler stores normalised ones.
+    // A naive string compare matches nothing and silently disables the signal.
+    const result = findKeywordOpportunities({
+      pages: [
+        page({
+          url: "https://example.com/service-page",
+          title: null,
+          headings: [{ level: 2, text: "dental implants finance" }],
+        }),
+      ],
+      rows: [],
+      pagesWithImpressions: ["https://WWW.Example.com/service-page/"],
+    });
+
+    expect(result[0]!.rationale).toMatch(/earn impressions/i);
+  });
+
+  it("rejects a heading that is really a sentence", () => {
+    // Real examples from a live crawl of techiadigital.com, where page
+    // templates committed whole sentences to heading tags.
+    const result = findKeywordOpportunities({
+      pages: [
+        page({
+          url: "https://example.com/x",
+          title: "Digital marketing",
+          headings: [
+            {
+              level: 2,
+              text: "business online but growth still depends whatsapp personal socials",
+            },
+          ],
+        }),
+      ],
+      rows: [],
+    });
+
+    // The title is a legitimate topic; the sentence must not appear.
+    expect(result.map((k) => k.phrase)).not.toContain(
+      "business online but growth still depends whatsapp personal socials",
+    );
+    expect(result.map((k) => k.phrase)).toEqual(["digital marketing"]);
+  });
+
+  it("keeps a long-but-real topic phrase", () => {
+    // The length guard must not throw out a genuinely long service phrase.
+    const result = findKeywordOpportunities({
+      pages: [
+        page({
+          url: "https://example.com/x",
+          title: null,
+          headings: [
+            { level: 2, text: "premium business management systems for small enterprises" },
+          ],
+        }),
+      ],
+      rows: [],
+    });
+
+    expect(result.map((k) => k.phrase)).toContain(
+      "premium business management systems small enterprises",
+    );
+  });
+
+  it("does not treat schema.org types as topics", () => {
+    // They are single canonical words describing the *kind* of page. Every one
+    // is rejected by the single-word rule, which is why this was removed rather
+    // than kept as a fourth input that could never fire.
+    const result = findKeywordOpportunities({
+      pages: [
+        page({
+          url: "https://example.com/x",
+          title: "Dental implants clinic",
+          headings: [],
+          structuredTypes: ["medicalprocedure", "faqpage", "service"],
+        }),
+      ],
+      rows: [],
+    });
+
+    for (const type of ["medicalprocedure", "faqpage", "service"]) {
+      expect(result.map((k) => k.phrase)).not.toContain(type);
+    }
+  });
+
+  it("copes with a page that has no headings, as older crawls do", () => {
+    const result = findKeywordOpportunities({
+      pages: [page({ url: "https://example.com/x", title: "Dental implants in Manchester", headings: [] })],
+      rows: [],
+    });
+
+    expect(result.map((k) => k.phrase)).toContain("dental implants manchester");
+  });
+});
+
+describe("tier 3 — autocomplete suggestions", () => {
+  const base = {
+    pages: [page({ url: "https://example.com/x", title: "Dental implants clinic" })],
+    rows: [],
+  };
+
+  it("surfaces a suggestion as its own source", () => {
+    const result = findKeywordOpportunities({
+      ...base,
+      suggested: [{ phrase: "dental implants manchester", seed: "dental implants clinic" }],
+    });
+
+    const entry = result.find((k) => k.source === "SUGGEST");
+    expect(entry?.phrase).toBe("dental implants manchester");
+  });
+
+  it("scores below every inferred topic and well below anything measured", () => {
+    const result = findKeywordOpportunities({
+      ...base,
+      suggested: [{ phrase: "dental implants cost uk", seed: "dental implants clinic" }],
+    });
+
+    const suggested = result.find((k) => k.source === "SUGGEST")!;
+    const crawl = result.find((k) => k.source === "CRAWL")!;
+
+    // A string a search box offered is weaker evidence than a phrase the site
+    // asserts about itself.
+    expect(suggested.score).toBeLessThan(crawl.score);
+    expect(suggested.score).toBeLessThan(30);
+  });
+
+  it("never restates something already measured", () => {
+    const result = findKeywordOpportunities({
+      ...base,
+      rows: [row({ query: "dental implants manchester", position: 3, clicks: 1, impressions: 200 })],
+      suggested: [{ phrase: "dental implants manchester", seed: "dental implants clinic" }],
+    });
+
+    expect(result.filter((k) => k.phrase === "dental implants manchester")).toHaveLength(1);
+    expect(result.find((k) => k.phrase === "dental implants manchester")?.source).toBe("GSC");
+  });
+
+  it("claims no numbers, and says what a suggestion actually is", () => {
+    const result = findKeywordOpportunities({
+      ...base,
+      suggested: [{ phrase: "dental implants price list", seed: "dental implants clinic" }],
+    });
+
+    const entry = result.find((k) => k.source === "SUGGEST")!;
+    expect(entry.impressions).toBe(0);
+    expect(entry.position).toBeNull();
+    expect(entry.estimatedMonthlyClicks).toBeNull();
+    expect(entry.rationale).toMatch(/suggestion, not a measurement/i);
+  });
+
+  it("records the seed, because the claim is only meaningful with it", () => {
+    const result = findKeywordOpportunities({
+      ...base,
+      suggested: [{ phrase: "dental implants finance", seed: "dental implants clinic" }],
+    });
+
+    const entry = result.find((k) => k.source === "SUGGEST")!;
+    expect(entry.basis).toContain("dental implants clinic");
+  });
+
+  it("is optional and adds nothing when absent", () => {
+    expect(findKeywordOpportunities(base)).toEqual(
+      findKeywordOpportunities({ ...base, suggested: [] }),
+    );
   });
 });
 

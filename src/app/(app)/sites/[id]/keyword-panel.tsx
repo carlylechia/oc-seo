@@ -29,6 +29,9 @@ const ACTION_TONE: Record<KeywordOpportunity["action"], string> = {
   HOLD: "tone-good",
 };
 
+/** Unmeasured phrases shown before the panel says how many it left out. */
+const MAX_HYPOTHESES = 20;
+
 const ACTION_EXPLAINER: Record<KeywordOpportunity["action"], string> = {
   HELD_QUERY: "Ranks on page 1, earns no clicks. A title and description problem.",
   PUSH_TO_PAGE_1: "Positions 6–20. Close enough that a focused push gets it onto page 1.",
@@ -48,6 +51,20 @@ export function KeywordPanel({
   note: string | null;
   meta: { pagesConsidered: number; queriesConsidered: number; rowsUsed: number };
 }) {
+  /**
+   * Measured data first, then a capped tail of unmeasured hypotheses.
+   *
+   * A site with 25 pages yields 60-70 crawl topics, and paging through that many
+   * unverified phrases teaches nobody anything — it buries the handful of
+   * measured, actionable queries at the top. Measured rows are never capped, so
+   * hiding a hypothesis cannot lose a real finding, and the count of what was
+   * left out is stated rather than silently dropped.
+   */
+  const measured = opportunities.filter((k) => k.source === "GSC");
+  const hypotheses = opportunities.filter((k) => k.source !== "GSC");
+  const shown = [...measured, ...hypotheses.slice(0, MAX_HYPOTHESES)];
+  const hidden = hypotheses.length - Math.min(hypotheses.length, MAX_HYPOTHESES);
+
   return (
     <section className="keywords" id="keywords">
       <h3 className="section-title">Keywords</h3>
@@ -70,7 +87,7 @@ export function KeywordPanel({
 
       {opportunities.length === 0 ? null : (
         <div className="keyword-list">
-          {opportunities.map((keyword) => (
+          {shown.map((keyword) => (
             <article key={`${keyword.source}-${keyword.phrase}`} className="card keyword">
               <header className="keyword-head">
                 <div>
@@ -81,6 +98,12 @@ export function KeywordPanel({
                 </div>
                 <span className="keyword-score mono">{Math.round(keyword.score)}</span>
               </header>
+
+              {keyword.source === "SUGGEST" ? (
+                <p className="keyword-suggest-note">
+                  From Google autocomplete. A suggestion, not evidence.
+                </p>
+              ) : null}
 
               <p className="keyword-rationale">{keyword.rationale}</p>
 
@@ -147,6 +170,14 @@ export function KeywordPanel({
           ))}
         </div>
       )}
+
+      {hidden > 0 ? (
+        <p className="small muted keyword-overflow">
+          {hidden} further unverified phrase{hidden === 1 ? "" : "s"} not
+          shown. All measured queries are listed above — these had no Search
+          Console data behind them at all.
+        </p>
+      ) : null}
     </section>
   );
 }
