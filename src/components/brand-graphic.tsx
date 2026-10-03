@@ -10,8 +10,11 @@ import type { CSSProperties } from "react";
  * carrying the audit bars (the logo's three bars, amplified to five), a
  * self-drawing health-score ring, a #8 → #1 rank pill and a recovery
  * sparkline — ringed by a precessing orbit ellipse, with a Search Console
- * pill docked nearby. The human is the point: somebody reads these reports
- * over coffee, and the artwork says who the product is for.
+ * pill docked nearby. Around them, an office corner going about its day: a
+ * swaying snake plant, a rug, a stack of books, a wall clock with a live
+ * second hand, and the occasional firework for the climbing rank. The human
+ * is the point: somebody reads these reports over coffee, and the artwork
+ * says who the product is for.
  *
  * ## What it is not
  *
@@ -331,6 +334,68 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
           </g>
         </g>
 
+        {/* The office corner: a snake plant in a terracotta pot, two daisies
+            for optimism. Leaves sway as one group, rooted at the soil line —
+            the pot itself never moves, because pots do not sway and viewers
+            notice when they do. */}
+        <g className="brand-plant">
+          <ellipse cx="78" cy="504" rx="42" ry="8" fill="#0f172a" opacity="0.08" />
+          <path d="M50 444 L106 444 L97 502 L59 502 Z" fill="#c2703d" />
+          <rect x="46" y="436" width="64" height="13" rx="6.5" fill="#a85a2e" />
+          <ellipse cx="78" cy="444" rx="24" ry="6" fill="#5b3a24" />
+          <g className="brand-plant-sway">
+            <path d="M78 442 C 72 410, 70 380, 74 350 C 78 380, 82 410, 82 442 Z" fill="#15803d" />
+            <path d="M70 442 C 60 415, 52 390, 48 366 C 58 388, 66 415, 72 442 Z" fill="#15803d" />
+            <path d="M86 442 C 96 415, 104 390, 108 366 C 98 388, 90 415, 84 442 Z" fill="#15803d" />
+            <path d="M78 442 C 76 426, 75 412, 76 398 C 80 412, 81 426, 82 442 Z" fill="#166534" />
+            <line x1="62" y1="420" x2="56" y2="384" stroke="#166534" strokeWidth="3" strokeLinecap="round" />
+            <line x1="94" y1="420" x2="100" y2="388" stroke="#166534" strokeWidth="3" strokeLinecap="round" />
+            <g>
+              <circle cx="56" cy="380" r="4" fill="#ffffff" />
+              <circle cx="63" cy="384" r="4" fill="#ffffff" />
+              <circle cx="60" cy="391" r="4" fill="#ffffff" />
+              <circle cx="53" cy="389" r="4" fill="#ffffff" />
+              <circle cx="58" cy="385" r="3.5" fill="#b45309" />
+            </g>
+            <g>
+              <circle cx="98" cy="384" r="4" fill="#ffffff" />
+              <circle cx="105" cy="388" r="4" fill="#ffffff" />
+              <circle cx="102" cy="395" r="4" fill="#ffffff" />
+              <circle cx="95" cy="393" r="4" fill="#ffffff" />
+              <circle cx="100" cy="389" r="3.5" fill="#b45309" />
+            </g>
+          </g>
+        </g>
+
+        {/* Rug and a small stack of books: the room reads as worked-in rather
+            than staged. The rug sits under the chair; the books wait their turn. */}
+        <ellipse className="brand-rug" cx="545" cy="500" rx="102" ry="15" fill="#dfe8ff" />
+        <ellipse className="brand-rug" cx="545" cy="500" rx="74" ry="10" fill="#eef3ff" />
+        <g className="brand-books">
+          <rect x="600" y="478" width="56" height="18" rx="4" fill="#4f7cff" />
+          <rect x="614" y="481" width="20" height="8" rx="2" fill="#ffffff" opacity="0.85" />
+          <rect x="607" y="460" width="46" height="18" rx="4" fill="#8b5cf6" />
+          <rect x="618" y="463" width="20" height="8" rx="2" fill="#ffffff" opacity="0.85" />
+          <rect x="601" y="442" width="52" height="18" rx="4" fill="#20d9ff" />
+          <rect x="611" y="445" width="20" height="8" rx="2" fill="#ffffff" opacity="0.85" />
+        </g>
+
+        {/* Wall clock. The second hand sweeps on the same 60-second loop as
+            everything else slow on this page — one shared keyframe, not a new
+            one. The hand rotates about the clock centre via an explicit
+            origin: it is a line, so fill-box centring would orbit it wrongly. */}
+        <g className="brand-clock">
+          <circle cx="608" cy="88" r="27" fill="#ffffff" stroke="#cbd5e1" strokeWidth="3" />
+          <line x1="608" y1="66" x2="608" y2="72" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
+          <line x1="608" y1="104" x2="608" y2="110" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
+          <line x1="586" y1="88" x2="592" y2="88" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
+          <line x1="624" y1="88" x2="630" y2="88" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
+          <line x1="608" y1="88" x2="608" y2="76" stroke="#0f172a" strokeWidth="4" strokeLinecap="round" />
+          <line x1="608" y1="88" x2="618" y2="82" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+          <line className="brand-clockhand" x1="608" y1="96" x2="608" y2="68" stroke="#20d9ff" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="608" cy="88" r="3" fill="#0f172a" />
+        </g>
+
         {/* The reader: seated, facing the screen, coffee in hand. Chair first
             so the body sits in it; legs before torso so the thigh emerges
             from the hip rather than floating beside it. */}
@@ -349,7 +414,12 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
           <line x1="524" y1="404" x2="462" y2="404" stroke="#16263f" strokeWidth="26" strokeLinecap="round" />
           <circle cx="458" cy="404" r="13" fill="#16263f" />
           <line x1="455" y1="408" x2="455" y2="476" stroke="#16263f" strokeWidth="22" strokeLinecap="round" />
+          {/* The far shoe peeks out behind the near one, a shade darker for depth. */}
+          <rect x="438" y="480" width="34" height="14" rx="7" fill="#1e293b" />
           <rect x="430" y="476" width="36" height="16" rx="8" fill="#0f172a" />
+          {/* The free hand rests on the thigh — nobody holds coffee with both
+              hands while reading a report. */}
+          <circle cx="494" cy="390" r="10" fill="#eec39e" />
 
           {/* Neck, then torso over it. */}
           <rect x="532" y="232" width="16" height="22" rx="7" fill="#eec39e" />
@@ -367,12 +437,27 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
             strokeLinejoin="round"
           />
 
-          {/* Head: hair mass, face, ear, one eye, an easy smile. */}
+          {/* Head: hair mass, face, ear, brow, one eye, a nose that is barely
+              there, an easy smile, and a hint of cheek — each one small, all
+              of them together the difference between an icon and a person. */}
           <circle cx="540" cy="197" r="34" fill="#16263f" />
           <circle cx="566" cy="230" r="16" fill="#16263f" />
           <circle cx="540" cy="207" r="32" fill="#eec39e" />
+          <path
+            d="M509 196 Q540 178 571 196 L571 188 Q540 170 509 188 Z"
+            fill="#16263f"
+          />
           <circle cx="569" cy="210" r="6" fill="#dfa06f" />
+          <line x1="513" y1="191" x2="531" y2="189" stroke="#16263f" strokeWidth="3" strokeLinecap="round" />
           <circle cx="522" cy="202" r="3.5" fill="#0f172a" />
+          <path
+            d="M517 207 l-2 5"
+            fill="none"
+            stroke="#d69a68"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <circle cx="534" cy="216" r="5" fill="#f0a080" opacity="0.45" />
           <path
             d="M513 223 Q523 230 533 223"
             fill="none"
@@ -441,6 +526,44 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
           <path className="brand-spark" style={{ "--i": 0 } as CSSProperties} d="M622 148h12M628 142v12" />
           <path className="brand-spark" style={{ "--i": 1 } as CSSProperties} d="M32 318h10M37 313v10" />
           <path className="brand-spark" style={{ "--i": 2 } as CSSProperties} d="M642 428h9M646.5 423.5v9" />
+        </g>
+
+        {/* Fireworks for the climbing rank: two bursts on a long shared loop,
+            staggered so they never fire together. Each is visible for under a
+            second of a nine-second cycle — a moment, not a state — which is
+            what makes it a celebration rather than decoration. Positioning
+            lives on the outer group; the inner group is the only thing the
+            animation touches, because a CSS transform replaces the SVG
+            transform attribute it would otherwise clobber. */}
+        <g transform="translate(490 120)">
+          <g className="brand-burst" style={{ "--i": 0 } as CSSProperties} opacity="0">
+            <g strokeWidth="4" strokeLinecap="round">
+              <line x1="0" y1="-26" x2="0" y2="-14" stroke="#20d9ff" />
+              <line x1="18" y1="-18" x2="10" y2="-10" stroke="#8b5cf6" />
+              <line x1="26" y1="0" x2="14" y2="0" stroke="#4f7cff" />
+              <line x1="18" y1="18" x2="10" y2="10" stroke="#20d9ff" />
+              <line x1="0" y1="26" x2="0" y2="14" stroke="#8b5cf6" />
+              <line x1="-18" y1="18" x2="-10" y2="10" stroke="#4f7cff" />
+              <line x1="-26" y1="0" x2="-14" y2="0" stroke="#20d9ff" />
+              <line x1="-18" y1="-18" x2="-10" y2="-10" stroke="#8b5cf6" />
+            </g>
+            <circle r="5" fill="#4f7cff" />
+          </g>
+        </g>
+        <g transform="translate(250 72)">
+          <g className="brand-burst" style={{ "--i": 1 } as CSSProperties} opacity="0">
+            <g strokeWidth="4" strokeLinecap="round" transform="scale(0.7)">
+              <line x1="0" y1="-26" x2="0" y2="-14" stroke="#8b5cf6" />
+              <line x1="18" y1="-18" x2="10" y2="-10" stroke="#20d9ff" />
+              <line x1="26" y1="0" x2="14" y2="0" stroke="#8b5cf6" />
+              <line x1="18" y1="18" x2="10" y2="10" stroke="#4f7cff" />
+              <line x1="0" y1="26" x2="0" y2="14" stroke="#20d9ff" />
+              <line x1="-18" y1="18" x2="-10" y2="10" stroke="#8b5cf6" />
+              <line x1="-26" y1="0" x2="-14" y2="0" stroke="#4f7cff" />
+              <line x1="-18" y1="-18" x2="-10" y2="-10" stroke="#20d9ff" />
+            </g>
+            <circle r="4" fill="#8b5cf6" />
+          </g>
         </g>
 
         {/* Docked Search Console pill. */}

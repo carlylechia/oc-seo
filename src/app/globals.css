@@ -6807,3 +6807,89 @@ code.inline {
   width: 196px;
   margin: 0 auto 6px;
 }
+
+/* ==========================================================================
+   BRAND EMBLEM — office set and fireworks
+   ==========================================================================
+
+   The room around the reader: a swaying snake plant, a rug, a stack of
+   books, a wall clock with a live second hand, and two firework bursts that
+   fire on a long staggered loop to mark the climbing rank. Same contract as
+   the rest of the emblem — transform and opacity only, aria-hidden, parked
+   under reduced motion. In compact (seal) form the whole set hides: at 150px
+   a plant is clutter, and the monitor alone is the seal.
+   ========================================================================== */
+
+/* A burst is visible for under a second of a nine-second cycle — a moment,
+   not a state. Base opacity 0 (attribute and property agree) so the bursts
+   are absent before their delay elapses and under reduced motion. */
+@keyframes brand-burst {
+  0%,
+  82%,
+  100% {
+    transform: scale(0.15);
+    opacity: 0;
+  }
+  86% {
+    opacity: 1;
+  }
+  90% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  95% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+
+.brand-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: brand-burst 9s ease-out infinite;
+  animation-delay: calc(var(--i, 0) * 4.5s);
+}
+
+/* Leaves sway as one group, rooted at the soil line. ±1.5° reads as air,
+   not earthquake. */
+@keyframes brand-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+.brand-plant-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: brand-sway 5.5s ease-in-out infinite;
+}
+
+/* The second hand reuses the ring spin: one shared 60-second keyframe, not
+   a new one. Explicit origin because the hand is a line — fill-box
+   centring would orbit it around its own middle instead of the clock face. */
+.brand-clockhand {
+  transform-box: view-box;
+  transform-origin: 608px 88px;
+  animation: brand-spin 60s linear infinite;
+}
+
+.brand-graphic.is-compact .brand-plant,
+.brand-graphic.is-compact .brand-burst,
+.brand-graphic.is-compact .brand-rug,
+.brand-graphic.is-compact .brand-books,
+.brand-graphic.is-compact .brand-clock {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-burst,
+  .brand-plant-sway,
+  .brand-clockhand {
+    animation: none !important;
+  }
+}
