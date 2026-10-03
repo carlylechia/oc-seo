@@ -1,9 +1,16 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/server";
+import { getAuth, isAuthConfigured } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
-import { DEFAULT_PLAN, getPlan, type PlanId } from "@/lib/pricing";
+import {
+  DEFAULT_PLAN,
+  getPlan,
+  trialStatus,
+  type Plan,
+  type PlanId,
+  type TrialStatus,
+} from "@/lib/pricing";
 
 /**
  * Session helpers and — more importantly — the tenant boundary.
@@ -20,9 +27,18 @@ import { DEFAULT_PLAN, getPlan, type PlanId } from "@/lib/pricing";
  * rather than a capability.
  */
 
-/** Read the current session, or null. Safe to call on a public page. */
+/**
+ * Read the current session, or null. Safe to call on a public page.
+ *
+ * Null covers two cases that must look identical downstream: "no session
+ * cookie" and "this environment cannot sign sessions at all" (a preview build
+ * with no secrets, or a misconfigured server). Both mean "treat as signed
+ * out" — every gate below a null session denies by default, so the failure
+ * direction is closed, never open. See `isAuthConfigured`.
+ */
 export async function getSession() {
-  return auth.api.getSession({ headers: await headers() });
+  if (!isAuthConfigured()) return null;
+  return getAuth().api.getSession({ headers: await headers() });
 }
 
 export async function getCurrentUser() {
@@ -43,24 +59,74 @@ export const requireSession = cache(async () => {
 });
 
 /**
+ * Everything the shell, dashboard and profile need about the signed-in
+ * account, in one query.
+ *
+ * One function rather than three separate reads because the layout, the
+ * dashboard hero and the profile page all need the same row: splitting it
+ * would be three round-trips for one account. The trial dates come straight
+ * from the database — the plan column is the entitlement store until checkout
+ * exists, edited by the operator (see `scripts/set-plan.ts`), and this is
+ * where that edit becomes visible.
+ */
+export interface AccountSummary {
+  id: string;
+  name: string;
+  email: string;
+  planId: PlanId;
+  plan: Plan;
+  trial: TrialStatus;
+  isOperator: boolean;
+}
+
+export async function getAccountSummary(): Promise<AccountSummary | null> {
+  const session = await getSession();
+  if (!session) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      plan: true,
+      trialEndsAt: true,
+      createdAt: true,
+      isOperator: true,
+    },
+  });
+  if (!user) return null;
+
+  const valid = (PLANS_HELPER as ReadonlySet<string>).has(user.plan);
+  const planId = valid ? (user.plan as PlanId) : DEFAULT_PLAN;
+
+  return {
+    id: user.id,
+    // The name is required at signup, so this is a fallback for rows that
+    // predate the requirement — never a guess shown to someone else.
+    name: user.name || user.email,
+    email: user.email,
+    planId,
+    plan: getPlan(planId),
+    trial: trialStatus({
+      planId,
+      trialEndsAt: user.trialEndsAt,
+      createdAt: user.createdAt,
+    }),
+    isOperator: user.isOperator,
+  };
+}
+
+/**
  * The signed-in user's plan, resolved from their account.
  *
  * Unknown or missing plan strings fall back to the trial rather than throwing:
  * an account created before pricing existed must still resolve to something real,
  * and silently treating it as a paid plan would be the dangerous direction.
  */
-export async function getCurrentPlan() {
-  const session = await getSession();
-  if (!session) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { plan: true, trialEndsAt: true, isOperator: true },
-  });
-  if (!user) return null;
-
-  const valid = (PLANS_HELPER as ReadonlySet<string>).has(user.plan);
-  return getPlan(valid ? (user.plan as PlanId) : DEFAULT_PLAN);
+export async function getCurrentPlan(): Promise<Plan | null> {
+  const summary = await getAccountSummary();
+  return summary?.plan ?? null;
 }
 
 const PLANS_HELPER: ReadonlySet<string> = new Set([

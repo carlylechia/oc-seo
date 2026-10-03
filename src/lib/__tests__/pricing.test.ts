@@ -17,6 +17,7 @@ import {
   checkSites,
   formatLimit,
   getPlan,
+  trialStatus,
   type Plan,
   type PlanId,
 } from "../pricing";
@@ -163,5 +164,62 @@ describe("formatLimit", () => {
 
   it("groups thousands", () => {
     expect(formatLimit(2000, "page")).toBe("2,000 pages");
+  });
+});
+
+describe("trialStatus", () => {
+  const createdAt = new Date("2026-09-01T10:00:00Z");
+  const at = (iso: string) => new Date(iso);
+
+  it("counts full days left", () => {
+    const status = trialStatus({
+      planId: "trial",
+      trialEndsAt: new Date("2026-09-15T10:00:00Z"),
+      createdAt,
+      now: at("2026-09-06T10:00:01Z"),
+    });
+    expect(status.state).toBe("active");
+    expect(status.daysLeft).toBe(8);
+  });
+
+  it("says ends-today when under a day remains, not 1 day left", () => {
+    const status = trialStatus({
+      planId: "trial",
+      trialEndsAt: new Date("2026-09-15T10:00:00Z"),
+      createdAt,
+      now: at("2026-09-15T09:00:00Z"),
+    });
+    expect(status.state).toBe("ends-today");
+  });
+
+  it("says expired once the date has passed", () => {
+    const status = trialStatus({
+      planId: "trial",
+      trialEndsAt: new Date("2026-09-15T10:00:00Z"),
+      createdAt,
+      now: at("2026-09-20T10:00:00Z"),
+    });
+    expect(status.state).toBe("expired");
+  });
+
+  it("falls back to account creation plus TRIAL_DAYS when no date was stored", () => {
+    const status = trialStatus({
+      planId: "trial",
+      trialEndsAt: null,
+      createdAt,
+      now: at("2026-09-05T10:00:00Z"),
+    });
+    expect(status.state).toBe("active");
+    expect(status.daysLeft).toBe(10);
+    expect(status.expiry?.toISOString()).toBe("2026-09-15T10:00:00.000Z");
+  });
+
+  it("reports no expiry on paid plans, because none is stored", () => {
+    for (const planId of ["personal", "agency"] as const) {
+      const status = trialStatus({ planId, trialEndsAt: null, createdAt });
+      expect(status.state).toBe("not-trial");
+      expect(status.daysLeft).toBeNull();
+      expect(status.expiry).toBeNull();
+    }
   });
 });

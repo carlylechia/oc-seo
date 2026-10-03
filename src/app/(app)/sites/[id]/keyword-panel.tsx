@@ -66,7 +66,7 @@ export function KeywordPanel({
   const hidden = hypotheses.length - Math.min(hypotheses.length, MAX_HYPOTHESES);
 
   return (
-    <section className="keywords" id="keywords">
+    <section className="keywords panel-section" id="keywords">
       <h3 className="section-title">Keywords</h3>
 
       {note ? (
@@ -115,8 +115,16 @@ export function KeywordPanel({
 
               <p className="keyword-rationale">{keyword.rationale}</p>
 
-              <dl className="keyword-stats">
-                {keyword.source === "GSC" || keyword.volume !== null ? (
+              {/* Two branches, two element types, and the distinction is not
+                  cosmetic: a `<dl>` may contain only `dt`, `dd` and `div`
+                  wrappers, so the "no measurements" sentence cannot live
+                  inside one. It used to — the page rendered a `<p>` as a
+                  direct child of a description list, which is invalid HTML and
+                  fails axe's `definition-list` rule. The parser tolerates it
+                  and the tree looks fine to the eye, so nothing broke
+                  visibly; the accessibility tree is where it showed up. */}
+              {keyword.source === "GSC" || keyword.volume !== null ? (
+                <dl className="keyword-stats">
                   <>
                     <div>
                       <dt>Impressions</dt>
@@ -166,13 +174,13 @@ export function KeywordPanel({
                       </div>
                     ) : null}
                   </>
-                ) : (
-                  <p className="keyword-no-data">
-                    No measurements. This phrase does not appear in your Search
-                    Console data, so there is nothing to rank it against.
-                  </p>
-                )}
-              </dl>
+                </dl>
+              ) : (
+                <p className="keyword-no-data">
+                  No measurements. This phrase does not appear in your Search
+                  Console data, so there is nothing to rank it against.
+                </p>
+              )}
 
               <p className="keyword-do">
                 <strong>Do this:</strong> {keyword.action_}

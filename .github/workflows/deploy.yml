@@ -102,18 +102,18 @@ jobs:
         #
         # ## Why the placeholders below
         #
-        # `next build` evaluates route modules to collect their config, and
-        # `lib/auth/server.ts` throws at module scope when `NODE_ENV=production`
-        # and `BETTER_AUTH_SECRET` is absent. That is a deliberate safety
-        # property, and this is what it does to a CI build: the first version of
-        # this workflow failed here, `Failed to collect page data for
-        # /api/auth/[...all]`, and correctly refused to deploy anything.
+        # `next build` evaluates route modules to collect their config. The auth
+        # stack used to throw at module scope when `NODE_ENV=production` and
+        # `BETTER_AUTH_SECRET` was absent — the first version of this workflow
+        # failed here, `Failed to collect page data for /api/auth/[...all]`,
+        # and correctly refused to deploy anything. It was the same cause as the
+        # long-standing broken Vercel previews.
         #
-        # It is the same cause as the long-standing broken Vercel previews.
-        #
-        # The fix is placeholders, **not** the real secrets, because none of these
-        # values are used at build time — they only have to satisfy a module-load
-        # check:
+        # That guard now fires on use rather than on import (`getAuth()` builds
+        # the instance lazily, and the auth route is `force-dynamic`), so a
+        # build needs no secrets at all. The placeholders stay anyway as defence
+        # in depth, **not** the real secrets, because none of these values are
+        # used at build time:
         #
         # - `DATABASE_URL` only has to parse. Prisma connects lazily, so nothing
         #   dials this host; verified by building successfully against a port with

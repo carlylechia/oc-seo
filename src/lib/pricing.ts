@@ -163,6 +163,59 @@ export function getPlan(id: PlanId): Plan {
 export const DEFAULT_PLAN: PlanId = "trial";
 
 /**
+ * Where a trial stands, derived from the database row — never asserted.
+ *
+ * Paid plans report `not-trial` with no expiry because no renewal date is
+ * stored: checkout does not exist yet, so any renewal wording would be
+ * invented. When billing lands, this is where its date plugs in.
+ *
+ * The expiry falls back to `createdAt + TRIAL_DAYS` when `trialEndsAt` is
+ * null, because accounts created before that column was backfilled have no
+ * stored date — and "your trial started when your account did" is the only
+ * honest reading of those rows.
+ */
+export type TrialState = "active" | "ends-today" | "expired" | "not-trial";
+
+export interface TrialStatus {
+  state: TrialState;
+  /** Full days remaining. Null off-trial. */
+  daysLeft: number | null;
+  /** The date the trial ends, or null off-trial. */
+  expiry: Date | null;
+}
+
+export function trialStatus(opts: {
+  planId: PlanId;
+  trialEndsAt: Date | null;
+  createdAt: Date;
+  now?: Date;
+}): TrialStatus {
+  if (opts.planId !== "trial") {
+    return { state: "not-trial", daysLeft: null, expiry: null };
+  }
+
+  const expiry =
+    opts.trialEndsAt ??
+    new Date(opts.createdAt.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+  const now = opts.now ?? new Date();
+  // Full days remaining: an hour left reads as "ends today", not "1 day
+  // left". `Math.ceil` would say the opposite, and the dashboard would wish
+  // someone a day they do not have.
+  const daysLeft = Math.floor(
+    (expiry.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+  );
+
+  if (daysLeft <= 0) {
+    return {
+      state: daysLeft === 0 ? "ends-today" : "expired",
+      daysLeft,
+      expiry,
+    };
+  }
+  return { state: "active", daysLeft, expiry };
+}
+
+/**
  * Whether an AI report is allowed, and why not when it isn't.
  *
  * Returns a reason rather than a bare boolean, because "upgrade" is only
