@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email/provider";
 import { buildPasswordReset } from "@/lib/email/password-reset";
 import { TRIAL_DAYS } from "@/lib/pricing";
+import { betterAuthRateLimitStorage } from "@/lib/security/rate-limit";
 
 /**
  * Sign-in.
@@ -133,6 +134,30 @@ function createAuth() {
     advanced: {
       cookiePrefix: "techia-seo",
       useSecureCookies: process.env.NODE_ENV === "production",
+    },
+
+    /**
+     * Credential endpoints behind shared, database-backed throttling.
+     *
+     * Better Auth ships real per-IP rules (tight defaults on sign-in and
+     * password reset) on top of a memory store — correct rules, useless
+     * storage on serverless. `customStorage` keeps their rules and swaps the
+     * backend for the `RateLimit` table, the same store the app routes use.
+     * The custom rules below are deliberately boring: sign-in tolerates
+     * typos, signup and reset tolerate almost nothing, because a patient
+     * prober with a password list is the exact threat these exist for.
+     */
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 100,
+      customStorage: betterAuthRateLimitStorage,
+      customRules: {
+        "/sign-in/email": { window: 900, max: 10 },
+        "/sign-up/email": { window: 3600, max: 10 },
+        "/request-password-reset": { window: 3600, max: 5 },
+        "/reset-password": { window: 3600, max: 10 },
+      },
     },
 
     /**

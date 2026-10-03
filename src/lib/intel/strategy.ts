@@ -56,7 +56,11 @@ export function supportsReasoningEffort(model: string): boolean {
   });
 }
 
-const MODEL = process.env.OPENAI_STRATEGY_MODEL ?? DEFAULT_MODEL;
+/** The model generation actually calls. Single source of truth: the stored
+    report must name the model that wrote it, not a different default. */
+export const STRATEGY_MODEL = process.env.OPENAI_STRATEGY_MODEL ?? DEFAULT_MODEL;
+
+const MODEL = STRATEGY_MODEL;
 
 export const StrategicResponseSchema = z.object({
   summary: z.string(),
@@ -181,6 +185,10 @@ export async function generateStrategy(
       "content-type": "application/json",
     },
     body: JSON.stringify(body),
+    // A hung provider must not hold a serverless function (and the user's
+    // request) forever. Two minutes is generous for a single report; the
+    // route's maxDuration sits above it.
+    signal: AbortSignal.timeout(120_000),
   });
 
   if (!response.ok) {

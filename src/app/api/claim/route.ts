@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
+import { checkRateLimit, clientIp, rateLimited } from "@/lib/security/rate-limit";
+import { securityEvent } from "@/lib/security/events";
 
 /**
  * Attach previously-run scans to the account that has just been created.
@@ -43,6 +45,20 @@ export async function POST(request: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  }
+
+  // Claiming rewrites ownership rows, so it gets a per-IP bucket even though
+  // it requires a session: a stolen session should not be an unlimited
+  // ownership-rewriting machine.
+  const claimLimit = await checkRateLimit({
+    name: "claim:ip",
+    scope: clientIp(request),
+    max: 20,
+    windowMs: 3_600_000,
+  });
+  if (!claimLimit.allowed) {
+    securityEvent("rate_limited", { route: "claim", bucket: "claim:ip" }, "warn");
+    return rateLimited(claimLimit.resetMs);
   }
 
   const userId = session.user.id;

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { SEVERITY_ORDER, type Severity } from "@/lib/audit/types";
+import { isHttpHref } from "@/lib/security/urls";
 
 /**
  * The grouped findings on an audit report: filter, sort, accordion.
@@ -259,13 +260,16 @@ export function IssueGroups({ groups, totalIssues }: { groups: RuleGroup[]; tota
                           } affected`}
                     </p>
                     <ul className="issue-page-list">
-                      {group.pages.slice(0, 8).map((page) => (
-                        <li key={page}>
-                          <a href={page} target="_blank" rel="noopener noreferrer">
-                            {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                          </a>
-                        </li>
-                      ))}
+                      {group.pages
+                        .slice(0, 8)
+                        .filter((page) => isHttpHref(page))
+                        .map((page) => (
+                          <li key={page}>
+                            <a href={page} target="_blank" rel="noopener noreferrer">
+                              {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                            </a>
+                          </li>
+                        ))}
                     </ul>
                     {group.pages.length > 8 ? (
                       <p className="small muted">

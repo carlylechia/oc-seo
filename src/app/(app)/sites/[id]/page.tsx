@@ -8,7 +8,8 @@ import {
 import type { Opportunity } from "@/lib/intel/opportunities";
 import { loadSiteTrend, loadPageTrends, loadSyncHealth } from "@/lib/site/trend";
 import { loadLatestReport, loadConsentState } from "@/lib/intel/strategy-service";
-import { listAccounts } from "@/lib/gsc/service";
+import { listAccountsForOwner } from "@/lib/gsc/service";
+import { getSession, isOperator } from "@/lib/auth/session";
 import { parseStoredReport, type StoredReport } from "./report-schema";
 import { scoreBand } from "@/lib/audit/scoring";
 import { GscPanel } from "./gsc-panel";
@@ -28,6 +29,7 @@ import { PanelNav } from "./panel-nav";
 import { loadContentBriefs } from "@/lib/intel/brief-service";
 import { loadKeywordInsights } from "@/lib/intel/keyword-service";
 import { Icon } from "@/components/icon";
+import { isHttpHref } from "@/lib/security/urls";
 
 export const dynamic = "force-dynamic";
 
@@ -224,11 +226,26 @@ function FindingCard({
 
       <footer className="finding-foot">
         <div className="pages">
-          {opportunity.pages.map((page) => (
-            <Link key={page} href={page} target="_blank" className="page-link">
-              {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-            </Link>
-          ))}
+          {opportunity.pages.map((page) =>
+            isHttpHref(page) ? (
+              <Link
+                key={page}
+                href={page}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="page-link"
+              >
+                {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+              </Link>
+            ) : (
+              // A non-web scheme in crawled data renders as text, never as a
+              // link. `z.string().url()` accepts `javascript:` — it parses —
+              // so the scheme check lives here, at render time.
+              <span key={page} className="page-link">
+                {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+              </span>
+            ),
+          )}
         </div>
       </footer>
 
@@ -246,9 +263,16 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
   const overview = await loadSiteOverview(id);
   if (!overview) notFound();
 
-  // Every Google account we hold, so the panel can offer attaching a property
-  // that is already authorised instead of running a fresh consent flow.
-  const accounts = await listAccounts();
+  // Every Google account this caller may use, so the panel can offer attaching
+  // a property that is already authorised instead of running a fresh consent
+  // flow. Scoped to accounts reaching this account's own sites — the unscoped
+  // list would show every tenant's account emails on every site page.
+  const session = await getSession();
+  const accounts = session
+    ? await listAccountsForOwner(session.user.id, {
+        operator: await isOperator(),
+      })
+    : [];
 
   const findings = await loadCombinedFindings(id);
   const band = scoreBand(overview.latestCrawl?.score ?? 0);

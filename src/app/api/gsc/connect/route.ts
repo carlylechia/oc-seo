@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { buildAuthUrl, readConfig } from "@/lib/gsc/oauth";
 import { createOAuthState } from "@/lib/gsc/oauth-state";
+import { toSafeErrorMessage } from "@/lib/security/errors";
 import { requireApiUser } from "@/lib/auth/api-guard";
 import { loadOwnedSite } from "@/lib/auth/session";
 
@@ -39,8 +40,11 @@ export async function GET(request: Request) {
   try {
     config = readConfig();
   } catch (error) {
-    const message = error instanceof Error ? error.message : "OAuth is not configured.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("GSC connect failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json(
+      { error: toSafeErrorMessage(error, "OAuth is not configured.") },
+      { status: 500 },
+    );
   }
 
   const state = await createOAuthState(site.id);
