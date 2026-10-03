@@ -135,6 +135,12 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
           <circle cx="48" cy="280" r="3.5" fill="#4f7cff" opacity="0.75" />
         </g>
 
+        {/* The plate cluster, scaled 1.12× about the composition centre so the
+            bordered square dominates the column instead of floating in it.
+            One static transform on the group — never animated, so it composes
+            freely with the CSS loops inside. Scaled extremes (92–468,
+            114–446) stay inside the cropped window. */}
+        <g transform="translate(280 280) scale(1.12) translate(-280 -280)">
         {/* The plate. */}
         <rect
           x="112"
@@ -303,6 +309,7 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
               fill={`url(#${bars})`}
             />
           ))}
+        </g>
         </g>
 
         {/* Twinkles where the work lands. */}

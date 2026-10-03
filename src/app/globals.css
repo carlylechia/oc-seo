@@ -3296,7 +3296,11 @@ code.inline {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+  /* The emblem gets the larger share: at full width the plate would otherwise
+     render smaller than the headline beside it, and the product's visual
+     anchor must never read as an accessory to the prose. Copy still fits —
+     the title wraps a line earlier, which a hero title can afford. */
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
   gap: clamp(32px, 5vw, 64px);
   align-items: center;
 }
@@ -3336,12 +3340,14 @@ code.inline {
 .hero-visual {
   position: relative;
   min-width: 0;
-  /* The column is a stage, not a slot: centred content with room to breathe,
-     so the emblem fills it instead of perching in a corner of it. */
+  /* The column is a stage, not a slot: centred content with just enough room
+     for the glow to breathe, so the emblem fills it instead of perching in a
+     corner of it. Padding stays tight on purpose — every pixel here is plate,
+     not margin. */
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(8px, 2vw, 24px);
+  padding: clamp(0px, 1vw, 12px);
 }
 
 /* A single soft wash, offset behind the emblem so it reads as light falling on
@@ -6690,7 +6696,7 @@ code.inline {
   /* Fills the column: the cropped viewBox carries no dead margin, so the cap
      here is the column itself, not an arbitrary pixel value guarding against
      whitespace that no longer exists. */
-  max-width: 640px;
+  max-width: 700px;
   margin-inline: auto;
   animation: brand-in 0.6s ease-out both;
 }
