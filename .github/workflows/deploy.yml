@@ -99,7 +99,40 @@ jobs:
         # Locally, so a broken build fails in ~1 minute here instead of after a
         # Vercel upload. Vercel builds again on its own infrastructure with Node
         # 24; this catches the common case cheaply.
+        #
+        # ## Why the placeholders below
+        #
+        # `next build` evaluates route modules to collect their config, and
+        # `lib/auth/server.ts` throws at module scope when `NODE_ENV=production`
+        # and `BETTER_AUTH_SECRET` is absent. That is a deliberate safety
+        # property, and this is what it does to a CI build: the first version of
+        # this workflow failed here, `Failed to collect page data for
+        # /api/auth/[...all]`, and correctly refused to deploy anything.
+        #
+        # It is the same cause as the long-standing broken Vercel previews.
+        #
+        # The fix is placeholders, **not** the real secrets, because none of these
+        # values are used at build time — they only have to satisfy a module-load
+        # check:
+        #
+        # - `DATABASE_URL` only has to parse. Prisma connects lazily, so nothing
+        #   dials this host; verified by building successfully against a port with
+        #   nothing listening on it.
+        # - `BETTER_AUTH_SECRET` is read at runtime to sign session cookies.
+        #   Nothing bakes it into a build artefact, and this job's output is
+        #   thrown away.
+        #
+        # So the production session-signing key never has to live in GitHub
+        # Actions, which is strictly better than adding it as a secret to make a
+        # build pass. At least 32 characters, so Better Auth's own entropy check
+        # does not add noise to the log.
         run: npm run build
+        env:
+          DATABASE_URL: postgresql://build:build@127.0.0.1:5432/build?schema=public
+          BETTER_AUTH_SECRET: build-only-placeholder-not-used-at-runtime-0123456789
+          BETTER_AUTH_URL: http://localhost:3000
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          GSC_TOKEN_SECRET: build-only-placeholder-not-used-at-runtime-0123456789
 
   # ---------------------------------------------------------------- deploy ---
   deploy:
