@@ -3018,6 +3018,23 @@ code.inline {
 .hero {
   position: relative;
   isolation: isolate;
+
+  /* The glow behind every hero is `inset: -40% -20% auto -20%` — deliberately
+     wider than its own box, because a wash that stops dead at the container
+     edge reads as a rectangle rather than as light. Wider than the box means
+     it also pushes the document's scroll width out by a fifth of the section,
+     which on a dashboard is 126px of horizontal scroll nobody asked for.
+
+     This belongs on `.hero` rather than on `.marketing-hero` alone: the
+     dashboard overview is `.hero .app-hero` and was never inside a marketing
+     wrapper, so it kept the overflow after the marketing pages were fixed.
+
+     `clip` first, `hidden` as the fallback: `clip` does not create a scroll
+     container and is ignored entirely by browsers that do not know it, where
+     `hidden` then applies. Declared in that order so the newer value wins
+     where it is understood. */
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .hero::before {
@@ -5002,4 +5019,1330 @@ code.inline {
 .center .section-lede {
   margin-left: auto;
   margin-right: auto;
+}
+
+/* ==========================================================================
+   AUTH — SPLIT LAYOUT
+   ==========================================================================
+
+   ## Why a split at all
+
+   The form used to sit alone in the middle of a blank page, which is the
+   correct answer to "what is the shortest path from URL to submitted" and the
+   wrong answer to "why should I type my password into this". Nothing on the
+   left of the viewport told you who was asking.
+
+   So the page divides: the form keeps the right half at its current width,
+   and the left half carries the three facts a first-time visitor actually
+   needs — read-only, encrypted, no card. The form is not inside the panel;
+   it is beside it. That matters because the moment someone decides to sign
+   up, the prose should already be behind them rather than in front of them.
+
+   Below 960px the panel goes. It is reassurance, not content, and on a
+   360px phone it would push the email field below the fold — which is a
+   worse trade than the reassurance is worth.
+   ========================================================================== */
+
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  padding: 0;
+}
+
+/* ---- the reassurance panel ---------------------------------------------- */
+
+.auth-aside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  padding: clamp(32px, 5vw, 72px);
+  background:
+    linear-gradient(160deg, rgba(79, 124, 255, 0.1), rgba(139, 92, 246, 0.06) 55%, transparent),
+    var(--surface-2);
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+}
+
+/* A faint grid, echoing the hero. Decorative, clipped, behind everything. */
+.auth-aside::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 70% at 30% 50%, black, transparent);
+  pointer-events: none;
+}
+
+.auth-aside > * {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-aside-title {
+  font-size: clamp(26px, 3vw, 34px);
+  /* Explicit, because this was an `<h2>` (bold by UA default) and is now a
+     `<p>` (normal by UA default). Left implicit the change would have been
+     silent — the layout identical, the headline a third lighter. */
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.auth-aside-lede {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.6;
+  max-width: 42ch;
+}
+
+.auth-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-points li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.auth-points strong {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.auth-point-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border: 1px solid var(--accent-line);
+}
+
+.auth-aside-foot {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border);
+}
+
+/* ---- the form side ------------------------------------------------------ */
+
+.auth-form-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(28px, 5vw, 56px) clamp(20px, 4vw, 48px);
+  gap: 24px;
+}
+
+.auth-logo {
+  display: inline-block;
+  margin: 0;
+  text-decoration: none;
+}
+
+.auth-logo:hover {
+  text-decoration: none;
+}
+
+.auth-inner {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: clamp(24px, 4vw, 34px);
+  box-shadow: var(--shadow-md);
+}
+
+.auth-title {
+  font-size: clamp(22px, 3vw, 26px);
+  letter-spacing: -0.025em;
+  margin: 0 0 8px;
+}
+
+.auth-sub {
+  margin: 0 0 24px;
+}
+
+.auth-meta {
+  font-size: 13.5px;
+  color: var(--muted);
+  text-align: center;
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Reassurance first would push the email field down the page. The form wins
+     the fold; the panel is dropped rather than reordered, because a one-line
+     version of it would say less than nothing. */
+  .auth-aside {
+    display: none;
+  }
+
+  .auth-form-pane {
+    min-height: 100vh;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   SCAN — THE FUNNEL
+   ==========================================================================
+
+   Everything above the fold on this page is one input and one button. The
+   copy around it exists to remove an objection, not to fill space, so the
+   layout gives the form the visual weight and lets the prose sit under it.
+   ========================================================================== */
+
+.scan-hero {
+  padding-bottom: 0;
+  text-align: center;
+}
+
+.scan-hero .section-lede {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.scan-section {
+  padding-top: clamp(24px, 3vw, 36px);
+}
+
+/* The form is the focal object on this page, so it is the one surface that
+   gets the lift: a taller card, a stronger shadow, and a ring that ties it
+   to the accent. Everything else on the page is flat by comparison, which is
+   the point — there is exactly one thing to do here. */
+.scan-section .scan-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-lg);
+  padding: clamp(24px, 4vw, 36px);
+  position: relative;
+}
+
+.scan-section .field input {
+  font-size: 17px;
+  padding: 15px 16px;
+}
+
+.scan-section .scan-submit {
+  width: 100%;
+  justify-content: center;
+  min-height: 52px;
+  font-size: 15.5px;
+}
+
+.scan-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .scan-row {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .scan-row .field {
+    flex: 1 1 auto;
+  }
+
+  .scan-section .scan-submit {
+    width: auto;
+    flex: 0 0 auto;
+    margin-top: 27px; /* aligns with the input, not the label above it */
+  }
+}
+
+/* What you get: a 2x2 that reads as a checklist rather than a pricing table. */
+.scan-benefits {
+  margin-top: 24px;
+}
+
+.scan-after {
+  text-align: center;
+  margin-top: clamp(36px, 5vw, 56px);
+}
+
+/* ==========================================================================
+   WORKSPACE — SITE PAGE
+   ========================================================================== */
+
+/* The site page is one long document with nine panels in it. A sidebar link
+   per panel would be a lie (they are not routes), and scrolling nine screens
+   with no sense of position is how people lose a report they were reading.
+
+   So the head carries an anchor bar: in-page jumps to the sections that
+   actually exist below, which is what a `<nav>` pointing at fragments is for.
+   `scroll-margin-top` keeps each target clear of the sticky top bar — without
+   it the heading lands underneath the chrome and looks like a rendering bug. */
+
+.workspace-head {
+  margin-bottom: 20px;
+  scroll-margin-top: 92px;
+}
+
+.workspace-head h2 {
+  margin: 0 0 4px;
+  font-size: clamp(22px, 3vw, 28px);
+  letter-spacing: -0.025em;
+}
+
+.panel-nav {
+  display: flex;
+  gap: 4px;
+  margin: 18px 0 0;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  /* Fade at both edges so a clipped row says "there is more" rather than
+     looking like a card with a cut-off border. */
+  mask-image: linear-gradient(to right, black 88%, transparent);
+  -webkit-mask-image: linear-gradient(to right, black 88%, transparent);
+}
+
+.panel-nav a {
+  flex: 0 0 auto;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  transition:
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.panel-nav a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+/* Current section: tint *and* a border, so the position is not signalled by
+   colour alone — which also survives a colour-blind reader and a greyscale
+   print of a client report. */
+.panel-nav a.is-current {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  font-weight: 600;
+}
+
+.panel-nav a:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+/* Every panel on this page shares one top rhythm so scrolling past them
+   produces a regular beat rather than a set of differently-spaced blocks. */
+.panel-section {
+  margin-top: clamp(36px, 5vw, 56px);
+  scroll-margin-top: 92px;
+}
+
+/* Same offset without the margin, for an anchor that already sits inside a
+   grid. Giving it `.panel-section` would push it a column out of alignment
+   with its siblings; the only thing an in-grid target needs is to land below
+   the sticky top bar rather than underneath it. */
+.panel-anchor {
+  scroll-margin-top: 92px;
+}
+
+.panel-section > .section-title:first-child {
+  font-size: clamp(18px, 2.4vw, 21px);
+  letter-spacing: -0.018em;
+  margin-bottom: 4px;
+}
+
+/* ==========================================================================
+   PRIORITY — THE SIGNATURE COMPONENT
+   ==========================================================================
+
+   ## What it is
+
+   Every finding shows the two quantities the whole product is built on:
+   how much it is worth, and what it costs. They are drawn as meters rather
+   than printed as a ratio because a ratio is a division the reader has to do
+   themselves, and the entire claim of the product is that *we* did it.
+
+   ## Three rules that make it honest
+
+   **Value is normalised to the best finding currently on screen, and says
+   so.** A bar at 100% means "the best item in this list", not "maximal" —
+   there is no denominator for that. The caption states the reference.
+
+   **Effort runs the other way, and is drawn the other way.** A long effort
+   bar is bad, so it fills from the right in the neutral colour rather than
+   in the accent. Two bars filling in opposite directions is a deliberate
+   visual asymmetry: it stops the eye from reading "tall = good" for both.
+
+   **The number is never replaced by the bar.** The meter is `aria-hidden`
+   and the exact value sits next to it as text. A bar that means 8.4 and a
+   bar that means 7.9 look identical at this width; the digits do not.
+   ========================================================================== */
+
+.priority {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.priority-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.priority-label {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.priority-track {
+  height: 9px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  position: relative;
+}
+
+.priority-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  transition: width var(--t-slow) var(--ease-out);
+}
+
+/* Value fills from the left in the accent: more is better, so it grows the
+   way the eye expects a good thing to grow. */
+.priority-value .priority-fill {
+  background: linear-gradient(90deg, var(--accent), var(--cyan));
+}
+
+/* Effort fills from the right and in neutral: it is a cost, and colouring it
+   green because the bar is long would be reading the chart backwards. */
+.priority-effort .priority-fill {
+  background: var(--muted);
+  margin-left: auto;
+  opacity: 0.75;
+}
+
+.priority-effort.is-high .priority-fill {
+  background: var(--medium);
+  opacity: 1;
+}
+
+.priority-number {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 7ch;
+}
+
+.priority-value .priority-number {
+  color: var(--accent-strong);
+}
+
+.priority-note {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+  .priority-row {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* The digits wrap to their own line rather than being squeezed to three
+     characters by a shrinking `min-width`. */
+  .priority-number {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+/* ==========================================================================
+   SCORE RING
+   ==========================================================================
+
+   A conic gradient rather than an SVG: one property, no path data to keep in
+   sync with a number, and it degrades to a full ring in a browser without
+   `conic-gradient` rather than to a broken one.
+
+   The score is always printed in the middle. A ring whose fill angle is the
+   only representation of 94 would fail on a monochrome screen, with a colour
+   deficiency, and in a printed client report — all three of which are
+   situations this product gets read in.
+   ========================================================================== */
+
+.ring {
+  --ring-size: 116px;
+  --ring-thickness: 9px;
+  --ring-progress: 0;
+
+  position: relative;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  background:
+    conic-gradient(
+      from -90deg,
+      var(--ring-tone, var(--accent)) calc(var(--ring-progress) * 1%),
+      var(--surface-3) 0
+    );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - var(--ring-thickness) - 1px),
+    #000 calc(100% - var(--ring-thickness))
+  );
+  -webkit-mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - var(--ring-thickness) - 1px),
+    #000 calc(100% - var(--ring-thickness))
+  );
+}
+
+.ring-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-centre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.ring-value {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.ring-unit {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+
+/* Tonal rings. The value is printed regardless, so the ring is a second
+   reading of the same fact and never the only one. */
+.ring.tone-good {
+  --ring-tone: var(--good);
+}
+.ring.tone-medium {
+  --ring-tone: var(--medium);
+}
+.ring.tone-high {
+  --ring-tone: var(--high);
+}
+.ring.tone-critical {
+  --ring-tone: var(--critical);
+}
+
+/* ==========================================================================
+   STATES — EMPTY, LOADING, ERROR
+   ==========================================================================
+
+   ## Why these are styled at all
+
+   An empty page with no shape to it reads as "broken". These three states
+   are the ones a *new* customer sees first — they sign up, they scan, they
+   wait — so they are where the product is judged before it has done
+   anything.
+
+   The rule across all three: **say what happened, say what to do next, and
+   never imply data exists.** No skeleton where there is no data coming, no
+   "0" where the answer is "not measured", no red panel for a normal
+   waiting state.
+   ========================================================================== */
+
+/* ---- empty -------------------------------------------------------------- */
+
+.empty-state {
+  border: 1px dashed var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  padding: clamp(28px, 5vw, 44px) 24px;
+  text-align: center;
+  margin-top: 24px;
+}
+
+.empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.empty-state-title {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+.empty-state p {
+  margin: 0 auto;
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.empty-state .button {
+  margin-top: 18px;
+}
+
+/* ---- loading ------------------------------------------------------------ */
+
+/* A skeleton is only honest when something *is* coming. It is also only
+   useful when it matches the shape of what is coming, which is why these
+   are per-block rather than one generic grey rectangle: a report skeleton
+   that is three lines when the report is forty lines teaches the reader
+   that the page is flickering, not loading. */
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    var(--surface-3) 40%,
+    var(--surface-2) 80%
+  );
+  background-size: 300% 100%;
+  animation: skeleton-sweep 1.4s linear infinite;
+  border-radius: var(--r-sm);
+  display: block;
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+
+.skeleton-line {
+  height: 13px;
+  margin-bottom: 10px;
+}
+
+.skeleton-line.is-title {
+  height: 20px;
+  width: 46%;
+  margin-bottom: 16px;
+}
+
+.skeleton-line.is-short {
+  width: 62%;
+}
+
+.skeleton-block {
+  height: 96px;
+  border-radius: var(--r-md);
+}
+
+/* Under reduced motion the sweep stops and the block is a flat tint. A
+   shimmer is exactly the kind of continuous motion the preference exists to
+   stop, and a static grey block still communicates "pending". */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none !important;
+    background: var(--surface-2);
+  }
+}
+
+/* The live region this sits in announces itself; the bars are decoration. */
+.skeleton-stack {
+  display: block;
+}
+
+/* ---- error -------------------------------------------------------------- */
+
+/* Soft tint + ink + border, the same construction as `.badge` and the
+   severity tags. A saturated red panel with white text is the default
+   instinct and it makes routine, recoverable conditions — a site that is
+   slow to answer, a token that expired — look like data loss. */
+
+.alert {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--critical-line);
+  background: var(--critical-soft);
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 1.55;
+  margin: 0 0 16px;
+}
+
+.alert-icon {
+  flex: 0 0 auto;
+  color: var(--critical);
+  margin-top: 1px;
+}
+
+.alert-title {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.alert p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.alert a {
+  color: var(--link);
+  font-weight: 600;
+}
+
+/* Info is the same construction in blue — used for "we did something, here
+   is what it means", which is neither a warning nor an error. */
+.alert.is-info {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.alert.is-info .alert-icon {
+  color: var(--accent-strong);
+}
+
+.alert.is-warn {
+  border-color: var(--medium-line);
+  background: var(--medium-soft);
+}
+
+.alert.is-warn .alert-icon {
+  color: var(--medium);
+}
+
+/* ==========================================================================
+   FINDING CARD — refinement
+   ========================================================================== */
+
+/* The finding card is the unit the whole product is judged on, so it gets
+   the one gradient border on the page: a hairline of brand colour that
+   starts at the title and fades out, which ties the card to the product
+   without putting a coloured panel behind anything anyone has to read. */
+
+.finding {
+  scroll-margin-top: 92px;
+}
+
+.finding-head {
+  align-items: flex-start;
+}
+
+.finding-score {
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+/* The opportunity score is large enough to qualify as large text (26px/700),
+   but it is shown beside the word "opportunity" in 11px — so the *pair* has
+   to be legible and neither half can carry the meaning alone. */
+.score-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.score-cap {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* Effort and severity sit together under the title rather than floating
+   between paragraphs: they are attributes of the finding, not content. */
+.finding-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  align-items: center;
+}
+
+.finding-tags .muted {
+  font-size: 12.5px;
+}
+
+/* Row of key numbers. `auto-fit` so three stats and six stats both work
+   without a media query per breakpoint. */
+.stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(16px, 3vw, 30px);
+}
+
+.stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   RESPONSIVE — THE LONG TAIL
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .finding-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .finding-score {
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .score-cap {
+    margin-top: 0;
+  }
+
+  .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stat-row {
+    gap: 16px;
+  }
+
+  .action {
+    border-left-width: 4px;
+  }
+}
+
+@media (max-width: 400px) {
+  .container {
+    padding: 0 18px;
+  }
+
+  .app-main {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* ==========================================================================
+   AUDIT RESULTS
+   ========================================================================== */
+
+/* Replaces six inline `style` props that used to sit on this page. A margin
+   cannot respond to a breakpoint from inside a `style` object, and it cannot
+   be changed from the place the rest of the design lives. */
+.page-head {
+  margin-bottom: 18px;
+}
+
+.page-head h2 {
+  margin: 0 0 4px;
+  letter-spacing: -0.025em;
+}
+
+.page-head .progress-note {
+  margin: 0;
+}
+
+.page-head-scope {
+  margin-bottom: 20px;
+}
+
+/* ---- score card --------------------------------------------------------- */
+
+.score-row {
+  align-items: center;
+  gap: clamp(18px, 3vw, 28px);
+  flex-wrap: wrap;
+}
+
+.score-summary {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.score-summary .score-band {
+  margin: 0 0 6px;
+}
+
+.score-origin {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: var(--text);
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.score-summary .progress-note {
+  margin: 0;
+}
+
+/* The ring needs a box that holds both the ring and its centred value without
+   the value affecting the ring's layout. `position: relative` on the wrapper,
+   `absolute` on the centre — the number can then be any size without the ring
+   growing to match it. */
+.ring-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- toolbar ------------------------------------------------------------
+ *
+ * Filter and sort sit directly under the heading rather than in a sticky bar:
+ * a sticky control on a page whose content is a list of accordions spends most
+ * of its time covering the thing you opened it to read.
+ */
+
+.audit-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.audit-toolbar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.audit-toolbar-head h3 {
+  margin: 0;
+}
+
+.audit-count {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.audit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* A wrapping row of chips rather than a `<select>`. Five severities is within
+   the range where every option can be visible at once, and a filter you can
+   see the whole state of beats one you have to open to read — you can tell at a
+   glance that CRITICAL is zero because there is no CRITICAL chip with a count. */
+.sev-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sev-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition:
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.sev-filter-btn:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+/* Active state carries three signals — tint, border, weight — so the selected
+   filter is not conveyed by colour alone. */
+.sev-filter-btn.is-active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.sev-filter-btn:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.sev-filter-n {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-radius: var(--r-pill);
+  padding: 1px 7px;
+}
+
+.sev-filter-btn.is-active .sev-filter-n {
+  color: var(--accent-strong);
+  background: var(--surface);
+}
+
+.audit-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.audit-sort .field-label {
+  margin: 0;
+}
+
+.audit-select {
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 7px 10px;
+  min-height: 34px;
+  cursor: pointer;
+}
+
+.audit-select:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+  border-color: var(--accent-strong);
+}
+
+/* ---- the groups ---------------------------------------------------------
+ *
+ * `<details>` throughout. See `issue-groups.tsx` for why the platform's own
+ * disclosure beats a div with a click handler: it is keyboard-operable,
+ * announced as expanded/collapsed, removed from the tree when closed, and
+ * present even if no JavaScript loads.
+ */
+
+.issue-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.issue-group {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+  transition:
+    border-color var(--t-base) var(--ease),
+    box-shadow var(--t-base) var(--ease);
+}
+
+.issue-group:hover {
+  border-color: var(--accent-line);
+}
+
+.issue-group[open] {
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow-sm);
+}
+
+/* The severity tint bleeds in from the left as a 3px rail, so a column of
+   closed groups reads as a ranked list — worst at the top — without opening
+   any of them. The tag carries the same information in words; this is the
+   peripheral-vision layer on top of it. */
+.issue-group[open] .issue-group-head {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.issue-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  transition: background var(--t-fast) var(--ease);
+}
+
+.issue-group-head:hover {
+  background: var(--surface-2);
+}
+
+/* The UA's disclosure triangle is removed because the chevron below replaces
+   it. Removing the marker without replacing the affordance would leave a
+   summary that looks like static text. */
+.issue-group-head::-webkit-details-marker {
+  display: none;
+}
+
+.issue-group-head::marker {
+  content: "";
+}
+
+.sev-tag {
+  flex: 0 0 auto;
+}
+
+.issue-group-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.issue-group-count {
+  flex: 0 0 auto;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.issue-group-rule {
+  flex: 0 0 auto;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.issue-group-chev {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform var(--t-base) var(--ease);
+}
+
+.issue-group[open] .issue-group-chev {
+  transform: rotate(180deg);
+}
+
+.issue-group-head:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -3px;
+}
+
+.issue-group-body {
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.issue-pages .queries-label {
+  margin: 0 0 8px;
+}
+
+.issue-page-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.issue-page-list a {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  display: block;
+  padding: 6px 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  overflow-wrap: anywhere;
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.issue-page-list a:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+/* Detail keys arrive lowercase from the rule definitions; this replaces the
+   inline `textTransform` that used to sit on each one. */
+.issue-detail-key {
+  text-transform: capitalize;
+}
+
+/* ---- all individual findings ------------------------------------------- */
+
+.all-findings {
+  margin-top: 18px;
+}
+
+.all-findings-summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--link);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.all-findings-summary::-webkit-details-marker {
+  display: none;
+}
+
+.all-findings-summary::after {
+  content: "▾";
+  font-size: 12px;
+  color: var(--muted);
+  transition: transform var(--t-base) var(--ease);
+}
+
+.all-findings[open] .all-findings-summary::after {
+  transform: rotate(180deg);
+}
+
+.all-findings-summary:hover {
+  text-decoration: underline;
+}
+
+.all-findings-summary:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.all-findings-body {
+  margin-top: 6px;
+}
+
+@media (max-width: 760px) {
+  /* The rule code and the count are the first things to go: the message and
+     the severity are what a reader needs, and the rule code is repeated
+     nowhere else but is also in the expanded panel. */
+  .issue-group-rule {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .issue-group-head {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  .issue-group-message {
+    flex: 1 1 100%;
+    order: 3;
+    font-size: 14.5px;
+  }
+
+  .issue-group-chev {
+    margin-left: auto;
+  }
+
+  .audit-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .audit-sort {
+    justify-content: space-between;
+  }
+
+  .audit-select {
+    flex: 1 1 auto;
+  }
 }

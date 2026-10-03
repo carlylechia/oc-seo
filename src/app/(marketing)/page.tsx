@@ -226,13 +226,13 @@ export default function LandingPage() {
       {/* ---- 1. the journey ------------------------------------------------ */}
       <section className="section" id="how-it-works">
         <div className="container">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">How it works</p>
             <h2 className="section-heading">Three steps, about a minute</h2>
             <p className="section-lede">
               The third one is the reason the tool exists.
             </p>
-          </div>
+          </Reveal>
 
           <ol className="steps">
             {STEPS.map((step, index) => (
@@ -256,13 +256,13 @@ export default function LandingPage() {
       {/* ---- 2. why it is hard --------------------------------------------- */}
       <section className="section section-alt">
         <div className="container">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">The problem</p>
             <h2 className="section-heading">The list is not the problem</h2>
             <div className="container-narrow">
               <p className="section-lede">{PITCH}</p>
             </div>
-          </div>
+          </Reveal>
 
           <div className="problem-grid">
             {PROBLEMS.map((problem, index) => (
@@ -288,14 +288,14 @@ export default function LandingPage() {
       {/* ---- 3. how this is different -------------------------------------- */}
       <section className="section" id="different">
         <div className="container">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">How is this different?</p>
             <h2 className="section-heading">A list of problems, or a ranked plan</h2>
             <p className="section-lede">
               Both outputs come from the same crawl. The difference is what you
               are expected to do next.
             </p>
-          </div>
+          </Reveal>
 
           <div className="diff">
             <Reveal i={0} className="diff-panel diff-panel-before">
@@ -383,14 +383,14 @@ export default function LandingPage() {
       {/* ---- 4. what it does ----------------------------------------------- */}
       <section className="section section-alt" id="features">
         <div className="container">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">What it does</p>
             <h2 className="section-heading">Four things, no paid data behind them</h2>
             <p className="section-lede">
               Each one is built on data we already hold. No paid data provider is
               required for any of it.
             </p>
-          </div>
+          </Reveal>
 
           <div className="feature-grid">
             {FEATURES.map((feature, index) => (
@@ -409,7 +409,7 @@ export default function LandingPage() {
       {/* ---- 5. what it finds ---------------------------------------------- */}
       <section className="section" id="detectors">
         <div className="container">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">What it finds</p>
             <h2 className="section-heading">Four detectors, four specific losses</h2>
             <p className="section-lede">
@@ -418,7 +418,7 @@ export default function LandingPage() {
               the shape each detector looks for — they are illustrative and carry
               no values.
             </p>
-          </div>
+          </Reveal>
 
           <div className="feature-grid">
             {DETECTORS.map((detector, index) => (
@@ -457,7 +457,7 @@ export default function LandingPage() {
       {/* ---- 6. safety ------------------------------------------------------ */}
       <section className="section section-alt" id="security">
         <div className="container">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">Your clients&apos; data</p>
             <h2 className="section-heading">Four promises, in writing</h2>
             <p className="section-lede">
@@ -465,7 +465,7 @@ export default function LandingPage() {
               holding commercially sensitive information. That is treated as a
               constraint here, not a feature.
             </p>
-          </div>
+          </Reveal>
 
           <div className="security-grid">
             {SECURITY.map((item, index) => (
@@ -521,14 +521,14 @@ export default function LandingPage() {
       {/* ---- 7. pricing ----------------------------------------------------- */}
       <section className="section" id="pricing-preview">
         <div className="container">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">Pricing</p>
             <h2 className="section-heading">Start free for {TRIAL_DAYS} days</h2>
             <p className="section-lede">
               Cancel by not paying, and your data stays readable until you delete
               it.
             </p>
-          </div>
+          </Reveal>
 
           <div className="price-teaser">
             {PLANS.map((plan, index) => (
@@ -563,10 +563,10 @@ export default function LandingPage() {
       {/* ---- 8. questions --------------------------------------------------- */}
       <section className="section section-alt" id="faq">
         <div className="container container-narrow">
-          <div className="section-head reveal">
+          <Reveal className="section-head">
             <p className="section-label">FAQ</p>
             <h2 className="section-heading">Questions worth answering</h2>
-          </div>
+          </Reveal>
 
           <details className="faq">
             <summary className="faq-q">

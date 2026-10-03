@@ -67,6 +67,7 @@ export type IconName =
   | "menu"
   | "external"
   | "clock"
+  | "card"
   | "sparkle";
 
 /**
@@ -120,6 +121,11 @@ const PATHS: Record<IconName, string> = {
   menu: "M4 7h16M4 12h16M4 17h16",
   external: "M14 4h6v6M20 4l-8.5 8.5M18 14v5a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V8a1.5 1.5 0 0 1 1.5-1.5H10",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5.3l3.3 2",
+  // A card, for "no card required". Drawn as the object rather than as a
+  // cross-out over it: the promise is the absence of a barrier, not the
+  // cancellation of one, and a struck-through card reads as "we do not take
+  // payment", which is not the claim.
+  card: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM2 10.5h20M5.5 15h4",
   sparkle: "M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9L12 3.5ZM18.5 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z",
 };
 

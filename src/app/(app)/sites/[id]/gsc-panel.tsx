@@ -175,7 +175,7 @@ export function GscPanel({
   }
 
   return (
-    <div className="card stat-card gsc-panel">
+    <div className="card stat-card gsc-panel panel-anchor" id="search-console">
       <div className="gsc-head">
         <h3>Search Console</h3>
         <span className={`badge ${connected ? "badge-good" : "badge-muted"}`}>

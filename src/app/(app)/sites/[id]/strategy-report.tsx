@@ -9,7 +9,7 @@ import type { StoredReport } from "./report-schema";
  */
 export function StrategyReport({ report }: { report: StoredReport }) {
   return (
-    <section className="strategy-report">
+    <section className="strategy-report panel-section" id="strategy">
       <div className="card">
         <div className="gsc-head">
           <h3>Strategy plan</h3>
