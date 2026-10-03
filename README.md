@@ -303,37 +303,25 @@ first on `PATH`.
 
 #### Why the `verify` build uses placeholder secrets
 
-`next build` evaluates route modules to collect their config, and
-`lib/auth/server.ts` throws at module scope when `NODE_ENV=production` and
-`BETTER_AUTH_SECRET` is missing. So the build fails with:
+`next build` evaluates route modules to collect their config. The auth stack
+used to throw at module scope when `NODE_ENV=production` and
+`BETTER_AUTH_SECRET` was missing, which failed builds with
+`Failed to collect page data for /api/auth/[...all]` — and was also the cause
+of the long-broken Vercel previews.
 
-```
-Error: Failed to collect page data for /api/auth/[...all]
-  [cause]: Error: BETTER_AUTH_SECRET is required in production.
-```
+That guard has since moved to fire on use rather than on import
+(`getAuth()` in `lib/auth/server.ts` builds the instance lazily, and the auth
+route is `force-dynamic` so the build never executes it). A build therefore
+needs no secrets at all — verified by building with every secret stripped —
+and a running application without a secret still refuses to serve auth, which
+is pinned by `src/lib/auth/__tests__/server-lazy.test.ts`.
 
-The `verify` job supplies **placeholders**, not real secrets, because none of the
-values are used at build time — they only have to satisfy a module-load check.
-`DATABASE_URL` merely has to parse, because Prisma connects lazily (verified by
-building successfully against a port with nothing listening on it), and
-`BETTER_AUTH_SECRET` is read at runtime to sign session cookies. So the
-production session-signing key never needs to live in GitHub Actions, which is
-strictly better than adding it as a secret just to make a build pass.
-
-**This is also the cause of the failing Vercel previews**, which have been erroring
-for as long as the project has been up. A preview build runs in
-`NODE_ENV=production` with no `BETTER_AUTH_SECRET`, so it fails the same way.
-
-Enabling previews therefore needs one of:
-
-1. Give the Preview environment the production `BETTER_AUTH_SECRET` — which also
-   means giving preview builds `GSC_TOKEN_SECRET`, so they could decrypt
-   production OAuth tokens. This is the option previously blocked, and it is why
-   it was not forced.
-2. **Move the guard so it fires on use rather than on import.** Then a build needs
-   no secrets at all, previews work, and a running application with no secret
-   still refuses to serve auth. Option 2 is the correct fix; it was not done here
-   because it touches security-critical code and was not in scope.
+The `verify` job still supplies **placeholders**, not real secrets, as
+defence in depth: none of the values are used at build time — `DATABASE_URL`
+merely has to parse, because Prisma connects lazily (verified by building
+successfully against a port with nothing listening on it). So the production
+session-signing key never needs to live in GitHub Actions, which is strictly
+better than adding it as a secret just to make a build pass.
 
 ### Scheduled sync
 

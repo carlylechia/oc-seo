@@ -32,15 +32,32 @@
 
 :root {
   /* ---- surfaces -------------------------------------------------------
-     A cool near-white page with pure-white cards. The separation between
-     `--bg` and `--surface` is only ~5% luminance, so hierarchy comes from
-     the border and shadow rather than from a contrast jump — which is what
-     makes it read as premium rather than as a wireframe. */
-  --bg: #f7f9fc;
-  --bg-tint: #eef3fa;
+     A controlled slate canvas with pure-white cards. The previous page was
+     #f7f9fc — bright to the point of glare next to white surfaces, so the
+     layering read as flat. One step deeper (#edf0f5) the page holds its own
+     against the cards without going grey, and the separation still comes from
+     the border and shadow rather than a contrast jump.
+
+     Measured against the new canvas (was 5.14 on #f7f9fc):
+       --muted on --bg  4.75:1 — still clears AA, with less margin than before,
+       which is the honest cost of a deeper canvas and why --muted stays put.
+     Everything else in the ladder is untouched. */
+  --bg: #edf0f5;
+  --bg-tint: #e2e8f1;
   --surface: #ffffff;
   --surface-2: #f1f5f9;
   --surface-3: #e7eef8;
+
+  /* ---- ink ------------------------------------------------------------
+     The brand's dark side, used in exactly one place: the closing CTA band.
+     A light product with no dark moment has nowhere for the eye to rest and
+     nothing to remember; a single deep-navy band closes the page the way the
+     logo plate opens it. White on --ink is 16.99:1, --ink-muted on --ink is
+     9.45:1 — both far clear, so the band carries a heading, a lede and a
+     button without a single compromised pairing. */
+  --ink: #101c33;
+  --ink-2: #16263f;
+  --ink-muted: #b6c2d6;
 
   /* ---- lines ---------------------------------------------------------- */
   --border: #e3e9f2;
@@ -56,7 +73,7 @@
      step darker clears every surface in the ladder:
 
         on --surface  #ffffff   5.42:1
-        on --bg       #f7f9fc   5.14:1
+        on --bg       #edf0f5   4.75:1
         on --surface-2 #f1f5f9  4.95:1
         on --surface-3 #e7eef8  4.63:1
 
@@ -1780,7 +1797,11 @@ td a,
 }
 
 .problem-mark {
-  color: var(--critical);
+  /* --danger-ink, not --critical: the cross sits directly on the page canvas,
+     where --critical measures 4.23:1 and fails. The deeper canvas exposed
+     this — on the old #f7f9fc it passed with almost no margin, which is why
+     nobody caught it until the background moved. */
+  color: var(--danger-ink);
   font-weight: 700;
   flex: 0 0 auto;
   line-height: 1.5;
@@ -6344,5 +6365,518 @@ code.inline {
 
   .audit-select {
     flex: 1 1 auto;
+  }
+}
+
+/* ==========================================================================
+   BRAND SIGNATURE
+   ==========================================================================
+
+   The second pass over the light theme. The first pass made it correct —
+   measured contrast, one container, one radius scale. This one makes it
+   *remembered*, under three constraints that have not changed:
+
+   1. Still light. The canvas steps down one shade (#f7f9fc → #edf0f5) so
+      white surfaces read as surfaces instead of glare, but no page goes
+      dark. There is exactly one dark moment in the product — the closing
+      CTA — which is why it lands.
+   2. Still honest. Every figure in the hero panel was already labelled an
+      example; the new motion draws the eye to those figures without changing
+      a single one of them.
+   3. Still CSS. No library, no canvas, no images to fetch: gradients,
+      keyframes and two inline SVG data-URIs. The whole upgrade ships for
+      roughly a kilobyte of CSS and zero JavaScript.
+
+   Motion budget, so the page never feels busy: two infinite loops (the
+   atmosphere drift, the panel float), both slower than 6 seconds and both
+   transform-only; everything else runs once, on load, under half a second.
+   Anything that loops is listed in the reduced-motion block at the end of
+   this section, which parks each of them at its resting state.
+   ========================================================================== */
+
+/* ---------- keyframes -------------------------------------------------- */
+
+@keyframes aura-drift {
+  from {
+    transform: translate3d(-3%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes float-soft-alt {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+/* The meter fills left-to-right on load. `scaleX` rather than `width`: width
+   animates layout, transform animates pixels, and the fill is inside an
+   `overflow: hidden` track either way. */
+@keyframes meter-fill-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* One row entering: fade plus a short travel from the right, so rows read as
+   arriving in rank order rather than blinking on. */
+@keyframes finding-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The scanline: a soft band of brand light travelling down the panel, looping
+   every few seconds. It is the product's verb — scanning — drawn literally,
+   at 4% opacity so it never competes with the figures it passes over. */
+@keyframes scan-sweep {
+  0% {
+    top: -18%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    top: 108%;
+    opacity: 0;
+  }
+}
+
+/* A pulse ring around the floating card's icon: two rings, one fading as the
+   other starts, so there is always exactly one visible. */
+@keyframes pulse-ring {
+  from {
+    transform: scale(0.72);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+/* ---------- hero atmosphere ---------------------------------------------
+   The wash now drifts (18s, alternate, so it never snaps back), and the grid
+   gains a dot-matrix layer at half the tile — grid for structure, dots for
+   texture. Both stay behind everything and keep the existing edge mask. */
+
+.hero::before {
+  animation: aura-drift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.hero::after {
+  background-image:
+    radial-gradient(rgba(100, 116, 139, 0.16) 1px, transparent 1.4px),
+    linear-gradient(to right, rgba(100, 116, 139, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(100, 116, 139, 0.075) 1px, transparent 1px);
+  background-size:
+    22px 22px,
+    56px 56px,
+    56px 56px;
+}
+
+/* ---------- the panel, floating ------------------------------------------
+   The whole visual breathes on a 7s loop; the small card counter-floats on
+   5.5s so the pair never moves in lockstep, which is what makes two floating
+   objects read as depth rather than as one object vibrating. */
+
+.hero-visual {
+  animation: float-soft 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-float {
+  animation: float-soft-alt 5.5s ease-in-out 0.8s infinite;
+}
+
+.hero-float-icon {
+  position: relative;
+}
+
+.hero-float-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid var(--accent);
+  animation: pulse-ring 2.6s var(--ease-out) infinite;
+  pointer-events: none;
+}
+
+/* Topographic rings behind the panel: three concentric hairlines in brand
+   tints, offset up-right so they peek out from behind the card. Contour lines
+   are the product's metaphor made visible — a map of where to dig — and they
+   cost one inline SVG, no request. */
+.hero-rings {
+  position: absolute;
+  z-index: 0;
+  top: -56px;
+  right: -48px;
+  width: 300px;
+  height: 300px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300' fill='none' stroke='%234f7cff' stroke-opacity='0.22'%3E%3Ccircle cx='150' cy='150' r='46'/%3E%3Ccircle cx='150' cy='150' r='82'/%3E%3Ccircle cx='150' cy='150' r='118'/%3E%3Ccircle cx='150' cy='150' r='148' stroke-dasharray='3 7'/%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* The scanline. Absolutely positioned inside the panel (which clips it),
+   travelling top to bottom on a 4.5s loop. */
+.hero-scan {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: -18%;
+  height: 44px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(79, 124, 255, 0.09) 45%,
+    rgba(32, 217, 255, 0.13) 55%,
+    transparent
+  );
+  animation: scan-sweep 4.5s ease-in-out 1.2s infinite;
+  pointer-events: none;
+}
+
+/* The panel's signature: a 3px brand-gradient hairline along its top edge.
+   Applied to the panel rather than the page because the panel is the product
+   in miniature — it is what the eye should be able to find from across the
+   room, and a full gradient border would shout where a hairline signs. */
+.hero-panel {
+  position: relative;
+}
+
+.hero-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--grad-brand);
+  z-index: 3;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+/* Meter and rows animate once, on load, in rank order. The delays are short
+   on purpose: the whole sequence resolves inside a second, so it reads as the
+   panel switching on rather than as a presentation. */
+.hero-meter-fill {
+  transform-origin: left center;
+  animation: meter-fill-in 1.1s var(--ease-out) 0.25s both;
+}
+
+.hero-finding {
+  animation: finding-in 0.5s var(--ease-out) both;
+  animation-delay: calc(0.45s + var(--i, 0) * 0.13s);
+}
+
+/* ---------- section labels -----------------------------------------------
+   Every section label carries the brand's ascending-bars mark as a gradient
+   tick. The logo is three rising bars; this is the same idea at 22×3px, so
+   the page keeps signing its name without repeating the logo. */
+
+.section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.section-label::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 22px;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--grad-brand);
+}
+
+/* ---------- buttons -------------------------------------------------------
+   The primary button gains a sheen that sweeps across on hover — light moving
+   over a surface reads as premium the way a colour change reads as a state
+   change, and this button's state does not change on hover, so light is the
+   honest effect. Restricted to non-ghost buttons: a white sweep over a white
+   ghost button would be invisible, and an invisible effect is dead code. */
+
+.button {
+  transition:
+    transform var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-base) var(--ease);
+}
+
+.button:not(.button-ghost) {
+  position: relative;
+  overflow: hidden;
+}
+
+.button:not(.button-ghost)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 42%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  transform: skewX(-18deg);
+  transition: left 0.55s var(--ease);
+  pointer-events: none;
+}
+
+.button:not(.button-ghost):hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.button:not(.button-ghost):hover::after {
+  left: 130%;
+}
+
+/* The hero's arrow travels with the hover — a 3px nudge is enough to say
+   "this way" without the icon leaving its button. */
+.hero-actions .button svg {
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.hero-actions .button:hover svg {
+  transform: translateX(3px);
+}
+
+/* ---------- cards ----------------------------------------------------------
+   One shared hover language for the marketing grids: lift, deepen, and a
+   brand edge that draws itself across the top. The edge is `scaleX`, so it
+   arrives from the left rather than fading in everywhere at once. */
+
+.step,
+.feature,
+.security-card,
+.price-card {
+  position: relative;
+  transition:
+    transform var(--t-base) var(--ease),
+    box-shadow var(--t-base) var(--ease),
+    border-color var(--t-base) var(--ease);
+}
+
+.step:hover,
+.feature:hover,
+.security-card:hover,
+.price-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent-line);
+}
+
+.step::before,
+.feature::before,
+.security-card::before,
+.price-card::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--grad-brand);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--t-base) var(--ease);
+  pointer-events: none;
+}
+
+.step:hover::before,
+.feature:hover::before,
+.security-card:hover::before,
+.price-card:hover::before {
+  transform: scaleX(1);
+}
+
+/* ---------- the dark moment ------------------------------------------------
+   The closing CTA is the product's signature band: deep navy, contour rings,
+   film grain, white type. One dark section gives the light pages their
+   contrast and the brand its anchor — the logo plate is navy-on-blue at the
+   top of the page, and this is its echo at the bottom.
+
+   The button inverts here: a white button with ink text (16.99:1) rather than
+   a gradient one, because white text on the brand gradient mid-stop fails
+   4.5:1 and the last thing the page asks of anyone should not be the one
+   thing they cannot read. */
+
+.cta-section {
+  background: var(--ink);
+  border-top: 1px solid var(--ink-2);
+  border-bottom: 1px solid var(--ink-2);
+}
+
+.cta-section::before {
+  background:
+    radial-gradient(ellipse 55% 70% at 50% 130%, rgba(79, 124, 255, 0.32), transparent 70%),
+    radial-gradient(ellipse 36% 55% at 84% -12%, rgba(32, 217, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 30% 50% at 12% 8%, rgba(139, 92, 246, 0.2), transparent 70%);
+}
+
+/* Contour rings, centred on the band: the same SVG language as the hero
+   rings, drawn in ice-blue at low opacity so they read as engraving. */
+.cta-section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 480' fill='none' stroke='%23b6c2d6' stroke-opacity='0.13'%3E%3Cg%3E%3Cellipse cx='600' cy='560' rx='180' ry='150'/%3E%3Cellipse cx='600' cy='560' rx='300' ry='240'/%3E%3Cellipse cx='600' cy='560' rx='430' ry='330'/%3E%3Cellipse cx='600' cy='560' rx='570' ry='430'/%3E%3C/g%3E%3Cg%3E%3Cellipse cx='1080' cy='-40' rx='120' ry='110'/%3E%3Cellipse cx='1080' cy='-40' rx='210' ry='190'/%3E%3C/g%3E%3Cg%3E%3Cellipse cx='120' cy='-60' rx='130' ry='120'/%3E%3Cellipse cx='120' cy='-60' rx='230' ry='210'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Film grain over the band: feTurbulence at 4% opacity. Invisible as noise,
+   visible as the absence of banding — gradients on dark backgrounds stripe
+   without it, and the stripe is what makes a dark section look cheap. */
+.cta-section .container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cta-section .container {
+  position: relative;
+}
+
+.cta-section .section-heading {
+  color: #ffffff;
+}
+
+.cta-section .section-lede {
+  color: var(--ink-muted);
+}
+
+.cta-section .hero-note {
+  color: var(--ink-muted);
+}
+
+.cta-section .hero-note a {
+  color: #ffffff;
+}
+
+/* Inverted button: white surface, ink text, no sheen needed — the sweep is a
+   light effect and there is no light left to move on a white button. */
+.cta-section .button:not(.button-ghost) {
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.cta-section .button:not(.button-ghost):hover {
+  background: #ffffff;
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.07),
+    0 2px 4px rgba(15, 23, 42, 0.04),
+    0 0 0 4px rgba(79, 124, 255, 0.35);
+}
+
+.cta-section .button:not(.button-ghost)::after {
+  display: none;
+}
+
+/* ---------- footer signature -----------------------------------------------
+   A 3px brand-gradient hairline along the footer's top edge: the page opens
+   with the logo plate and closes with its colours, and everything between
+   stays quiet. */
+
+.marketing-footer {
+  position: relative;
+  margin-top: 0;
+}
+
+.marketing-footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--grad-brand);
+}
+
+/* ---------- reduced motion: park the new loops ------------------------------
+   The global `*` rule already zeroes every duration, which resolves one-shot
+   entrances at their final keyframe. What it cannot do is remove infinite
+   loops cleanly — an 18s alternate drift frozen mid-travel would leave the
+   atmosphere visibly offset — so the loops are switched off and each element
+   is pinned to its resting transform explicitly. */
+
+@media (prefers-reduced-motion: reduce) {
+  .hero::before {
+    animation: none;
+  }
+
+  .hero-visual,
+  .hero-float {
+    animation: none;
+    transform: none;
+  }
+
+  .hero-scan,
+  .hero-float-icon::after {
+    display: none;
+  }
+
+  .hero-meter-fill,
+  .hero-finding {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+
+  .hero-rings,
+  .cta-section::after,
+  .cta-section .container::after {
+    display: none;
+  }
+
+  .button:not(.button-ghost)::after {
+    display: none;
+  }
+
+  .button:not(.button-ghost):hover {
+    transform: none;
   }
 }

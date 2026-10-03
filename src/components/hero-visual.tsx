@@ -61,8 +61,13 @@ export function HeroVisual() {
       {/* Decorative wash behind the panel. Suppressed with the rest of the
           atmosphere under prefers-reduced-motion. */}
       <span className="hero-visual-glow" />
+      {/* Contour rings peeking out from behind the panel — the product's
+          metaphor (a map of where to dig) drawn as decoration. */}
+      <span className="hero-rings" />
 
       <div className="hero-panel">
+        {/* The scanline: brand light travelling down the panel on a loop. */}
+        <span className="hero-scan" />
         {/* ---- title bar -------------------------------------------- */}
         <div className="hero-panel-bar">
           <span className="hero-dots">

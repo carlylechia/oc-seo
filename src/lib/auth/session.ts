@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/server";
+import { getAuth } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { DEFAULT_PLAN, getPlan, type PlanId } from "@/lib/pricing";
 
@@ -22,7 +22,7 @@ import { DEFAULT_PLAN, getPlan, type PlanId } from "@/lib/pricing";
 
 /** Read the current session, or null. Safe to call on a public page. */
 export async function getSession() {
-  return auth.api.getSession({ headers: await headers() });
+  return getAuth().api.getSession({ headers: await headers() });
 }
 
 export async function getCurrentUser() {
