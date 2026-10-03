@@ -61,7 +61,11 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
       className={`brand-graphic${compact ? " is-compact" : ""}`}
       aria-hidden="true"
     >
-      <svg className="brand-svg" viewBox="0 0 560 560" focusable="false">
+      {/* Cropped to the ink, not the canvas: the window (12 22 536 516) keeps
+          the composition's centre on (280, 280) — so every rotation origin
+          still holds — while trimming the transparent margin that left the
+          emblem floating small inside its own column. */}
+      <svg className="brand-svg" viewBox="12 22 536 516" focusable="false">
         <defs>
           <linearGradient id={edge} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#4f7cff" />
