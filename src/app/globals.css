@@ -6056,30 +6056,6 @@ code.inline {
     transform: translate3d(3%, 2%, 0) scale(1.08);
   }
 }
-
-@keyframes float-soft {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
-}
-
-@keyframes float-soft-alt {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(5px);
-  }
-}
-
-/* The meter fills left-to-right on load. `scaleX` rather than `width`: width
-   animates layout, transform animates pixels, and the fill is inside an
-   `overflow: hidden` track either way. */
 /* ---------- hero atmosphere ---------------------------------------------
    The wash now drifts (18s, alternate, so it never snaps back), and the grid
    gains a dot-matrix layer at half the tile — grid for structure, dots for
@@ -6372,9 +6348,9 @@ code.inline {
    loops cleanly — an 18s alternate drift frozen mid-travel would leave the
    atmosphere visibly offset — so the loops are switched off and each element
    is pinned to its resting transform explicitly. For the emblem that means:
-   rings parked unrotated, bars at full height, dashes static, glass docked
-   at the top, chips un-floated. Nothing disappears except motion itself, so
-   the composition survives intact. */
+   rings parked unrotated, bars at full height, sheen and pings gone,
+   satellites docked, ring and sparkline fully drawn. Nothing disappears
+   except motion itself, so the composition survives intact. */
 
 @media (prefers-reduced-motion: reduce) {
   .hero::before {
@@ -6387,13 +6363,32 @@ code.inline {
 
   .brand-ring-a,
   .brand-ring-b,
-  .brand-orbit,
-  .brand-glass-counter,
   .brand-bar,
-  .brand-path,
+  .brand-sheen,
   .brand-spark,
-  .brand-chip {
+  .brand-ping,
+  .brand-sat-a,
+  .brand-sat-b {
     animation: none !important;
+  }
+
+  /* One-shots resolve to their finished state: ring drawn, line drawn, area
+     visible. Without this the global duration-zeroing would still land them
+     correctly via fill, but stating it here keeps the emblem's resting state
+     in one place instead of depending on a rule fifty pages up. */
+  .brand-arc {
+    animation: none !important;
+    stroke-dashoffset: 17;
+  }
+
+  .brand-spark-line {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+
+  .brand-area {
+    animation: none !important;
+    opacity: 1;
   }
 
   .hero-rings,
@@ -6536,16 +6531,21 @@ code.inline {
    BRAND EMBLEM — The Climb
    ==========================================================================
 
-   The product's visual identity in one composition: a search glass orbiting
-   a navy plate of rising signal bars, with a dashed trajectory climbing to
-   #1. It replaces the audit mock that used to sit in the hero — a mock needs
-   "Example" labels on every figure, while an emblem needs none, because it
-   asserts nothing about the reader's site.
+   The product's visual identity in one composition: a navy glass
+   mission-control plate (audit bars, self-drawing score ring, rank pill,
+   recovery sparkline), ringed by a precessing orbit ellipse, with a drifting
+   search glass and a docked Search Console pill as satellites.
 
-   Motion budget: four slow loops (rings 44–60s, orbit 14s, bars 2.8s,
-   sparks 2.2s) plus one marching dash — all transform, opacity or
-   stroke-dashoffset, so the compositor never touches layout. The whole thing
-   is aria-hidden decoration; the entrance resolves in 0.6s and every loop
+   It replaces the audit mock that used to sit in the hero. A mock needs
+   "Example" labels on every figure; an emblem needs none, because it asserts
+   nothing about the reader's site — score, ranks and sparkline use the
+   product's visual language but measure nothing, with no axis and no site
+   attached, in a context no real report could be mistaken for.
+
+   Motion budget: two slow ring loops, one bar wave, twinkles, two satellite
+   floats, one ping family — all transform or opacity — plus three one-shot
+   entrances (plate sheen, arc draw, sparkline draw). The whole thing is
+   aria-hidden decoration; entrances resolve under a second and every loop
    parks at rest under reduced motion.
    ========================================================================== */
 
@@ -6584,13 +6584,6 @@ code.inline {
   }
 }
 
-/* Dash period is 15 (7 on, 8 off); stepping -30 loops seamlessly. */
-@keyframes brand-dash {
-  to {
-    stroke-dashoffset: -30;
-  }
-}
-
 @keyframes brand-spark {
   0%,
   100% {
@@ -6603,10 +6596,99 @@ code.inline {
   }
 }
 
+/* Halo ping shared by the live dot, the sparkline tip and the pill's status
+   dot: expanding rings that fade as they grow, so there is never more than a
+   whisper of motion at each point. */
+@keyframes brand-ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+  70% {
+    opacity: 0.18;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes brand-sat-float-a {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes brand-sat-float-b {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(7px);
+  }
+}
+
+/* The sheen crosses the plate roughly every 7 seconds: long pause, quick
+   pass. Opacity is gated so the band is only visible mid-travel — a light
+   that faded in at the edge would read as a flicker. */
+@keyframes brand-sheen {
+  0% {
+    transform: translateX(-190px);
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 1;
+  }
+  66%,
+  100% {
+    transform: translateX(500px);
+    opacity: 0;
+  }
+}
+
+/* Arc draws from empty to 94%: the gap segment (17 of 277) is what remains.
+   `forwards` holds the drawn state; without it the ring would snap back. */
+@keyframes brand-arc-in {
+  from {
+    stroke-dashoffset: 260;
+  }
+  to {
+    stroke-dashoffset: 17;
+  }
+}
+
+/* `pathLength="1"` on the element makes dash math trivial: offset 1 hides
+   the line entirely, 0 draws it fully. */
+@keyframes brand-spark-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes brand-fade-late {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .brand-graphic {
   position: relative;
   width: 100%;
-  max-width: 540px;
+  max-width: 560px;
   margin-inline: auto;
   animation: brand-in 0.6s ease-out both;
 }
@@ -6618,22 +6700,21 @@ code.inline {
   overflow: visible;
 }
 
-/* Rotating a dashed circle marches its dashes — motion with no element ever
-   leaving its track. `transform-box: view-box` pins the origin to SVG
-   coordinates rather than the element's bounding box. */
+/* Rotating a dashed track marches its dashes — motion with no element ever
+   leaving its path. `transform-box: view-box` pins origins to SVG
+   coordinates rather than bounding boxes. */
 .brand-ring-a,
-.brand-ring-b,
-.brand-orbit {
+.brand-ring-b {
   transform-box: view-box;
-  transform-origin: 240px 240px;
+  transform-origin: 280px 280px;
 }
 
 .brand-ring-a {
-  animation: brand-spin 60s linear infinite;
+  animation: brand-spin 70s linear infinite;
 }
 
 .brand-ring-b {
-  animation: brand-spin-rev 44s linear infinite;
+  animation: brand-spin-rev 50s linear infinite;
 }
 
 .brand-bar {
@@ -6643,22 +6724,31 @@ code.inline {
   animation-delay: calc(var(--i, 0) * 0.18s);
 }
 
-.brand-path {
-  animation: brand-dash 1.2s linear infinite;
+.brand-sheen {
+  animation: brand-sheen 7s ease-in-out 1s infinite;
 }
 
-.brand-orbit {
-  animation: brand-spin 14s linear infinite;
+.brand-arc {
+  stroke-dasharray: 260 277;
+  stroke-dashoffset: 260;
+  animation: brand-arc-in 1.4s ease-out 0.3s forwards;
 }
 
-/* Counter-rotation keeps the glass upright while it travels. This only works
-   as the innermost of three nested groups (see the component): a CSS
-   animation transform replaces the SVG transform attribute, so the group
-   that positions and the group that spins must not be the same group. */
-.brand-glass-counter {
+.brand-spark-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: brand-spark-draw 1.5s ease-out 0.55s forwards;
+}
+
+.brand-area {
+  opacity: 0;
+  animation: brand-fade-late 1s ease-out 1.2s forwards;
+}
+
+.brand-ping {
   transform-box: fill-box;
   transform-origin: center;
-  animation: brand-spin-rev 14s linear infinite;
+  animation: brand-ping 2.6s ease-out infinite;
 }
 
 .brand-spark {
@@ -6668,61 +6758,17 @@ code.inline {
   animation-delay: calc(var(--i, 0) * 0.35s);
 }
 
-/* Floating proof chips. Small, white, and the only text in the composition —
-   kept numberless so there is nothing to qualify. */
-.brand-chip {
-  position: absolute;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-lg);
-  padding: 10px 14px;
+.brand-sat-a {
+  animation: brand-sat-float-a 6s ease-in-out infinite;
 }
 
-.brand-chip strong {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  white-space: nowrap;
+.brand-sat-b {
+  animation: brand-sat-float-b 7s ease-in-out 0.9s infinite;
 }
 
-.brand-chip.is-rank strong {
-  color: var(--accent-strong);
-}
-
-.brand-chip.is-clicks strong {
-  color: var(--good);
-}
-
-.brand-chip span {
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.brand-chip.is-rank {
-  top: 5%;
-  right: 0;
-  animation: float-soft 5.2s ease-in-out infinite;
-}
-
-.brand-chip.is-clicks {
-  bottom: 8%;
-  left: -1%;
-  animation: float-soft-alt 6.1s ease-in-out 0.7s infinite;
-}
-
-/* Compact: the seal for form screens. Chips off — at 150px they would be
-   clutter, not information — everything else scales with the viewBox. */
-.brand-graphic.is-compact .brand-chip {
+/* Compact: the seal for form screens. Satellites off — at 150px they would
+   be clutter, not information — everything else scales with the viewBox. */
+.brand-graphic.is-compact .brand-sat {
   display: none;
 }
 
@@ -6734,14 +6780,4 @@ code.inline {
 .scan-graphic {
   width: 196px;
   margin: 0 auto 6px;
-}
-
-@media (max-width: 480px) {
-  .brand-chip {
-    padding: 8px 11px;
-  }
-
-  .brand-chip strong {
-    font-size: 15px;
-  }
 }
