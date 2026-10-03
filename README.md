@@ -224,17 +224,64 @@ npx prisma migrate diff --from-url "$DATABASE_URL" \
   --to-schema-datamodel prisma/schema.prisma --exit-code   # expects: no difference
 ```
 
-### Migrations on merge
+### Deploying on merge
 
-`.github/workflows/migrate.yml` runs `prisma migrate deploy` when `main` moves.
+`.github/workflows/deploy.yml` runs when `main` moves: **verify → deploy →
+migrate**, in that order.
 
-**Not** part of `npm run build`, deliberately. Vercel can run several builds
-concurrently for a branch — preview deploys, retried builds — and two
+**Why CI deploys instead of Vercel.** The Vercel project was created from the
+command line, so Vercel marks it `"sourceless": true`. A git repository *is*
+attached, so pushing a branch produces a preview deployment and PR comments — but
+`sourceless` means the production branch is not watched, and **merging to `main`
+deploys nothing**. It fails silently.
+
+Verified rather than assumed: `vercel git connect` reports the repository "is
+already connected" and refuses to change anything, `PATCH /v9/projects/{id}`
+rejects `link` outright, and both production deployments in the project's history
+carry `gitEvent: None`, i.e. they were CLI deploys. The only in-dashboard fix is
+creating a fresh git-connected project, which means re-attaching the domain and
+every environment variable. Deploying from CI is deterministic and does not
+depend on Vercel's project model at all.
+
+Needs `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` as repository
+secrets, and `PRODUCTION_URL` as a variable. The CLI links from those env vars, so
+no `.vercel` directory has to be committed.
+
+#### Why deploy happens *before* migrate
+
+This ordering is the substance of the file, and it is the opposite of what happens
+by accident.
+
+| Code | Schema | Outcome |
+| --- | --- | --- |
+| new | old | **Degraded but working.** New code only uses `findFirst`, valid against both schemas. Cost is a lost uniqueness guarantee for seconds. |
+| old | new | **Broken.** Migration 6 dropped `Site_origin_key`; the old code called `upsert({ where: { origin } })`, which needs it. Confirmed locally to fail. |
+
+New code on an old schema is safe; old code on a new schema is not. So deploy
+first and migrate second, and the window is the safe direction.
+
+This was not theoretical. An earlier merge ran the old `migrate.yml` on push to
+`main`, applied migration 6, and then had **no deploy at all** — leaving
+production on old code against a new schema until someone noticed and deployed by
+hand.
+
+#### The three jobs
+
+- **`verify`** gates everything: typecheck, unit tests, production build. A broken
+  commit never reaches production.
+- **`deploy`** runs `vercel deploy --prod`, then **confirms production actually
+  serves** with a retried `curl`. A green deploy that never took effect must not
+  read as a green pipeline.
+- **`migrate`** needs `deploy`, so the schema is never ahead of the code. Only
+  `DATABASE_URL` is needed.
+
+Migrations stay out of `npm run build`, deliberately. Vercel can run several
+builds concurrently for a branch — preview deploys, retried builds — and two
 simultaneous `migrate deploy` calls on one database can deadlock or partially
 apply a migration. A build should be reproducible and side-effect free; a schema
 change should be an explicit, reviewable act.
 
-The workflow:
+The migrate job:
 
 - **Queues rather than cancels** on a second run (`cancel-in-progress: false`).
   Cancelling a migration mid-flight leaves a schema change half-applied, which is
@@ -247,11 +294,12 @@ The workflow:
   migration" — where the migrations apply cleanly and the app then breaks at the
   first query touching a new column.
 
-Only `DATABASE_URL` is needed.
-
-One detail worth keeping: `pg_dump` rejects Prisma's `?schema=` parameter
-outright, so the workflow strips it before dumping. Production's URL happens not
-to include it; a local or preview one does.
+Two details worth keeping: `pg_dump` rejects Prisma's `?schema=` parameter
+outright, so the workflow strips it before dumping (production's URL happens not
+to include it; a local or preview one does). And GitHub's runner ships
+PostgreSQL client 16 while production is on 17, so the job installs
+`postgresql-client-17` and names the binary explicitly — installing 17 leaves 16
+first on `PATH`.
 
 ### Scheduled sync
 

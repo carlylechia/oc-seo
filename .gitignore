@@ -12,3 +12,7 @@ next-env.d.ts
 .vercel
 # Dumped by `vercel env pull` — contains the production DATABASE_URL
 .vercel.production.env
+
+# Local snapshot of the Vercel project config, taken while diagnosing auto-deploy.
+# It is project settings only — no secrets — but there is no reason for it in git.
+.vercel-backup
