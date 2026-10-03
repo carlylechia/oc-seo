@@ -653,6 +653,30 @@ and expensive to serve.
 if the caller can say *which* limit was hit. The UI already has a pattern for
 explaining a refusal, so it gets a sentence rather than a boolean.
 
+## Changing a customer's plan
+
+There is still no checkout, so the `plan` column on `User` *is* billing. The
+dashboard, sidebar chip and profile page all read it on every load, which means
+editing it is effective immediately — nothing needs deploying.
+
+```bash
+npm run plans:set -- user@example.com personal
+npm run plans:set -- user@example.com trial --trial-days 14
+npm run plans:set -- user@example.com agency --trial-ends 2026-11-01
+```
+
+The script refuses unknown plan ids rather than resolving them to the trial,
+stamps `trialEndsAt` whenever a trial is (re)issued, and clears it on paid
+plans so a paid row can never also carry a trial date. New signups get
+`trialEndsAt` stamped automatically by a Better Auth hook; accounts created
+before that display the trial from account creation plus `TRIAL_DAYS`.
+
+For one-off edits, Prisma Studio (`npm run db:studio`) or SQL works just as
+well — the script is a guard-railed version of the same two columns, not a
+separate system. Trial expiry is currently display-only: nothing blocks an
+expired trial yet, so treat the dashboard's "expired" state as the prompt to
+run this script, not as enforcement.
+
 ## What is not built yet
 
 **There is no authentication and no payment processor.** A plan is currently

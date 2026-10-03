@@ -44,7 +44,8 @@ export interface SidebarSite {
 
 interface AppShellProps {
   sites: SidebarSite[];
-  userEmail: string | null;
+  /** Display name. The email lives only in the profile page, never in chrome. */
+  userName: string | null;
   planLabel: string;
   children: React.ReactNode;
 }
@@ -52,6 +53,7 @@ interface AppShellProps {
 /** Human label for the current route. Derived, so it can never disagree with reality. */
 function titleFor(pathname: string, sites: SidebarSite[]): string {
   if (pathname === "/app") return "Overview";
+  if (pathname === "/profile") return "Profile";
 
   const site = sites.find((s) => pathname.startsWith(`/sites/${s.id}`));
   if (site) return site.name ?? site.origin;
@@ -61,7 +63,7 @@ function titleFor(pathname: string, sites: SidebarSite[]): string {
   return "";
 }
 
-export function AppShell({ sites, userEmail, planLabel, children }: AppShellProps) {
+export function AppShell({ sites, userName, planLabel, children }: AppShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -119,6 +121,7 @@ export function AppShell({ sites, userEmail, planLabel, children }: AppShellProp
 
   const title = titleFor(pathname, sites);
   const onOverview = pathname === "/app";
+  const onProfile = pathname === "/profile";
 
   return (
     <div
@@ -189,6 +192,16 @@ export function AppShell({ sites, userEmail, planLabel, children }: AppShellProp
         </nav>
 
         <div className="app-sidebar-foot">
+          <Link
+            href="/profile"
+            className={`side-link${onProfile ? " is-current" : ""}`}
+            aria-current={onProfile ? "page" : undefined}
+            title="Profile"
+          >
+            <Icon name="settings" size={18} />
+            <span>Profile</span>
+          </Link>
+
           {APP_NAV.map((item) => (
             <Link
               key={item.href}
@@ -201,11 +214,14 @@ export function AppShell({ sites, userEmail, planLabel, children }: AppShellProp
             </Link>
           ))}
 
-          {userEmail ? (
+          {userName ? (
             <div className="side-account">
-              <span className="side-account-email" title={userEmail}>
-                {userEmail}
-              </span>
+              {/* The name, not the address. An email in persistent chrome is
+                  readable over a shoulder and in every screenshot; it belongs
+                  in the profile page, behind one click, not in the rail. */}
+              <Link href="/profile" className="side-account-name" title={userName}>
+                {userName}
+              </Link>
               <SignOutButton />
             </div>
           ) : null}

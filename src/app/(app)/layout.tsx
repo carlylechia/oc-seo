@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { BRAND, DESCRIPTION, SITE_URL } from "@/lib/brand";
-import { getSession, getCurrentPlan } from "@/lib/auth/session";
+import { getAccountSummary } from "@/lib/auth/session";
 import { loadAllSites } from "@/lib/site/overview";
 import { AppShell } from "@/components/app-shell";
 
@@ -40,11 +40,11 @@ export const metadata: Metadata = {
 export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [session, plan] = await Promise.all([getSession(), getCurrentPlan()]);
+  const account = await getAccountSummary();
 
   // Owner-scoped, so the sidebar can only ever list sites this account is
   // allowed to see — the same query the dashboard itself uses.
-  const sites = session ? await loadAllSites() : [];
+  const sites = account ? await loadAllSites() : [];
 
   return (
     <AppShell
@@ -54,8 +54,8 @@ export default async function AppLayout({
         origin: site.origin,
         score: site.latestCrawl?.score ?? null,
       }))}
-      userEmail={session?.user.email ?? null}
-      planLabel={plan ? plan.name : "Trial"}
+      userName={account?.name ?? null}
+      planLabel={account ? account.plan.name : "Trial"}
     >
       {children}
     </AppShell>

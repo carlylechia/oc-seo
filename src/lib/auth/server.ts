@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email/provider";
 import { buildPasswordReset } from "@/lib/email/password-reset";
+import { TRIAL_DAYS } from "@/lib/pricing";
 
 /**
  * Sign-in.
@@ -141,6 +142,44 @@ function createAuth() {
      * Better Auth + Next.js App Router integration failure.
      */
     plugins: [nextCookies()],
+
+    databaseHooks: {
+      user: {
+        create: {
+          /**
+           * Stamp the trial clock on every new account.
+           *
+           * An `after` hook with a direct update rather than a `before` hook
+           * injecting the date: `before` data must match Better Auth's declared
+           * user fields, and `trialEndsAt` is ours, not theirs — smuggling it
+           * through would depend on the library passing unknown keys to the
+           * adapter, which is exactly the kind of silent behaviour this file
+           * avoids relying on. A targeted update cannot be silently dropped.
+           *
+           * Failure here must not fail the signup: the display layer falls
+           * back to account creation plus `TRIAL_DAYS` (see `trialStatus`), so
+           * a missed stamp degrades to the same date, not to a broken account.
+           */
+          after: async (user) => {
+            try {
+              await prisma.user.update({
+                where: { id: user.id },
+                data: {
+                  trialEndsAt: new Date(
+                    Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000,
+                  ),
+                },
+              });
+            } catch (error) {
+              console.error(
+                `[auth] could not stamp trialEndsAt for ${user.id}:`,
+                error,
+              );
+            }
+          },
+        },
+      },
+    },
   });
 }
 

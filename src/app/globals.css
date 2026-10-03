@@ -4081,16 +4081,8 @@ code.inline {
   border-top: 1px dashed var(--border);
 }
 
-.side-account-email {
-  font-size: 12.5px;
-  color: var(--muted);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl; /* keeps the local part visible when an address overflows */
-  text-align: left;
-}
+/* `.side-account-email` was removed with the address itself: the sidebar shows
+   the name now, and the one remaining email surface is the profile page. */
 
 /* The drawer button belongs to the top bar and only exists where there is a
    drawer. Desktop puts navigation in the rail, so the button is absent rather
@@ -6878,5 +6870,126 @@ code.inline {
 
   .button:not(.button-ghost):hover {
     transform: none;
+  }
+}
+
+/* ==========================================================================
+   ACCOUNT — greeting, plan standing, profile
+   ==========================================================================
+
+   The account has three surfaces and they divide the personal data between
+   them on purpose: the shell shows the name, the dashboard shows the plan
+   standing, and only the profile shows the email address. An address in
+   persistent chrome is readable over a shoulder and in every screenshot; a
+   name is not a login identifier, so it is the safe thing to repeat.
+   ========================================================================== */
+
+/* Greeting above the dashboard title. Muted and small, because it orients
+   rather than informs — the page beneath it is identical whoever reads it. */
+.app-hero-eyebrow {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+/* Plan standing: the chip plus the upgrade link stacked beneath it, aligned
+   to the chip's right edge so the pair reads as one block. */
+.app-hero-plan {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.upgrade-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The sidebar names its owner. Ellipsised like the address it replaces, but
+   without the right-to-left trick — that existed to keep the local part of
+   an overflowing *address* visible, and a name has no local part. A name is
+   also a destination now: it links to the profile, where the address lives. */
+.side-account-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.side-account-name:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+/* Profile: plan row, then one connection block per Google account. The blocks
+   reuse the inset-panel construction (surface-2 + hairline) rather than
+   inventing a new surface, so the page reads as dashboard, not as settings. */
+.profile-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.profile-connections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.profile-connection {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 15px 16px;
+}
+
+.profile-connection-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.profile-connection-email {
+  margin: 0 0 2px;
+  font-weight: 600;
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+
+.profile-connection-head .muted {
+  margin: 0;
+}
+
+.profile-connection-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.profile-connection-links .site-link {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .app-hero-plan {
+    align-items: flex-start;
+  }
+
+  .profile-connection-head {
+    flex-direction: column;
   }
 }
