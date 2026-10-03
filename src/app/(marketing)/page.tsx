@@ -58,6 +58,22 @@ const STEPS: { n: string; title: string; body: string; icon: IconName }[] = [
   },
 ];
 
+/**
+ * Signal band items. Every phrase already appears elsewhere on this page with
+ * its full context — the band is a rhythmic restatement, not a new claim.
+ * That is why the section ships aria-hidden: a screen reader already hears
+ * each of these once, where they belong.
+ */
+const TICKER_ITEMS = [
+  "Clicks recovered per hour",
+  "40+ technical checks",
+  "Read-only Search Console access",
+  "14 days free, no card",
+  "Ranked fixes, not lists",
+  "Client data never trains models",
+  "Cancel by not paying",
+];
+
 const PROBLEMS = [
   "You now have 40 audit tools open and no idea which finding to fix first.",
   "Your agency client's crawl shows 300 issues. The retainer has two hours left.",
@@ -223,6 +239,32 @@ export default function LandingPage() {
               <span className="hero-rings" />
               <BrandGraphic />
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---- signal band ----------------------------------------------------
+          A ticker bridging the hero's promise and the journey's detail: the
+          same truths, set in motion. Decorative repetition, hidden from
+          assistive tech — each phrase lives once, with context, below. */}
+      <section className="ticker-section" aria-hidden="true">
+        <div className="ticker">
+          <div className="ticker-track">
+            {[0, 1].map((copy) => (
+              <div className="ticker-group" key={copy}>
+                {TICKER_ITEMS.map((item, index) => (
+                  <span
+                    className={
+                      index % 2 === 0 ? "ticker-item" : "ticker-item is-hollow"
+                    }
+                    key={item}
+                  >
+                    {item}
+                    <span className="ticker-dot" />
+                  </span>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
       </section>

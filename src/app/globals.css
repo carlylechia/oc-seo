@@ -6983,3 +6983,130 @@ code.inline {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   SIGNAL BAND — hero to journey ticker
+   ==========================================================================
+
+   A navy ribbon between the hero's promise and the how-it-works detail,
+   carrying the page's own truths past at walking pace. One row, alternating
+   solid and hollow type for rhythm, brand dots for punctuation. The navy
+   answers the emblem's plate a few hundred pixels up, so the eye meets the
+   same material twice and reads one product.
+
+   Seamless loop, the standard construction: the track holds two identical
+   groups and travels exactly -50%, so the join is invisible. Pauses on hover
+   and on keyboard focus within — a moving target you cannot stop is hostile
+   to everyone, and to some readers genuinely nauseating. Under reduced
+   motion it parks on the first group, fully legible.
+   ========================================================================== */
+
+@keyframes ticker-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-section {
+  position: relative;
+  background: var(--ink);
+  border-top: 1px solid var(--ink-2);
+  border-bottom: 1px solid var(--ink-2);
+  overflow: hidden;
+}
+
+/* Brand hairlines sign the band's edges: the page opens with the logo plate
+   and the CTA closes with its colours; this is the same signature, mid-page. */
+.ticker-section::before,
+.ticker-section::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--grad-brand);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ticker-section::before {
+  top: 0;
+}
+
+.ticker-section::after {
+  bottom: 0;
+}
+
+/* Atmosphere inside the band: a blue breath left, violet right, over a
+   hairline grid faded to nothing at the edges. */
+.ticker {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 3vw, 30px) 0;
+  background:
+    radial-gradient(ellipse 45% 130% at 12% 50%, rgba(79, 124, 255, 0.28), transparent 70%),
+    radial-gradient(ellipse 40% 130% at 88% 50%, rgba(139, 92, 246, 0.22), transparent 70%);
+  /* Fade the text out at both edges so items arrive rather than appear. */
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 38s linear infinite;
+}
+
+.ticker:hover .ticker-track,
+.ticker:focus-within .ticker-track {
+  animation-play-state: paused;
+}
+
+.ticker-group {
+  display: flex;
+  align-items: center;
+  /* No trailing padding here: each item already ends in 56px of its own, so
+     adding the group's own would double the gap at the loop seam and the
+     rhythm would visibly hitch once per cycle. */
+}
+
+.ticker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 56px;
+  padding-right: 56px;
+  font-size: clamp(19px, 2.4vw, 27px);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Every second item hollow: transparent fill, hairline stroke. Rhythm
+   without a second colour, and it survives the navy because the stroke is
+   near-white. Falls back to muted solid where text-stroke is unknown. */
+.ticker-item.is-hollow {
+  color: var(--ink-muted);
+}
+
+@supports ((-webkit-text-stroke: 1px white)) {
+  .ticker-item.is-hollow {
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(255, 255, 255, 0.72);
+  }
+}
+
+.ticker-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--grad-brand);
+  box-shadow: 0 0 12px rgba(79, 124, 255, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+}
