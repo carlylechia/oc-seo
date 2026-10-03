@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { BRAND, DESCRIPTION, SITE_URL } from "@/lib/brand";
-import { AppFooter, AppHeader } from "@/components/site-header";
+import { getSession, getCurrentPlan } from "@/lib/auth/session";
+import { loadAllSites } from "@/lib/site/overview";
+import { AppShell } from "@/components/app-shell";
 
 /**
  * App shell layout.
@@ -8,6 +10,16 @@ import { AppFooter, AppHeader } from "@/components/site-header";
  * The `<html>` and `<body>` tags live in the root layout, not here: Next
  * requires exactly one of each per route, and route groups do not nest. So this
  * is a plain wrapper and the document is defined once at the root.
+ *
+ * ## Why this does not redirect
+ *
+ * It deliberately reads the session rather than enforcing one. Each page keeps
+ * its own check, because `/app` redirects to `/signin?next=/app` — and a
+ * redirect from the *layout* would lose the query string, silently dropping the
+ * deep link that sends a signed-out visitor back to where they were heading.
+ *
+ * When there is no session the shell renders empty and the page beneath it
+ * redirects or 404s in the same request, so no stray chrome is ever sent.
  */
 
 export const metadata: Metadata = {
@@ -25,14 +37,27 @@ export const metadata: Metadata = {
   alternates: { canonical: SITE_URL },
 };
 
-export default function AppLayout({
+export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const [session, plan] = await Promise.all([getSession(), getCurrentPlan()]);
+
+  // Owner-scoped, so the sidebar can only ever list sites this account is
+  // allowed to see — the same query the dashboard itself uses.
+  const sites = session ? await loadAllSites() : [];
+
   return (
-    <>
-      <AppHeader />
-      <main className="app-main">{children}</main>
-      <AppFooter />
-    </>
+    <AppShell
+      sites={sites.map((site) => ({
+        id: site.id,
+        name: site.name,
+        origin: site.origin,
+        score: site.latestCrawl?.score ?? null,
+      }))}
+      userEmail={session?.user.email ?? null}
+      planLabel={plan ? plan.name : "Trial"}
+    >
+      {children}
+    </AppShell>
   );
 }

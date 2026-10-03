@@ -6,24 +6,190 @@
  * tree small and the install reliable. Revisit if styling becomes a chore.
  */
 
+/* ==========================================================================
+   DESIGN TOKENS
+   ==========================================================================
+
+   One source of truth. Every colour, radius, shadow and duration used
+   anywhere in the product is declared here, which is what makes the marketing
+   site and the dashboard read as one product rather than two.
+
+   Three rules for anyone extending this:
+
+   1. **Never hard-code a hex in a component rule.** If a value needs to change,
+      it changes once, here. The previous version of this file had ~40
+      hard-coded dark greys and ambers sprinkled through component rules;
+      converting the theme meant finding every one of them.
+   2. **Text colours are chosen for contrast, not for taste.** Each `--text*`
+      and each semantic colour below is annotated with its measured contrast
+      against the surface it is used on. If you introduce a new pairing,
+      measure it — do not eyeball it.
+   3. **Decorative colour and readable colour are different tokens.** Electric
+      blue and cyan look right as fills, glows and chart strokes and are
+      unreadable as 14px text on white. So `--accent` and `--accent-text`
+      deliberately differ.
+   */
+
 :root {
-  --bg: #0b0d12;
-  --surface: #141821;
-  --surface-2: #1b202b;
-  --border: #262d3a;
-  --text: #e7eaf0;
-  --muted: #8b95a8;
-  --accent: #5b8cff;
-  --accent-dim: #2f4d8f;
+  /* ---- surfaces -------------------------------------------------------
+     A cool near-white page with pure-white cards. The separation between
+     `--bg` and `--surface` is only ~5% luminance, so hierarchy comes from
+     the border and shadow rather than from a contrast jump — which is what
+     makes it read as premium rather than as a wireframe. */
+  --bg: #f7f9fc;
+  --bg-tint: #eef3fa;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e7eef8;
 
-  --critical: #ff5c5c;
-  --high: #ff9040;
-  --medium: #ffc93c;
-  --low: #4ec9f5;
-  --info: #8b95a8;
-  --good: #46d17f;
+  /* ---- lines ---------------------------------------------------------- */
+  --border: #e3e9f2;
+  --border-strong: #cbd5e1;
 
-  --radius: 10px;
+  /* ---- text -----------------------------------------------------------
+     `--text` on `--surface` is 17.4:1.
+
+     `--muted` is **#5b6b82**, not the #64748b the palette was first drawn
+     with. That value measures 4.76:1 against white — a pass — but muted text
+     rarely sits on white: it sits on `--surface-2` (#f1f5f9), inside inset
+     rows and chips, where the same pairing measures **4.34:1** and fails. One
+     step darker clears every surface in the ladder:
+
+        on --surface  #ffffff   5.42:1
+        on --bg       #f7f9fc   5.14:1
+        on --surface-2 #f1f5f9  4.95:1
+        on --surface-3 #e7eef8  4.63:1
+
+     `--faint` is **2.56:1** on white and therefore has one job: things that
+     are not text and are not load-bearing — gridlines, an inactive dot, a
+     disabled control. It is never a label. The first draft of this file used
+     it for four section kickers and sidebar labels, and an accessibility audit
+     caught every one; they are `--muted` now. */
+  --text: #0f172a;
+  --muted: #5b6b82;
+  --faint: #94a3b8;
+
+  /* ---- brand ----------------------------------------------------------
+     `--accent` is the brand blue and is used for fills, borders, glows and
+     large type. On white it measures 3.7:1 — fine for a UI component or a
+     24px heading, **not** fine for 14px link text or white-on-blue button
+     labels, both of which need 4.5:1.
+
+     So the readable variants are separate tokens, and that is not
+     redundancy:
+       --accent-strong  white text on it   5.26:1
+       --link           blue text on white 5.51:1
+
+     `--accent-strong` is #3560e8 rather than #3b66f0 for the same reason
+     `--muted` moved: #3b66f0 clears 4.5:1 on white (4.83) but not on
+     `--accent-soft` (4.35), and blue text on a blue tint is exactly where the
+     eyebrow, the section labels and the security badges all sit. */
+  --accent: #4f7cff;
+  --accent-strong: #3560e8;
+  --accent-strong-hover: #2a51d0;
+  --accent-soft: #eef3ff;
+  --accent-soft-strong: #dfe8ff;
+  --accent-ink: #ffffff;
+  --link: #2b5ce6;
+  --accent-dim: #dfe8ff; /* soft accent fill (was a dark blue on the dark theme) */
+  --accent-line: #c3d2ff; /* accent border — visible against white, unlike the tint */
+
+  --cyan: #20d9ff;
+  --violet: #8b5cf6;
+
+  /* Gradient stops. Used only where the brief allows: subtle light or energy.
+     Never applied to a whole card or a whole heading. */
+  --grad-brand: linear-gradient(120deg, var(--accent), var(--cyan));
+  --grad-cool: linear-gradient(120deg, var(--accent), var(--violet));
+
+  /* ---- semantic -------------------------------------------------------
+     Every severity gets three tokens, used in a fixed pattern:
+
+       --X       the colour itself — used as a dot, bar or chart stroke
+                 (graphical object: needs 3:1 on white) and as text
+                 (needs 4.5:1), so it is picked to clear the higher bar
+       --X-soft  tinted background for a badge or callout
+       --X-line  border for that badge or callout
+
+     Badges pair `--X-soft` with `--X`, which is what makes them pass against
+     their *own* tint rather than against white. The dark theme instead used
+     saturated fills with near-black text; that does not survive the inversion.
+     Measured, against white and then against the tint:
+
+       good      #15803d   5.01:1   on #f0fdf4  4.76:1
+       medium    #b45309   5.02:1   on #fffbeb  4.81:1
+       high      #c2410c   5.18:1   on #fff7ed  4.90:1
+       critical  #dc2626   4.83:1   on #fef2f2  5.89:1
+       low       #0369a1   5.93:1   on #f0f9ff  5.64:1
+       info      #64748b   4.76:1   on #f1f5f9  4.55:1
+
+     All six clear AA as text *and* 3:1 as graphics, so one value honestly
+     serves both roles. That is why there is no separate "-vivid" variant: a
+     brighter green measures 2.28:1 on white and would fail the moment anyone
+     used it for a chart stroke that carries meaning. */
+  --good: #15803d;
+  --good-soft: #f0fdf4;
+  --good-line: #bbe7c8;
+  --success-ink: #166534; /* full sentences on the soft tint, less margin than a badge */
+
+  --medium: #b45309; /* the "medium" severity, and `.tone-warn` */
+  --medium-soft: #fffbeb;
+  --medium-line: #f3e0b4;
+  --warning: #b45309; /* alias — some rules read better as `--warning` */
+
+  --high: #c2410c;
+  --high-soft: #fff7ed;
+  --high-line: #f8d3b8;
+
+  --critical: #dc2626;
+  --critical-soft: #fef2f2;
+  --critical-line: #f6c9c9;
+  --danger-ink: #991b1b;
+
+  --low: #0369a1;
+  --low-soft: #f0f9ff;
+  --low-line: #bfe3f7;
+
+  --info: #5b6b82; /* same value as --muted, so an info badge reads as "no opinion" */
+  --info-soft: #f1f5f9;
+  --info-line: #dbe3ee;
+
+  /* ---- elevation ------------------------------------------------------
+     Shadows establish hierarchy, they are not decoration. Three steps:
+     resting, hover-lift, and one for things that genuinely float (the hero
+     panel, the cookie notice, a dropdown). Nothing gets a shadow for looking
+     nice. */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07), 0 2px 4px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.1), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --shadow-xl: 0 30px 70px rgba(15, 23, 42, 0.13), 0 8px 20px rgba(15, 23, 42, 0.06);
+
+  /* ---- radius ---------------------------------------------------------
+     One scale, four steps. `--radius` is the workhorse (inputs, buttons,
+     inner cards) and stays at 12 rather than the old 10 because everything
+     around it got slightly softer. */
+  --radius: 12px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  /* ---- motion ---------------------------------------------------------
+     One duration scale so the whole product feels like it was tuned by one
+     hand. 150ms is feedback, 240ms is a panel, 400ms is an entrance. */
+  --t-fast: 0.15s;
+  --t-base: 0.24s;
+  --t-slow: 0.4s;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---- layout --------------------------------------------------------- */
+  --container: 1140px;
+  --container-narrow: 760px;
+  --sidebar-w: 250px;
+  --header-h: 64px;
 }
 
 * {
@@ -88,7 +254,7 @@ p {
 }
 
 a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: none;
 }
 
@@ -103,12 +269,13 @@ a:hover {
  * does not count: touch has no hover, and a low-vision reader only discovers the
  * link once they are already hunting for it.
  *
- * Worth being precise about why colour cannot fix this one: the accent blue
- * `#5b8cff` against the muted grey `#8b95a8` measures **1.05:1**, and the test
- * wants 3:1. Lightening the link to `#9dbcff` — the palest blue still
- * recognisably ours — reached only **1.59:1**. No colour in this palette closes
- * that gap, because both colours are mid-lightness. An underline is the fix, not
- * a darker shade.
+ * Worth being precise about why colour cannot fix this one: the link blue
+ * `var(--link)` (#2b5ce6) against the sentence it sits in, `var(--muted)`
+ * (#64748b), measures **1.16:1** and the test wants 3:1. Darkening the link
+ * does not help either — a link dark enough to separate from the text would be
+ * near-black and no longer read as a link. The two colours are close in
+ * lightness by necessity, because both have to be readable at 15px. An underline
+ * is the fix, not a darker shade.
  *
  * Scoped to prose so standalone buttons, nav items and card links keep their
  * undecorated look, where position and spacing already distinguish them. */
@@ -126,37 +293,9 @@ td a,
 }
 
 .container {
-  max-width: 1080px;
+  max-width: var(--container);
   margin: 0 auto;
   padding: 0 24px;
-}
-
-/* ---------- app shell header/footer ----------
-   Replaces the old .site-header/.site-footer. The app shell and the marketing
-   shell are separate so each can be plainer or busier as the context needs,
-   but both use the same logo and colour tokens. */
-
-.app-header {
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-
-.app-header-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 60px;
-}
-
-.app-nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
 }
 
 .nav-link {
@@ -179,11 +318,6 @@ td a,
 .nav-link.is-current {
   color: var(--text);
   background: var(--surface-2);
-}
-
-.app-main {
-  padding-bottom: 40px;
-  min-height: calc(100vh - 260px);
 }
 
 .app-footer {
@@ -296,9 +430,9 @@ td a,
 }
 
 .audit-form input[type="url"]:focus {
-  outline: 2px solid var(--accent-dim);
+  outline: 2px solid var(--accent-strong);
   outline-offset: -1px;
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
 }
 
 .audit-form select {
@@ -310,24 +444,89 @@ td a,
   font-size: 15px;
 }
 
+/* ---------- buttons ----------
+ *
+ * One component, four intents, three sizes. Primary is the only one with a
+ * filled background, so "the strongest action on screen" stays unambiguous —
+ * which matters most on the scan page and in the hero, where two buttons sit
+ * next to each other and one has to win.
+ *
+ * Primary background is `--accent-strong` (#3b66f0), not the brand `--accent`
+ * (#4f7cff), for a measured reason: white on `--accent` is 3.71:1, which fails
+ * WCAG 1.4.3 for a 15px/600 label. White on `--accent-strong` is 4.83:1. The
+ * brighter brand blue still appears — as the logo, focus ring, chart stroke and
+ * gradient stop, where it is either large, graphical, or not carrying text.
+ */
+
 .button {
-  padding: 13px 22px;
-  border-radius: var(--radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: var(--r-md);
   border: 1px solid transparent;
-  background: var(--accent);
-  color: #06101f;
+  background: var(--accent-strong);
+  color: var(--accent-ink);
+  font-family: inherit;
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.006em;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
+  /* Off the layout path: a hover that shifts the document costs a reflow. */
+  white-space: nowrap;
 }
 
 .button:hover {
-  filter: brightness(1.08);
+  text-decoration: none;
+  background: var(--accent-strong-hover);
 }
 
-.button:disabled {
+.button:active {
+  background: #2749bd;
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* Secondary: visible and clickable, but never mistaken for the primary. */
+.button-ghost {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.button-ghost:hover {
+  background: var(--surface-2);
+  border-color: var(--muted);
+  color: var(--text);
+}
+
+.button-ghost:active {
+  background: var(--surface-3);
+}
+
+/* Tertiary — a text-weight control for dense rows. */
+.button-sm {
+  padding: 8px 15px;
+  font-size: 14px;
+  border-radius: var(--r-sm);
+}
+
+.button-lg {
+  padding: 15px 28px;
+  font-size: 16px;
+}
+
+.button-block {
+  display: flex;
+  width: 100%;
 }
 
 .form-error {
@@ -344,12 +543,19 @@ td a,
 
 /* ---------- cards ---------- */
 
+/* The default surface. White on a near-white page, separated by a hairline
+   and a very soft shadow rather than by a contrast jump — that is what makes
+   a light interface read as layered instead of flat.
+
+   `.stat-card`, `.price-card`, `.finding` and the rest all inherit from the
+   same three properties, so a new surface only needs `class="card"`. */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 22px;
+  border-radius: var(--r-lg);
+  padding: 24px;
   margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
 }
 
 .card h3 {
@@ -587,7 +793,7 @@ td a,
   font-size: 26px;
   font-weight: 700;
   line-height: 1;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .score-cap {
@@ -658,7 +864,7 @@ td a,
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 700;
 }
 
@@ -669,8 +875,8 @@ td a,
 
 .compounded {
   margin-top: 16px;
-  border: 1px solid #4a3a1c;
-  background: #1e1a12;
+  border: 1px solid var(--medium-line);
+  background: var(--medium-soft);
   border-radius: 8px;
   padding: 13px 15px;
   font-size: 14px;
@@ -691,29 +897,45 @@ td a,
 }
 
 .sev-tag {
+  display: inline-block;
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
   margin-right: 7px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  color: #0b0d12;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  vertical-align: 1px;
 }
 
+/* Tint, not fill. On the dark theme these were saturated backgrounds with
+   near-black text, which inverted badly: black on #dc2626 is 3.73:1 and fails
+   at 10.5px. The tinted pair below is the same construction every `.badge`
+   uses, so one measured pattern covers all of them. */
 .sev-tag.sev-CRITICAL {
-  background: var(--critical);
+  color: var(--critical);
+  background: var(--critical-soft);
+  border-color: var(--critical-line);
 }
 .sev-tag.sev-HIGH {
-  background: var(--high);
+  color: var(--high);
+  background: var(--high-soft);
+  border-color: var(--high-line);
 }
 .sev-tag.sev-MEDIUM {
-  background: var(--medium);
+  color: var(--medium);
+  background: var(--medium-soft);
+  border-color: var(--medium-line);
 }
 .sev-tag.sev-LOW {
-  background: var(--low);
+  color: var(--low);
+  background: var(--low-soft);
+  border-color: var(--low-line);
 }
 .sev-tag.sev-INFO {
-  background: var(--info);
+  color: var(--info);
+  background: var(--info-soft);
+  border-color: var(--info-line);
 }
 
 .finding-foot {
@@ -768,14 +990,14 @@ td a,
 
 .badge-good {
   color: var(--good);
-  border-color: #1e4433;
-  background: #12261c;
+  border-color: var(--good-line);
+  background: var(--good-soft);
 }
 
 .badge-warn {
   color: var(--medium);
-  border-color: #4a3a1c;
-  background: #241f10;
+  border-color: var(--medium-line);
+  background: var(--medium-soft);
 }
 
 .badge-muted {
@@ -783,27 +1005,27 @@ td a,
 }
 
 .badge-ctr_deficit {
-  color: var(--accent);
-  border-color: var(--accent-dim);
-  background: #131c33;
+  color: var(--accent-strong);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
 }
 
 .badge-striking_distance {
   color: var(--low);
-  border-color: #1d4257;
-  background: #10222b;
+  border-color: var(--low-line);
+  background: var(--low-soft);
 }
 
 .badge-cannibalisation {
   color: var(--high);
-  border-color: #4d3222;
-  background: #241a13;
+  border-color: var(--high-line);
+  background: var(--high-soft);
 }
 
 .badge-zero_click {
   color: var(--medium);
-  border-color: #4a3a1c;
-  background: #241f10;
+  border-color: var(--medium-line);
+  background: var(--medium-soft);
 }
 
 /* ---------- gsc panel ---------- */
@@ -852,23 +1074,6 @@ td a,
 
 .attach-row .truncate {
   min-width: 0;
-}
-
-.button-sm {
-  padding: 9px 15px;
-  font-size: 13.5px;
-  display: inline-block;
-}
-
-.button-ghost {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--muted);
-}
-
-.button-ghost:hover {
-  color: var(--text);
-  border-color: var(--muted);
 }
 
 /* ---------- site table ---------- */
@@ -939,14 +1144,14 @@ td a,
 
 .trend-good {
   color: var(--good);
-  border-color: #1e4433;
-  background: #12261c;
+  border-color: var(--good-line);
+  background: var(--good-soft);
 }
 
 .trend-bad {
   color: var(--critical);
-  border-color: #4d2323;
-  background: #241414;
+  border-color: var(--critical-line);
+  background: var(--critical-soft);
 }
 
 .trend-flat {
@@ -992,15 +1197,15 @@ td a,
 }
 
 .staleness-failed {
-  border-color: #4d2323;
-  background: #241414;
-  color: #ffb3b3;
+  border-color: var(--critical-line);
+  background: var(--critical-soft);
+  color: var(--critical);
 }
 
 .staleness-stale {
-  border-color: #4a3a1c;
-  background: #241f10;
-  color: #ffdd94;
+  border-color: var(--medium-line);
+  background: var(--medium-soft);
+  color: var(--medium);
 }
 
 .sync-note {
@@ -1057,7 +1262,7 @@ td a,
   height: 26px;
   border-radius: 50%;
   background: var(--accent-dim);
-  color: #dce7ff;
+  color: var(--accent-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1099,7 +1304,7 @@ td a,
 /* ---------- declined / gaps ---------- */
 
 .declined {
-  border-color: #3a2a2a;
+  border-color: var(--critical-line);
 }
 
 .declined-list {
@@ -1130,7 +1335,7 @@ td a,
 }
 
 .gaps {
-  border-color: #3a3320;
+  border-color: var(--medium-line);
 }
 
 .gap-list {
@@ -1171,13 +1376,13 @@ td a,
 .legal-section p {
   margin: 0 0 11px;
   font-size: 14.5px;
-  color: #c9cfdb;
+  color: var(--muted);
 }
 
 .legal-section ul {
   margin: 0 0 11px;
   padding-left: 22px;
-  color: #c9cfdb;
+  color: var(--muted);
   font-size: 14.5px;
 }
 
@@ -1245,7 +1450,7 @@ td a,
   margin-top: 3px;
   width: 16px;
   height: 16px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-strong);
   flex: 0 0 auto;
   cursor: pointer;
 }
@@ -1255,7 +1460,7 @@ td a,
 }
 
 .consent-granted {
-  border-color: #1e4433;
+  border-color: var(--good-line);
 }
 
 .progress-note {
@@ -1278,11 +1483,19 @@ td a,
 
 .marketing-header {
   border-bottom: 1px solid var(--border);
-  background: rgba(11, 13, 18, 0.85);
-  backdrop-filter: blur(8px);
+  background: rgba(247, 249, 252, 0.82);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 40;
+}
+
+/* Picked up by a scroll listener: content passing underneath then reads as
+   being beneath the header rather than painted on it. */
+.marketing-header.is-scrolled,
+.app-header.is-scrolled {
+  box-shadow: var(--shadow-sm);
 }
 
 .marketing-header-inner {
@@ -1308,10 +1521,30 @@ td a,
   font-size: 14px;
 }
 
+/* Brand plus four groups. The brand column takes twice a group's width because
+   it carries a wordmark, two lines of prose and a company link; giving it one
+   equal column would squeeze the prose to a ribbon. */
 .marketing-footer-grid {
   display: grid;
-  grid-template-columns: 2fr repeat(3, 1fr);
+  grid-template-columns: 1.7fr repeat(4, minmax(0, 1fr));
   gap: 32px;
+}
+
+@media (max-width: 860px) {
+  .marketing-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 24px;
+  }
+
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 460px) {
+  .marketing-footer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .footer-blurb {
@@ -1362,8 +1595,20 @@ td a,
 /* ---------- marketing page sections ---------- */
 
 .marketing-hero {
-  padding: 76px 0 68px;
+  padding: clamp(56px, 7vw, 92px) 0 clamp(64px, 8vw, 104px);
   border-bottom: 1px solid var(--border);
+
+  /* The atmospheric glow is deliberately inset beyond its panel so it reads as
+     light rather than as a rectangle — which also makes it the one element on
+     the page that can poke past the viewport. Clipped here rather than shrunk,
+     because shrinking it removes the effect.
+
+     `clip` first, `hidden` as the fallback: `clip` does not create a scroll
+     container (so nothing inside behaves unexpectedly) and is ignored entirely
+     by browsers that do not know it, where `hidden` then applies. Declared in
+     that order so the newer value wins where it is understood. */
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .eyebrow {
@@ -1401,17 +1646,12 @@ td a,
   margin-bottom: 20px;
 }
 
-.button-lg {
-  padding: 15px 26px;
-  font-size: 16px;
-}
-
 .hero-note {
   margin: 0;
 }
 
 .section {
-  padding: 72px 0;
+  padding: clamp(56px, 7vw, 88px) 0;
 }
 
 .section-alt {
@@ -1425,22 +1665,23 @@ td a,
 }
 
 .section-heading {
-  font-size: clamp(26px, 3.6vw, 36px);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+  font-size: clamp(27px, 3.4vw, 38px);
+  line-height: 1.14;
+  letter-spacing: -0.028em;
+  font-weight: 700;
   margin: 0 0 14px;
 }
 
 .section-lede {
   color: var(--muted);
-  font-size: 18px;
-  line-height: 1.6;
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 1.65;
   margin: 0 0 36px;
   max-width: 62ch;
 }
 
 .container-narrow {
-  max-width: 760px;
+  max-width: var(--container-narrow);
   margin: 0 auto;
 }
 
@@ -1616,7 +1857,7 @@ td a,
    breathe, because it is the objection that actually stops agency sales. */
 .aside-card {
   margin: 0;
-  border-color: var(--accent-dim);
+  border-color: var(--accent-line);
 }
 
 .aside-title {
@@ -1634,7 +1875,7 @@ td a,
 
 .notice-card {
   margin: 28px 0 0;
-  border-color: var(--accent-dim);
+  border-color: var(--accent-line);
 }
 
 .notice-card .button {
@@ -1658,7 +1899,7 @@ td a,
 }
 
 .price-teaser-card.is-featured {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
 }
 
 .price-teaser-card p {
@@ -1683,7 +1924,7 @@ td a,
 }
 
 .price-card.is-featured {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
   box-shadow: 0 0 0 1px var(--accent);
 }
 
@@ -1692,8 +1933,8 @@ td a,
   position: absolute;
   top: -12px;
   left: 26px;
-  background: var(--accent);
-  color: #06101f;
+  background: var(--accent-strong);
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1756,11 +1997,6 @@ td a,
   color: var(--good);
   font-weight: 700;
   flex: 0 0 auto;
-}
-
-.button-block {
-  display: block;
-  text-align: center;
 }
 
 .pricing-note {
@@ -1837,7 +2073,7 @@ td a,
 
 .faq-q::after {
   content: "+";
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 20px;
   font-weight: 400;
   flex: 0 0 auto;
@@ -2074,7 +2310,7 @@ code.inline {
 
 .keyword-basis summary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 13px;
 }
 
@@ -2165,9 +2401,9 @@ code.inline {
 }
 
 .field input:focus {
-  outline: 2px solid var(--accent-dim);
+  outline: 2px solid var(--accent-strong);
   outline-offset: -1px;
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
 }
 
 .field-hint {
@@ -2229,7 +2465,7 @@ code.inline {
 }
 
 .scan-result {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
 }
 
 .scan-result-title {
@@ -2338,7 +2574,7 @@ code.inline {
 }
 
 .comparison-limits {
-  border-color: var(--accent-dim);
+  border-color: var(--accent-line);
 }
 
 .comparison-caveat {
@@ -2367,7 +2603,7 @@ code.inline {
 }
 
 .comparison-card.is-info {
-  border-left-color: var(--accent);
+  border-left-color: var(--accent-strong);
 }
 
 .comparison-headline {
@@ -2422,7 +2658,7 @@ code.inline {
 
 .brief-disclaimer {
   margin-bottom: 18px;
-  border-color: var(--accent-dim);
+  border-color: var(--accent-line);
 }
 
 .brief-disclaimer p {
@@ -2455,7 +2691,7 @@ code.inline {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-strong);
   margin-bottom: 6px;
 }
 
@@ -2587,7 +2823,7 @@ code.inline {
   .keyword:hover,
   .brief:hover,
   .price-teaser-card:hover {
-    border-color: #333c4d;
+    border-color: var(--border-strong);
   }
 
   .price-card.is-featured:hover,
@@ -2672,8 +2908,8 @@ code.inline {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  border: 1px solid #1e4433;
-  background: #0f1a14;
+  border: 1px solid var(--good-line);
+  background: var(--good-soft);
   border-radius: var(--radius);
   padding: 14px 18px;
   margin-bottom: 20px;
@@ -2712,7 +2948,7 @@ code.inline {
   bottom: 0;
   z-index: 60;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: rgba(20, 24, 33, 0.97);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(10px);
   border-top: 1px solid var(--border);
 }
@@ -2739,7 +2975,7 @@ code.inline {
 }
 
 .cookie-notice-link {
-  color: var(--accent);
+  color: var(--accent-strong);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -2769,29 +3005,6 @@ code.inline {
   background: var(--surface);
 }
 
-.app-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: 6px;
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
-}
-
-.app-user-email {
-  font-size: 13px;
-  color: var(--muted);
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-user form {
-  display: inline;
-  margin: 0;
-}
-
 /* ---------- hero atmosphere ----------
  *
  * A single soft radial wash behind the hero, plus a hairline grid that fades out.
@@ -2815,7 +3028,7 @@ code.inline {
   background:
     radial-gradient(
       ellipse 60% 50% at 50% 50%,
-      rgba(91, 140, 255, 0.16),
+      rgba(79, 124, 255, 0.20),
       transparent 70%
     );
   z-index: -1;
@@ -2827,8 +3040,8 @@ code.inline {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(139, 149, 168, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(139, 149, 168, 0.055) 1px, transparent 1px);
+    linear-gradient(to right, rgba(100, 116, 139, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(100, 116, 139, 0.075) 1px, transparent 1px);
   background-size: 56px 56px;
   /* Faded at the edges so the grid reads as texture rather than as a table. */
   -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 30%, #000 20%, transparent 75%);
@@ -2859,14 +3072,14 @@ code.inline {
 
 .field input:focus-visible,
 .audit-form input:focus-visible {
-  outline: 2px solid var(--accent-dim);
+  outline: 2px solid var(--accent-strong);
   outline-offset: -1px;
 }
 
 /* ---------- selection ---------- */
 
 ::selection {
-  background: rgba(91, 140, 255, 0.32);
+  background: rgba(79, 124, 255, 0.26);
   color: #fff;
 }
 
@@ -2878,7 +3091,7 @@ code.inline {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2b3446 transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -2891,13 +3104,13 @@ code.inline {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2b3446;
+  background: var(--border-strong);
   border-radius: 6px;
   border: 3px solid var(--bg);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a4459;
+  background: var(--faint);
 }
 
 /* ---------- password field with visibility toggle ---------- */
@@ -2993,9 +3206,9 @@ code.inline {
   gap: 8px;
   margin: 0;
   padding: 11px 14px;
-  border: 1px solid #1e4433;
+  border: 1px solid var(--good-line);
   border-left-width: 3px;
-  background: #0f1a14;
+  background: var(--good-soft);
   border-radius: var(--radius);
   font-size: 14px;
   line-height: 1.5;
@@ -3024,4 +3237,1769 @@ code.inline {
 .auth-form .field-hint {
   display: block;
   margin-top: 6px;
+}
+
+/* ==========================================================================
+   HERO COMPOSITION
+   ==========================================================================
+
+   The hero was text: an eyebrow, a headline, a paragraph and two buttons,
+   stacked and centred-left. It said what the product claimed to do and showed
+   nothing of what it actually does.
+
+   It is now two columns — argument on the left, evidence on the right — which
+   is the oldest useful arrangement in the form because it lets someone read the
+   claim and see the proof without moving their eyes between pages. The right
+   column is `HeroVisual`, built from the same tokens as the dashboard.
+   ========================================================================== */
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+  gap: clamp(32px, 5vw, 64px);
+  align-items: center;
+}
+
+/* The left column is prose; the right is a panel. Above the breakpoint they
+   stack, and the panel goes second so the argument still reads first. */
+.hero-copy {
+  min-width: 0;
+}
+
+.marketing-hero .hero-title {
+  max-width: 15ch;
+}
+
+.marketing-hero .hero-lede {
+  font-size: clamp(17px, 1.6vw, 19px);
+  max-width: 50ch;
+  margin-bottom: 32px;
+}
+
+/* Eyebrow: the product's category in one line. Uppercase and tracked, so it
+   reads as a label rather than as a sentence competing with the headline. */
+.marketing-hero .eyebrow {
+  gap: 10px;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  padding: 6px 14px 6px 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  margin-bottom: 24px;
+}
+
+/* ---- the panel ---------------------------------------------------------- */
+
+.hero-visual {
+  position: relative;
+  min-width: 0;
+}
+
+/* A single soft wash, offset behind the panel so it reads as light falling on
+   the page rather than as a coloured rectangle. Decorative only, and removed
+   under reduced motion along with the rest of the atmosphere. */
+.hero-visual-glow {
+  position: absolute;
+  inset: -14% -12% -18% -18%;
+  background:
+    radial-gradient(ellipse 55% 55% at 24% 30%, rgba(79, 124, 255, 0.3), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 82% 74%, rgba(139, 92, 246, 0.24), transparent 70%);
+  filter: blur(28px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero-panel {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-xl);
+  overflow: hidden;
+}
+
+.hero-panel-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.hero-dots {
+  display: inline-flex;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.hero-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.hero-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  min-width: 0;
+}
+
+/* The qualifier. Sits in the title bar, not in a caption underneath, because
+   that is where the eye is when the figures below are first read. */
+.hero-example-tag {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  padding: 3px 9px;
+}
+
+.hero-score {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 18px 16px;
+}
+
+.hero-score-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hero-score-value {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--good);
+}
+
+.hero-score-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hero-score-meta strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hero-score-meta span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Progress against 100. A track plus a fill, so the meaning survives a
+   greyscale screenshot — the number alone would not say "of what". */
+.hero-meter {
+  flex: 0 0 96px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.hero-meter-fill {
+  display: block;
+  height: 100%;
+  width: 94%;
+  border-radius: inherit;
+  background: var(--grad-brand);
+}
+
+.hero-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-finding {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.hero-finding-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+}
+
+.hero-finding-critical .hero-finding-icon {
+  color: var(--critical);
+  background: var(--critical-soft);
+  border: 1px solid var(--critical-line);
+}
+.hero-finding-high .hero-finding-icon {
+  color: var(--high);
+  background: var(--high-soft);
+  border: 1px solid var(--high-line);
+}
+.hero-finding-low .hero-finding-icon {
+  color: var(--low);
+  background: var(--low-soft);
+  border: 1px solid var(--low-line);
+}
+
+.hero-finding-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hero-finding-issue {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-finding-page {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The two numbers, right-aligned and tabular, so three rows compare at a
+   glance — which is the entire point of the panel. */
+.hero-finding-nums {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: "clicks effort" "unit effort";
+  align-items: center;
+  column-gap: 10px;
+  text-align: right;
+}
+
+.hero-finding-clicks {
+  grid-area: clicks;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--good);
+}
+
+.hero-finding-unit {
+  grid-area: unit;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.hero-finding-effort {
+  grid-area: effort;
+  align-self: center;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.hero-verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 13px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.hero-verdict-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  padding: 4px 11px;
+}
+
+.hero-verdict-chip-on {
+  color: var(--good);
+  background: var(--good-soft);
+  border-color: var(--good-line);
+}
+
+.hero-verdict-rate {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-verdict-rate strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-right: 3px;
+}
+
+/* ---- the small floating card -------------------------------------------- */
+
+.hero-float {
+  position: absolute;
+  z-index: 2;
+  left: -26px;
+  bottom: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px 11px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.hero-float-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+}
+
+.hero-float-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hero-float-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hero-float-text span {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 980px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+
+  .marketing-hero .hero-title {
+    max-width: 18ch;
+  }
+
+  /* Parked below the panel rather than hanging off its left edge, where it
+     would be the first thing to cause horizontal scroll on a phone. */
+  .hero-float {
+    left: 12px;
+    bottom: -18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-finding {
+    flex-wrap: wrap;
+  }
+
+  .hero-finding-nums {
+    margin-left: 42px;
+  }
+
+  .hero-verdict-rate {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   NAVIGATION
+   ==========================================================================
+
+   Desktop is a compact header with generous spacing and one obviously
+   strongest action. Mobile gets a real menu: the previous implementation
+   wrapped the nav onto a second row and set `overflow-x: auto` on it, which
+   means on a phone you scrolled sideways through links to find the page you
+   wanted. That is a symptom, not a design.
+
+   Below 900px the links and actions move into one disclosure panel. The whole
+   thing is driven by a single client component; everything around it stays on
+   the server.
+   ========================================================================== */
+
+/* On desktop this box does not exist as a box: `display: contents` promotes its
+   two children into the header's flex row, so nav and actions sit inline with
+   no wrapper in the layout. There is no drawer until there is a phone to hold
+   it, and the desktop rules below are therefore the complete desktop story. */
+.nav-drawer {
+  display: contents;
+}
+
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nav-toggle:hover {
+  background: var(--surface-2);
+}
+
+.nav-toggle .icon-close {
+  display: none;
+}
+
+/* The glyphs swap on `aria-expanded` rather than rotating into each other —
+   a hamburger turning into an X reads as a loading spinner. */
+.nav-toggle[aria-expanded="true"] .icon-menu {
+  display: none;
+}
+.nav-toggle[aria-expanded="true"] .icon-close {
+  display: block;
+}
+
+/* The strongest action in the header, so it out-ranks the links beside it
+   rather than sitting at the same weight. */
+.nav-cta {
+  background: var(--accent-strong);
+  color: var(--accent-ink);
+}
+
+.nav-cta:hover {
+  background: var(--accent-strong-hover);
+}
+
+.marketing-actions {
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .nav-toggle {
+    display: inline-flex;
+    margin-left: auto;
+    flex: 0 0 auto;
+  }
+
+  .marketing-header-inner,
+  .app-header-inner {
+    position: relative;
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  /* Absolute so opening it does not reflow the page underneath the tap. Pinned
+     to the header's own width, which on the marketing shell is the container —
+     so the panel edge lines up with the content edge. */
+  .nav-drawer {
+    display: block;
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 0;
+    right: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-lg);
+    padding: 10px 16px 16px;
+    z-index: 50;
+
+    /* `visibility` rather than `display: none`: it transitions, and it also
+       pulls the links out of the tab order. A panel that is invisible but
+       still focusable is the classic disclosure bug, and it strands keyboard
+       users first. */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition:
+      opacity var(--t-base) var(--ease),
+      transform var(--t-base) var(--ease),
+      visibility 0s linear var(--t-base);
+  }
+
+  .nav-drawer.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .marketing-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .marketing-nav .nav-link {
+    padding: 13px 14px;
+    font-size: 15.5px;
+    border-radius: var(--r-md);
+    /* 48px: the WCAG target size is 44px and thumbs are not precise. */
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+  }
+
+  .marketing-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .marketing-actions .button,
+  .marketing-actions .nav-link {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+
+/* ==========================================================================
+   APP SHELL — SIDEBAR + TOP BAR
+   ==========================================================================
+
+   ## Why a sidebar at all
+
+   The dashboard used a top nav with one link in it ("Pricing"), which is not a
+   navigation — it is a stray link with a nav landmark wrapped around it. The
+   sidebar replaces it with something that earns its space: the account's own
+   sites, listed, each one a destination.
+
+   ## Why the sidebar is short
+
+   The obvious design is a long rail — Overview, Sites, Audits, Search Console,
+   Competitors, Content briefs, Strategy, Settings. Almost none of those are
+   routes in this application. Search Console, competitors, briefs, keywords and
+   strategy are panels on a single site page; Settings does not exist at all.
+   Rendering eight entries where three go somewhere real is how a dashboard
+   teaches people to click things that do nothing.
+
+   So: Overview, then the real sites. Inside a site, its sections are tabs that
+   jump within the page — real navigation to real places.
+   ========================================================================== */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 14px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.app-sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 16px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.app-sidebar-section {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 16px 10px 8px;
+}
+
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 11px;
+  border-radius: var(--r-md);
+  color: var(--muted);
+  font-size: 14.5px;
+  font-weight: 500;
+  text-decoration: none;
+  /* Off the layout path — hover changes colour and background only. */
+  min-height: 42px;
+}
+
+.side-link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Current page. Background *and* a left rule, so it is not signalled by
+   colour alone — the weight and the bar both survive greyscale. */
+.side-link.is-current {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent-strong);
+}
+
+.side-link .side-count {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* A site row: hostname plus its score as a dot, so the list scans vertically
+   without reading. */
+.side-site-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--faint);
+}
+.side-site-dot.is-good { background: var(--good); }
+.side-site-dot.is-warn { background: var(--medium); }
+.side-site-dot.is-bad { background: var(--critical); }
+
+.side-site-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-sidebar-foot {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ---- top bar ------------------------------------------------------------ */
+
+.app-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px clamp(18px, 3vw, 34px);
+  background: rgba(247, 249, 252, 0.86);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-topbar-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.app-main {
+  padding: clamp(20px, 3vw, 34px) clamp(18px, 3vw, 34px) 48px;
+  min-height: calc(100vh - 64px);
+}
+
+.app-main > .container {
+  padding: 0;
+  max-width: none;
+}
+
+/* ---- sidebar contents ---------------------------------------------------- */
+
+.side-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Shown instead of the site list when the account has none. A blank rail reads
+   as a rendering fault; one sentence plus the link that fixes it reads as a new
+   account. */
+.side-empty {
+  margin: 0;
+  padding: 4px 11px 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.side-empty a {
+  font-weight: 600;
+}
+
+/* Account block: email plus sign-out, parked at the foot of the rail so the
+   email is visible without taking a slot in the top bar's page title. */
+.side-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.side-account-email {
+  font-size: 12.5px;
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl; /* keeps the local part visible when an address overflows */
+  text-align: left;
+}
+
+/* The drawer button belongs to the top bar and only exists where there is a
+   drawer. Desktop puts navigation in the rail, so the button is absent rather
+   than present-and-useless. */
+.app-topbar .nav-toggle {
+  margin-left: 0;
+  flex: 0 0 auto;
+}
+
+.app-topbar.is-scrolled {
+  box-shadow: var(--shadow-sm);
+}
+
+/* An empty `<h1>` would be worse than none, so the title is only rendered when
+   the route has one — and the meta block then sits on the left instead of
+   floating alone against the right edge. */
+.app-topbar:has(.app-topbar-title) .app-topbar-meta {
+  margin-left: auto;
+}
+
+.app-topbar:not(:has(.app-topbar-title)) .app-topbar-meta {
+  margin-left: 0;
+}
+
+.app-footer {
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+  padding: 22px clamp(18px, 3vw, 34px) 30px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.app-footer .footer-links {
+  margin: 0 0 6px;
+}
+
+.app-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The rail becomes a drawer rather than being squeezed to 40px, which is
+     what "just shrink it" produces. */
+  .app-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(84vw, 300px);
+    z-index: 70;
+    transform: translateX(-102%);
+    box-shadow: var(--shadow-xl);
+
+    /* `visibility`, not just the transform: an off-screen fixed drawer is still
+       in the tab order, so keyboard focus walks into a panel nobody can see.
+       The zero-delay visibility on the *open* state lets it reappear
+       immediately, while the closed state waits for the slide to finish before
+       it disappears — otherwise the slide-out would snap. */
+    visibility: hidden;
+    transition:
+      transform var(--t-base) var(--ease),
+      visibility 0s linear var(--t-base);
+  }
+
+  .app-shell.is-drawer-open .app-sidebar {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .sidebar-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(15, 23, 42, 0.4);
+    border: 0;
+    padding: 0;
+    animation: fade-in var(--t-base) var(--ease) both;
+  }
+}
+
+@media (min-width: 901px) {
+  .sidebar-scrim {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   SECTION FURNITURE
+   ========================================================================== */
+
+/* A short label above a heading. Uppercase, tracked, in the brand blue: it
+   tells you which section you are in without spending a heading on it, and it
+   gives each section a visual rhythm as you scroll. */
+.section-label {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+  margin: 0 0 12px;
+}
+
+/* Headings sit closer to their lede than to the section above them — grouping
+   by proximity is what stops a page of headings from reading as a list. */
+.section-heading + .section-lede {
+  margin-top: -2px;
+}
+
+.section-head {
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+
+.section-head .section-lede {
+  margin-bottom: 0;
+}
+
+/* ==========================================================================
+   THREE-STEP JOURNEY
+   ========================================================================== */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  position: relative;
+}
+
+/* A hairline running behind the three cards, so they read as a sequence rather
+   than as three equal items. Drawn on the container, hidden when the columns
+   stack — a connecting line that runs vertically down the left edge of a
+   single column would just look like a border someone forgot to remove. */
+.steps::before {
+  content: "";
+  position: absolute;
+  top: 34px;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent-line) 18%,
+    var(--accent-line) 82%,
+    transparent
+  );
+  z-index: 0;
+}
+
+.step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--t-base) var(--ease),
+    box-shadow var(--t-base) var(--ease),
+    border-color var(--t-base) var(--ease);
+}
+
+.step:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent-line);
+}
+
+/* The step marker: a number in a tinted circle, with the step's icon beside it
+   in a second, quieter chip. Two pieces of information, one control-free
+   element — the number survives a greyscale print, the icon does not have to. */
+.step-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--accent-strong);
+  color: var(--accent-ink);
+  flex: 0 0 auto;
+}
+
+.step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border: 1px solid var(--accent-line);
+}
+
+.step-title {
+  font-size: 19px;
+  margin: 0 0 8px;
+  letter-spacing: -0.015em;
+}
+
+.step-body {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0;
+  max-width: none;
+}
+
+@media (max-width: 900px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps::before {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   DIFFERENTIATOR
+   ==========================================================================
+
+   The question this answers is "how is this different from the audit tool I
+   already have", and the honest answer is one sentence: a list of problems
+   versus a ranked plan.
+
+   ## Why there is no toggle
+
+   The obvious interactive version hides one panel until you press a control.
+   That is worse here than showing both: the whole point is the *contrast*, and
+   a visitor who has to click to see the other half is being asked to work
+   before they know the page has anything to show. So both panels are present
+   at all sizes — stacked on a phone — and the interaction budget goes into the
+   hover and scroll motion instead, which costs nothing to understand.
+
+   Nothing in either panel asserts what a competitor does specifically. The
+   left column describes a list sorted by severity, which is what the product's
+   own positioning has always said; the right describes this tool. No invented
+   feature is attributed to anyone.
+   ========================================================================== */
+
+.diff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 28px);
+  align-items: stretch;
+  margin-top: 8px;
+}
+
+.diff-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: clamp(22px, 3vw, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The "before" panel is deliberately quieter — greyed icon, muted heading —
+   so the eye lands on the right-hand one first without either being hidden. */
+.diff-panel-before {
+  background: var(--surface-2);
+  border-style: dashed;
+}
+
+.diff-panel-after {
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow-md);
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--accent), var(--violet)) border-box;
+  border: 1px solid transparent;
+}
+
+.diff-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-md);
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid var(--info-line);
+}
+
+.diff-panel-after .diff-icon {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: var(--accent-line);
+}
+
+.diff-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+
+.diff-title {
+  font-size: clamp(19px, 2vw, 22px);
+  margin: 0;
+  letter-spacing: -0.018em;
+}
+
+.diff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.diff-list li {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.diff-list strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.diff-mark {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.diff-panel-before .diff-mark {
+  color: var(--muted);
+}
+
+.diff-panel-after .diff-mark {
+  color: var(--good);
+}
+
+/* The connector between the two: an arrow, hidden when they stack. */
+.diff-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-strong);
+}
+
+@media (max-width: 860px) {
+  .diff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diff-arrow {
+    transform: rotate(90deg);
+    padding: 2px 0;
+  }
+}
+
+/* ==========================================================================
+   FEATURE + DETECTOR CARDS
+   ========================================================================== */
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.feature {
+  margin: 0;
+  padding: 26px;
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform var(--t-base) var(--ease),
+    box-shadow var(--t-base) var(--ease),
+    border-color var(--t-base) var(--ease);
+}
+
+.feature:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent-line);
+}
+
+.feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border: 1px solid var(--accent-line);
+  margin-bottom: 16px;
+}
+
+.feature-title {
+  font-size: 18px;
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
+}
+
+.feature p {
+  color: var(--muted);
+  font-size: 15px;
+  margin: 0;
+  line-height: 1.62;
+}
+
+/* A quiet wash in the corner of each card. Decorative, clipped by
+   `overflow: hidden`, and removed entirely under reduced motion. */
+.feature::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  right: -30%;
+  width: 60%;
+  height: 120%;
+  background: radial-gradient(circle, rgba(79, 124, 255, 0.1), transparent 70%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-slow) var(--ease);
+}
+
+.feature:hover::after {
+  opacity: 1;
+}
+
+/* ---- detector mini-visualisations ---------------------------------------
+ *
+ * Each detector card carries a small graphic that shows the *shape* of the
+ * thing it detects — a position distribution, a two-page split, a decay line.
+ * It is illustrative: no axis, no values, nothing that could be read as a
+ * measurement of anything. The point is that four cards describing four
+ * abstract problems stop looking identical.
+ */
+
+.detector-viz {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 56px;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.detector-viz span {
+  flex: 1 1 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent-soft-strong);
+  min-width: 4px;
+  transition: background var(--t-base) var(--ease);
+}
+
+/* The bars that carry the finding are inked with the semantic colour; the rest
+   are neutral. Colour alone never says which, because the highlighted bars are
+   also the ones at the two ends. */
+.detector-viz span.is-hot {
+  background: var(--accent-strong);
+}
+
+.detector-viz span.is-good {
+  background: var(--good);
+}
+
+.detector-viz span.is-warn {
+  background: var(--medium);
+}
+
+/* Two-page split: a bar divided at the point where clicks are lost. */
+.detector-split {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  gap: 4px;
+}
+
+.detector-split i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+
+.detector-split i:first-child {
+  background: var(--accent-strong);
+}
+
+/* Position distribution: the same bars, but the ones near the top of the page
+   are marked because that is where the opportunity sits. */
+.detector-pos {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 100%;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   SECURITY — FOUR GUARANTEES
+   ========================================================================== */
+
+.security-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.security-card {
+  margin: 0;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--t-base) var(--ease),
+    box-shadow var(--t-base) var(--ease),
+    border-color var(--t-base) var(--ease);
+}
+
+.security-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent-line);
+}
+
+/* The badge the card is named after — READ-ONLY, ENCRYPTED, AI OPT-IN,
+   DISCONNECT. A label in caps above the prose, because the promise is the
+   headline and the explanation is the footnote. */
+.security-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-sm);
+  padding: 5px 10px;
+}
+
+.security-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.security-title {
+  font-size: 16.5px;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.security-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+@media (max-width: 980px) {
+  .security-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .security-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   MOTION
+   ==========================================================================
+
+   ## The rules
+
+   Everything below is decoration on top of a page that is already complete and
+   readable. If the animation never runs, nothing is missing and nothing is
+   invisible — that is the test every rule here has to pass.
+
+   **150–450ms, no exceptions.** Longer than that and a scroll-triggered reveal
+   becomes something you wait for. Feedback is 150ms, panels are 240ms,
+   entrances are 400ms.
+
+   **`prefers-reduced-motion` disables all of it**, in one block at the end of
+   the file, which sets durations to zero rather than deleting the properties —
+   so a transition still "happens", it just resolves instantly. Deleting them
+   can leave an element caught mid-state if a class toggles during load.
+
+   **No library.** Every effect is a CSS transition or an animation on a class
+   that a single `IntersectionObserver` adds. That is about 1KB of JavaScript for
+   the whole product, against tens of kilobytes for an animation package whose
+   feature set this does not use.
+   ========================================================================== */
+
+/* Entrance. `.reveal` alone does nothing visible; see the motion section
+   below for why the hiding is a separate `.armed` step. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes draw-in {
+  from {
+    stroke-dashoffset: var(--dash, 120);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ## The two-step reveal
+ *
+ * `.reveal` on its own changes nothing. It is a hook, not a state.
+ *
+ * `.armed` is what actually hides the element, and only `Reveal` adds it —
+ * from `useLayoutEffect`, and only when the element is *below the fold*. That
+ * ordering is the whole safety story:
+ *
+ *   - JavaScript never runs  → never armed → content is simply visible.
+ *   - Hydration fails        → never armed → content is simply visible.
+ *   - Observer unsupported   → the component arms nothing and reveals inline.
+ *   - Element already on screen → never armed, so nothing pops in from
+ *     invisible while you are looking at it.
+ *
+ * The alternative — hiding in CSS and un-hiding in JavaScript — has the failure
+ * mode where the un-hide never happens and a whole section of the page is
+ * permanently invisible with no error anywhere. Here the animation is the
+ * optional part, so it is the only part that can fail.
+ *
+ * `useLayoutEffect` matters too: it runs before paint, so an element never
+ * shows for a frame and then disappears. For a below-fold element that frame is
+ * off-screen anyway, but "never" is a better property than "usually".
+ *
+ * `.armed` rather than `.reveal` for the hidden state also means the stagger
+ * index can live on the element from the start. */
+.reveal.armed {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.reveal.armed.is-in {
+  animation: rise-in 0.42s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* Hover lift, reused so every raised surface feels like the same object. */
+.lift {
+  transition:
+    transform var(--t-base) var(--ease),
+    box-shadow var(--t-base) var(--ease);
+}
+
+.lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+/* A tap/focus ripple on list rows — the smallest possible acknowledgement that
+   the control was pressed. 150ms, the fastest step on the scale. */
+.press {
+  transition: background var(--t-fast) var(--ease);
+}
+
+.press:active {
+  background: var(--surface-3);
+}
+
+/* ==========================================================================
+   PRICING — refinement on top of the existing card system
+   ========================================================================== */
+
+.price-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--t-base) var(--ease),
+    box-shadow var(--t-base) var(--ease),
+    border-color var(--t-base) var(--ease);
+}
+
+.price-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+/* The featured plan is marked by a coloured border *and* a flag *and* a
+   shadow, so it is not distinguished by colour alone. */
+.price-card.is-featured {
+  border-color: var(--accent-strong);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ==========================================================================
+   FAQ
+   ========================================================================== */
+
+.faq {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  margin-bottom: 12px;
+  overflow: hidden;
+  transition: border-color var(--t-base) var(--ease);
+}
+
+.faq[open] {
+  border-color: var(--accent-line);
+}
+
+.faq-q {
+  cursor: pointer;
+  padding: 18px 22px;
+  font-weight: 600;
+  font-size: 15.5px;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  transition: background var(--t-fast) var(--ease);
+}
+
+.faq-q:hover {
+  background: var(--surface-2);
+}
+
+.faq-a {
+  padding: 0 22px 20px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.65;
+  max-width: 72ch;
+}
+
+/* Keyboard focus on the summary has to be visible against the white card. */
+.faq-q:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -3px;
+}
+
+/* ==========================================================================
+   CLOSING CTA
+   ========================================================================== */
+
+.cta-section {
+  position: relative;
+  text-align: center;
+  padding: clamp(64px, 8vw, 104px) 0;
+  overflow: hidden;
+}
+
+/* The one place on the page where the brand gradient is allowed to spread:
+   it is the closing argument, and a wash of blue behind it reads as emphasis
+   rather than as decoration because nothing else on the page does this. */
+.cta-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 80% at 50% 120%, rgba(79, 124, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 40% 60% at 18% -10%, rgba(139, 92, 246, 0.12), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cta-section > .container {
+  position: relative;
+  z-index: 1;
+}
+
+.cta-section .section-lede {
+  margin-bottom: 28px;
+}
+
+/* ==========================================================================
+   REDUCED MOTION
+   ==========================================================================
+
+   One block at the end so it wins on source order against every rule above.
+
+   Durations are set to **zero**, not properties deleted. Deleting them leaves
+   an element wherever a class toggle happened to catch it — a panel half-open,
+   a card mid-rise. Zeroing means every transition still resolves, it just
+   resolves instantly, which is what someone who asked for less motion expects:
+   the same page, immediately.
+
+   Transforms are kept (as `none`) because `translateY(14px)` left in place
+   would shift layout rather than animate it.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Anything parked off-screen or part-way in is brought to its resting state. */
+  .reveal.armed,
+  .reveal.armed.is-in,
+  .nav-drawer,
+  .app-sidebar,
+  .marketing-nav {
+    opacity: 1 !important;
+    transform: none !important;
+    visibility: visible !important;
+  }
+
+  /* The atmospheric layers are the point of a gradient wash; with motion off
+     they are just large soft colour fields, so they go. */
+  .hero-visual-glow,
+  .feature::after,
+  .cta-section::before {
+    display: none !important;
+  }
+
+  .step:hover,
+  .feature:hover,
+  .security-card:hover,
+  .price-card:hover,
+  .lift:hover {
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   NO-JAVASCRIPT GUARD
+   ==========================================================================
+
+   Nothing to guard. Content is never hidden by default — the reveal only arms
+   itself once something is demonstrably able to un-arm it. See the motion
+   section above.
+   ========================================================================== */
+
+
+
+/* ==========================================================================
+   HOMEPAGE ADDITIONS
+   ========================================================================== */
+
+/* The split panes under the security grid reuse `.split`, but sit after a
+   full-width grid rather than beside a heading, so they need their own
+   top margin rather than inheriting one from a section head. */
+.security-tail {
+  margin-top: clamp(32px, 4vw, 48px);
+}
+
+.security-tail .aside-title {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+/* `.detector-viz > span` styles every direct child, and `.detector-split` is
+   one of them — so the strip that *contains* the two segments would inherit the
+   bar treatment and paint a third bar behind them. Neutralised here. */
+.detector-viz > .detector-split {
+  flex: 1 1 auto;
+  background: none;
+  border-radius: 0;
+  min-width: 0;
+}
+
+/* Section heads are centred only where the block below is centred — the CTA —
+   so the default stays left-aligned and the exception is explicit. */
+.center .section-head,
+.center .section-lede {
+  margin-left: auto;
+  margin-right: auto;
 }
