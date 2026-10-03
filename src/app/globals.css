@@ -1596,6 +1596,11 @@ td a,
 
 .footer-list a {
   color: var(--muted);
+  /* The contact email is the longest unbreakable string in the footer; at
+     mid widths the grid column squeezes narrower than it and the page gains
+     a few pixels of horizontal scroll. Breaking anywhere keeps the address
+     intact as a link while letting it wrap. */
+  overflow-wrap: anywhere;
 }
 
 .footer-list a:hover {
@@ -1661,6 +1666,32 @@ td a,
   gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 20px;
+}
+
+/* Wherever the grid holds two columns, the CTAs hold one line. The copy
+   column narrows as the emblem's share grows, so the buttons slim down
+   rather than wrap: a wrapped primary reads as a stacked funnel, and the
+   funnel lives on /scan, not here. Below the stacking breakpoint the column
+   is full-width again and the base sizes return. */
+@media (min-width: 981px) {
+  .hero-actions {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .hero-actions .button {
+    padding: 12px 16px;
+    font-size: 14px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .hero-actions .button {
+    padding: 13px 20px;
+    font-size: 15px;
+  }
 }
 
 .hero-note {
@@ -3302,7 +3333,10 @@ code.inline {
      the title wraps a line earlier, which a hero title can afford. */
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
   gap: clamp(32px, 5vw, 64px);
-  align-items: center;
+  /* Stretch, not center: the copy flows from the top while the visual pins
+     its floor to the bottom of the row — which is the hero-note's baseline,
+     so the image's ground and the last line of text sit on the same line. */
+  align-items: stretch;
 }
 
 /* The left column is prose; the right is the emblem. Above the breakpoint they
@@ -3343,11 +3377,16 @@ code.inline {
   /* The column is a stage, not a slot: centred content with just enough room
      for the glow to breathe, so the emblem fills it instead of perching in a
      corner of it. Padding stays tight on purpose — every pixel here is plate,
-     not margin. */
+     not margin. Content pins to the bottom so the scene's floor lands on the
+     copy's last line (the grid stretches both columns to equal height). */
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: clamp(0px, 1vw, 12px);
+  /* Bottom padding is zero on purpose: the scene's floor must land exactly
+     on the copy's last line, and even 12px of padding reads as floating.
+     The glow bleeds past the box anyway (negative inset), so nothing visual
+     is lost by pinning the edge. */
+  padding: clamp(0px, 1vw, 12px) clamp(0px, 1vw, 12px) 0;
 }
 
 /* A single soft wash, offset behind the emblem so it reads as light falling on
@@ -6373,7 +6412,10 @@ code.inline {
   .brand-ping,
   .brand-sat-b,
   .brand-human,
-  .brand-steam {
+  .brand-steam,
+  .brand-burst,
+  .brand-flash,
+  .brand-fall {
     animation: none !important;
   }
 
@@ -6825,20 +6867,20 @@ code.inline {
    are absent before their delay elapses and under reduced motion. */
 @keyframes brand-burst {
   0%,
-  82%,
+  80%,
   100% {
     transform: scale(0.15);
     opacity: 0;
   }
-  86% {
+  84% {
     opacity: 1;
   }
-  90% {
+  88% {
     transform: scale(1);
     opacity: 1;
   }
-  95% {
-    transform: scale(1.14);
+  93% {
+    transform: scale(1.08);
     opacity: 0;
   }
 }
@@ -6848,6 +6890,54 @@ code.inline {
   transform-origin: center;
   opacity: 0;
   animation: brand-burst 9s ease-out infinite;
+  animation-delay: calc(var(--i, 0) * 4.5s);
+}
+
+/* The flash: a ring that snaps outward and is gone inside half a second —
+   the pop the eye registers before it can name the shape. */
+@keyframes brand-flash {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  83% {
+    opacity: 0.9;
+  }
+  89% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.brand-flash {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brand-flash 9s ease-out infinite;
+  animation-delay: calc(var(--i, 0) * 4.5s);
+}
+
+/* Falling embers: each carries its own drift vector, then gravity adds a
+   fixed drop on top. Custom properties inside keyframes resolve per element,
+   so six dots share one rule and fall six ways. */
+@keyframes brand-fall {
+  0%,
+  84% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), calc(var(--ty) + 30px));
+    opacity: 0;
+  }
+}
+
+.brand-fall {
+  animation: brand-fall 9s ease-out infinite;
   animation-delay: calc(var(--i, 0) * 4.5s);
 }
 

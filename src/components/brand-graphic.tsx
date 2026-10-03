@@ -58,6 +58,7 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
   const area = `bgArea${uid}`;
   const glow = `bgGlow${uid}`;
   const plateClip = `bgClip${uid}`;
+  const shade = `bgShade${uid}`;
   const soft = `bgSoft${uid}`;
 
   return (
@@ -85,6 +86,10 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
           <linearGradient id={area} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#20d9ff" stopOpacity="0.38" />
             <stop offset="1" stopColor="#20d9ff" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={shade} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0.55" stopColor="#0b1226" stopOpacity="0" />
+            <stop offset="1" stopColor="#0b1226" stopOpacity="0.3" />
           </linearGradient>
           <radialGradient id={glow} cx="0.5" cy="0.5" r="0.5">
             <stop offset="0" stopColor="#4f7cff" stopOpacity="0.22" />
@@ -309,6 +314,8 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
           <text x="262" y="324" fontSize="12" fontWeight="600" fill="#20d9ff">
             +clicks recovered
           </text>
+          <circle cx="280" cy="438" r="7" fill="#20d9ff" opacity="0.25" className="brand-ping" />
+          <circle cx="280" cy="438" r="3" fill="#20d9ff" />
 
           {/* Chart grid under the bars. */}
           <g stroke="#ffffff" strokeOpacity="0.08" strokeWidth="1">
@@ -341,6 +348,7 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
         <g className="brand-plant">
           <ellipse cx="78" cy="504" rx="42" ry="8" fill="#0f172a" opacity="0.08" />
           <path d="M50 444 L106 444 L97 502 L59 502 Z" fill="#c2703d" />
+          <path d="M78 444 L106 444 L97 502 L78 502 Z" fill="#000000" opacity="0.12" />
           <rect x="46" y="436" width="64" height="13" rx="6.5" fill="#a85a2e" />
           <ellipse cx="78" cy="444" rx="24" ry="6" fill="#5b3a24" />
           <g className="brand-plant-sway">
@@ -428,6 +436,10 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
             fill="#3560e8"
           />
           <path
+            d="M500 270 Q500 254 518 254 L558 254 Q574 254 574 270 L568 400 Q567 414 554 414 L520 414 Q507 414 506 400 Z"
+            fill={`url(#${shade})`}
+          />
+          <path
             d="M534 256 L541 267 L548 256"
             fill="none"
             stroke="#ffffff"
@@ -512,6 +524,15 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
           />
           <path
             className="brand-steam"
+            style={{ "--i": 2 } as CSSProperties}
+            d="M455 296 C 452 286, 458 278, 455 268"
+            fill="none"
+            stroke="#94a3b8"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <path
+            className="brand-steam"
             style={{ "--i": 1 } as CSSProperties}
             d="M461 296 C 457 284, 467 274, 462 262 C 459 252, 464 246, 462 238"
             fill="none"
@@ -529,40 +550,61 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
         </g>
 
         {/* Fireworks for the climbing rank: two bursts on a long shared loop,
-            staggered so they never fire together. Each is visible for under a
-            second of a nine-second cycle — a moment, not a state — which is
-            what makes it a celebration rather than decoration. Positioning
-            lives on the outer group; the inner group is the only thing the
-            animation touches, because a CSS transform replaces the SVG
-            transform attribute it would otherwise clobber. */}
-        <g transform="translate(490 120)">
+            staggered so they never fire together. Each is visible for about
+            a second of a nine-second cycle — a moment, not a state — which is
+            what makes it a celebration rather than decoration. Staged like
+            the real thing: a flash, rays that throw outward, then embers that
+            fall and fade under gravity. Positioning lives on the outer group;
+            the animated groups sit nested inside, because a CSS transform
+            replaces the SVG transform attribute it would otherwise clobber. */}
+        <g transform="translate(505 64)">
           <g className="brand-burst" style={{ "--i": 0 } as CSSProperties} opacity="0">
+            <circle className="brand-flash" style={{ "--i": 0 } as CSSProperties} r="8" fill="none" stroke="#4f7cff" strokeWidth="3" />
             <g strokeWidth="4" strokeLinecap="round">
-              <line x1="0" y1="-26" x2="0" y2="-14" stroke="#20d9ff" />
-              <line x1="18" y1="-18" x2="10" y2="-10" stroke="#8b5cf6" />
-              <line x1="26" y1="0" x2="14" y2="0" stroke="#4f7cff" />
-              <line x1="18" y1="18" x2="10" y2="10" stroke="#20d9ff" />
-              <line x1="0" y1="26" x2="0" y2="14" stroke="#8b5cf6" />
-              <line x1="-18" y1="18" x2="-10" y2="10" stroke="#4f7cff" />
-              <line x1="-26" y1="0" x2="-14" y2="0" stroke="#20d9ff" />
-              <line x1="-18" y1="-18" x2="-10" y2="-10" stroke="#8b5cf6" />
+              <line x1="0" y1="-30" x2="0" y2="-13" stroke="#20d9ff" />
+              <line x1="21" y1="-21" x2="12" y2="-12" stroke="#8b5cf6" />
+              <line x1="30" y1="0" x2="13" y2="0" stroke="#4f7cff" />
+              <line x1="20" y1="20" x2="11" y2="11" stroke="#20d9ff" />
+              <line x1="0" y1="28" x2="0" y2="13" stroke="#8b5cf6" />
+              <line x1="-20" y1="20" x2="-11" y2="11" stroke="#4f7cff" />
+              <line x1="-30" y1="0" x2="-13" y2="0" stroke="#20d9ff" />
+              <line x1="-21" y1="-21" x2="-12" y2="-12" stroke="#8b5cf6" />
             </g>
-            <circle r="5" fill="#4f7cff" />
+            <g>
+              <circle className="brand-fall" style={{ "--i": 0, "--tx": "14px", "--ty": "-4px" } as CSSProperties} cx="16" cy="2" r="2.5" fill="#20d9ff" />
+              <circle className="brand-fall" style={{ "--i": 0, "--tx": "-14px", "--ty": "-2px" } as CSSProperties} cx="-16" cy="4" r="2.5" fill="#8b5cf6" />
+              <circle className="brand-fall" style={{ "--i": 0, "--tx": "8px", "--ty": "-12px" } as CSSProperties} cx="8" cy="-14" r="2.5" fill="#4f7cff" />
+              <circle className="brand-fall" style={{ "--i": 0, "--tx": "-8px", "--ty": "-11px" } as CSSProperties} cx="-9" cy="-13" r="2.5" fill="#20d9ff" />
+              <circle className="brand-fall" style={{ "--i": 0, "--tx": "4px", "--ty": "6px" } as CSSProperties} cx="5" cy="15" r="2.5" fill="#8b5cf6" />
+              <circle className="brand-fall" style={{ "--i": 0, "--tx": "-4px", "--ty": "8px" } as CSSProperties} cx="-6" cy="14" r="2.5" fill="#4f7cff" />
+            </g>
+            <circle r="4.5" fill="#4f7cff" />
           </g>
         </g>
-        <g transform="translate(250 72)">
-          <g className="brand-burst" style={{ "--i": 1 } as CSSProperties} opacity="0">
-            <g strokeWidth="4" strokeLinecap="round" transform="scale(0.7)">
-              <line x1="0" y1="-26" x2="0" y2="-14" stroke="#8b5cf6" />
-              <line x1="18" y1="-18" x2="10" y2="-10" stroke="#20d9ff" />
-              <line x1="26" y1="0" x2="14" y2="0" stroke="#8b5cf6" />
-              <line x1="18" y1="18" x2="10" y2="10" stroke="#4f7cff" />
-              <line x1="0" y1="26" x2="0" y2="14" stroke="#20d9ff" />
-              <line x1="-18" y1="18" x2="-10" y2="10" stroke="#8b5cf6" />
-              <line x1="-26" y1="0" x2="-14" y2="0" stroke="#4f7cff" />
-              <line x1="-18" y1="-18" x2="-10" y2="-10" stroke="#20d9ff" />
+        <g transform="translate(245 52)">
+          <g transform="scale(0.7)">
+            <g className="brand-burst" style={{ "--i": 1 } as CSSProperties} opacity="0">
+              <circle className="brand-flash" style={{ "--i": 1 } as CSSProperties} r="8" fill="none" stroke="#8b5cf6" strokeWidth="3" />
+              <g strokeWidth="4" strokeLinecap="round">
+                <line x1="0" y1="-30" x2="0" y2="-13" stroke="#8b5cf6" />
+                <line x1="21" y1="-21" x2="12" y2="-12" stroke="#20d9ff" />
+                <line x1="30" y1="0" x2="13" y2="0" stroke="#8b5cf6" />
+                <line x1="20" y1="20" x2="11" y2="11" stroke="#4f7cff" />
+                <line x1="0" y1="28" x2="0" y2="13" stroke="#20d9ff" />
+                <line x1="-20" y1="20" x2="-11" y2="11" stroke="#8b5cf6" />
+                <line x1="-30" y1="0" x2="-13" y2="0" stroke="#4f7cff" />
+                <line x1="-21" y1="-21" x2="-12" y2="-12" stroke="#20d9ff" />
+              </g>
+              <g>
+                <circle className="brand-fall" style={{ "--i": 1, "--tx": "12px", "--ty": "-6px" } as CSSProperties} cx="15" cy="0" r="2.5" fill="#8b5cf6" />
+                <circle className="brand-fall" style={{ "--i": 1, "--tx": "-12px", "--ty": "-4px" } as CSSProperties} cx="-15" cy="2" r="2.5" fill="#20d9ff" />
+                <circle className="brand-fall" style={{ "--i": 1, "--tx": "6px", "--ty": "-12px" } as CSSProperties} cx="7" cy="-13" r="2.5" fill="#4f7cff" />
+                <circle className="brand-fall" style={{ "--i": 1, "--tx": "-6px", "--ty": "-10px" } as CSSProperties} cx="-8" cy="-12" r="2.5" fill="#8b5cf6" />
+                <circle className="brand-fall" style={{ "--i": 1, "--tx": "3px", "--ty": "8px" } as CSSProperties} cx="4" cy="14" r="2.5" fill="#20d9ff" />
+                <circle className="brand-fall" style={{ "--i": 1, "--tx": "-3px", "--ty": "10px" } as CSSProperties} cx="-5" cy="13" r="2.5" fill="#4f7cff" />
+              </g>
+              <circle r="4" fill="#8b5cf6" />
             </g>
-            <circle r="4" fill="#8b5cf6" />
           </g>
         </g>
 
