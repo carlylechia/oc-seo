@@ -28,11 +28,6 @@ export default function ScanPage() {
     <>
       <section className="section section-lead scan-hero">
         <div className="container container-narrow">
-          {/* The funnel carries the same seal as the hero and the auth pages,
-              so the page asking for a URL reads as the same product. */}
-          <div className="scan-graphic">
-            <BrandGraphic compact />
-          </div>
           <p className="eyebrow">Free</p>
           <h1 className="page-title">Find out what is holding your site back</h1>
           <p className="section-lede">
@@ -85,13 +80,19 @@ export default function ScanPage() {
             </div>
           </div>
 
-          <div className="resolution scan-after">
-            <p>
-              <strong>Want more than ten pages?</strong> Creating an account gets
-              you 100 pages per crawl, Search Console integration, and a ranking of
-              every fix by the traffic it recovers per hour.{" "}
-              <Link href="/signup">Start free</Link>.
-            </p>
+          {/* The funnel closes on the full scene beside the upgrade line, so
+              the text and the identity share the bottom of the page instead
+              of the graphic floating alone above the fold. */}
+          <div className="scan-closing">
+            <div className="resolution scan-after">
+              <p>
+                <strong>Want more than ten pages?</strong> Creating an account gets
+                you 100 pages per crawl, Search Console integration, and a ranking of
+                every fix by the traffic it recovers per hour.{" "}
+                <Link href="/signup">Start free</Link>.
+              </p>
+            </div>
+            <BrandGraphic />
           </div>
         </div>
       </section>

@@ -6833,21 +6833,40 @@ code.inline {
   animation: brand-sat-float-b 7s ease-in-out 0.9s infinite;
 }
 
-/* Compact: the seal for form screens. Figure and satellites off — at 150px
-   they would be clutter, not information; the monitor alone is the seal. */
-.brand-graphic.is-compact .brand-sat-b,
-.brand-graphic.is-compact .brand-human {
-  display: none;
+/* Bottom-anchored on form screens: the emblem closes the auth panel and the
+   scan funnel at full size, so the pages that ask for something carry the
+   whole scene. In the aside `margin-top: auto` pins it to the floor whatever
+   the viewport height; the scan closing lets its text wrap beside it. */
+.auth-graphic {
+  margin-top: auto;
+  width: min(300px, 100%);
+  margin-inline: auto;
 }
 
-.auth-aside .brand-graphic {
-  width: 148px;
-  margin-bottom: 2px;
+.auth-graphic .brand-graphic {
+  max-width: none;
 }
 
-.scan-graphic {
-  width: 196px;
-  margin: 0 auto 6px;
+.scan-closing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(24px, 4vw, 48px);
+  align-items: center;
+  margin-top: clamp(28px, 4vw, 44px);
+}
+
+.scan-closing .brand-graphic {
+  max-width: 420px;
+}
+
+@media (max-width: 720px) {
+  .scan-closing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scan-closing .brand-graphic {
+    max-width: 340px;
+  }
 }
 
 /* ==========================================================================
@@ -6858,8 +6877,7 @@ code.inline {
    books, a wall clock with a live second hand, and two firework bursts that
    fire on a long staggered loop to mark the climbing rank. Same contract as
    the rest of the emblem — transform and opacity only, aria-hidden, parked
-   under reduced motion. In compact (seal) form the whole set hides: at 150px
-   a plant is clutter, and the monitor alone is the seal.
+   under reduced motion.
    ========================================================================== */
 
 /* A burst is visible for under a second of a nine-second cycle — a moment,
@@ -6966,14 +6984,6 @@ code.inline {
   transform-box: view-box;
   transform-origin: 608px 88px;
   animation: brand-spin 60s linear infinite;
-}
-
-.brand-graphic.is-compact .brand-plant,
-.brand-graphic.is-compact .brand-burst,
-.brand-graphic.is-compact .brand-rug,
-.brand-graphic.is-compact .brand-books,
-.brand-graphic.is-compact .brand-clock {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

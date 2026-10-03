@@ -27,10 +27,9 @@ import type { CSSProperties } from "react";
  *
  * ## Reuse
  *
- * The same emblem seals the auth aside and the scan funnel in compact form
- * (figure, stand-ins and satellites off — at 150px they would be clutter,
- * not information; the monitor alone is the seal). One component, one SVG,
- * three sizes: the identity is the repetition.
+ * The same emblem closes the auth aside and the scan funnel at full size:
+ * every page that asks for something carries the whole scene, so the
+ * product is unmistakable at the moment of the decision.
  *
  * Server component, all motion CSS. The global reduced-motion rule resolves
  * every loop to its resting state.
@@ -47,7 +46,7 @@ const BARS = [
 const BAR_BASELINE = 398;
 const BAR_WIDTH = 30;
 
-export function BrandGraphic({ compact = false }: { compact?: boolean }) {
+export function BrandGraphic() {
   // Gradient, clip and filter IDs are instance-scoped: the emblem appears
   // once per page today, but an `id` collision from a second instance would
   // silently rewire every fill to the first definition.
@@ -63,7 +62,7 @@ export function BrandGraphic({ compact = false }: { compact?: boolean }) {
 
   return (
     <div
-      className={`brand-graphic${compact ? " is-compact" : ""}`}
+      className="brand-graphic"
       aria-hidden="true"
     >
       {/* Cropped to the ink: the window keeps every rotation origin on the

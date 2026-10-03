@@ -56,9 +56,6 @@ export default function AuthLayout({
   return (
     <main className="auth-shell">
       <aside className="auth-aside" aria-labelledby="auth-aside-title">
-        {/* The brand seal: the same emblem as the hero, compact, so the page
-            asking for a password is unmistakably the same product. */}
-        <BrandGraphic compact />
         <div>
           {/* Not a heading. The document's `<h1>` lives inside the form pane
               — it is the page ("Sign in") — and it comes *after* this in DOM
@@ -99,6 +96,13 @@ export default function AuthLayout({
           not a feature.{" "}
           <Link href="/legal/privacy">How the data is handled</Link>.
         </p>
+
+        {/* The full emblem anchors the bottom of the panel — the page asking
+            for a password closes on the same scene as the hero, large enough
+            to read as identity rather than ornament. */}
+        <div className="auth-graphic">
+          <BrandGraphic />
+        </div>
       </aside>
 
       <div className="auth-form-pane">
