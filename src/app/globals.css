@@ -6833,42 +6833,6 @@ code.inline {
   animation: brand-sat-float-b 7s ease-in-out 0.9s infinite;
 }
 
-/* Bottom-anchored on form screens: the emblem closes the auth panel and the
-   scan funnel at full size, so the pages that ask for something carry the
-   whole scene. In the aside `margin-top: auto` pins it to the floor whatever
-   the viewport height; the scan closing lets its text wrap beside it. */
-.auth-graphic {
-  margin-top: auto;
-  width: min(300px, 100%);
-  margin-inline: auto;
-}
-
-.auth-graphic .brand-graphic {
-  max-width: none;
-}
-
-.scan-closing {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: clamp(24px, 4vw, 48px);
-  align-items: center;
-  margin-top: clamp(28px, 4vw, 44px);
-}
-
-.scan-closing .brand-graphic {
-  max-width: 420px;
-}
-
-@media (max-width: 720px) {
-  .scan-closing {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .scan-closing .brand-graphic {
-    max-width: 340px;
-  }
-}
-
 /* ==========================================================================
    BRAND EMBLEM — office set and fireworks
    ==========================================================================

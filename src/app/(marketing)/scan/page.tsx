@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
-import { BrandGraphic } from "@/components/brand-graphic";
 import { ScanForm } from "./scan-form";
 
 export const metadata: Metadata = {
@@ -80,19 +79,13 @@ export default function ScanPage() {
             </div>
           </div>
 
-          {/* The funnel closes on the full scene beside the upgrade line, so
-              the text and the identity share the bottom of the page instead
-              of the graphic floating alone above the fold. */}
-          <div className="scan-closing">
-            <div className="resolution scan-after">
-              <p>
-                <strong>Want more than ten pages?</strong> Creating an account gets
-                you 100 pages per crawl, Search Console integration, and a ranking of
-                every fix by the traffic it recovers per hour.{" "}
-                <Link href="/signup">Start free</Link>.
-              </p>
-            </div>
-            <BrandGraphic />
+          <div className="resolution scan-after">
+            <p>
+              <strong>Want more than ten pages?</strong> Creating an account gets
+              you 100 pages per crawl, Search Console integration, and a ranking of
+              every fix by the traffic it recovers per hour.{" "}
+              <Link href="/signup">Start free</Link>.
+            </p>
           </div>
         </div>
       </section>

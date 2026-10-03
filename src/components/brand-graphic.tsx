@@ -27,9 +27,9 @@ import type { CSSProperties } from "react";
  *
  * ## Reuse
  *
- * The same emblem closes the auth aside and the scan funnel at full size:
- * every page that asks for something carries the whole scene, so the
- * product is unmistakable at the moment of the decision.
+ * The emblem lives in the hero. Form screens deliberately carry none of it:
+ * a page asking for a password or a URL keeps the full viewport for the
+ * decision, with no ornament competing for it.
  *
  * Server component, all motion CSS. The global reduced-motion rule resolves
  * every loop to its resting state.

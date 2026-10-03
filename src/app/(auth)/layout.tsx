@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { BrandGraphic } from "@/components/brand-graphic";
 import { Icon, type IconName } from "@/components/icon";
 import { TRIAL_DAYS } from "@/lib/pricing";
 
@@ -96,13 +95,6 @@ export default function AuthLayout({
           not a feature.{" "}
           <Link href="/legal/privacy">How the data is handled</Link>.
         </p>
-
-        {/* The full emblem anchors the bottom of the panel — the page asking
-            for a password closes on the same scene as the hero, large enough
-            to read as identity rather than ornament. */}
-        <div className="auth-graphic">
-          <BrandGraphic />
-        </div>
       </aside>
 
       <div className="auth-form-pane">
