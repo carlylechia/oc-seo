@@ -3285,10 +3285,13 @@ code.inline {
    stacked and centred-left. It said what the product claimed to do and showed
    nothing of what it actually does.
 
-   It is now two columns — argument on the left, evidence on the right — which
+   It is now two columns — argument on the left, emblem on the right — which
    is the oldest useful arrangement in the form because it lets someone read the
-   claim and see the proof without moving their eyes between pages. The right
-   column is `HeroVisual`, built from the same tokens as the dashboard.
+   claim and see the identity in the same glance. The right column is
+   `BrandGraphic`: a search glass orbiting rising signal bars, drawn from the
+   same tokens as everything else. An earlier version put a product mock here;
+   it was accurate and forgettable, and every figure on it needed an "Example"
+   qualifier. The emblem asserts nothing, so it needs none.
    ========================================================================== */
 
 .hero-grid {
@@ -3298,8 +3301,8 @@ code.inline {
   align-items: center;
 }
 
-/* The left column is prose; the right is a panel. Above the breakpoint they
-   stack, and the panel goes second so the argument still reads first. */
+/* The left column is prose; the right is the emblem. Above the breakpoint they
+   stack, and the emblem goes second so the argument still reads first. */
 .hero-copy {
   min-width: 0;
 }
@@ -3349,329 +3352,7 @@ code.inline {
   pointer-events: none;
 }
 
-.hero-panel {
-  position: relative;
-  z-index: 1;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-xl);
-  overflow: hidden;
-}
 
-.hero-panel-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
-}
-
-.hero-dots {
-  display: inline-flex;
-  gap: 5px;
-  flex: 0 0 auto;
-}
-
-.hero-dots i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border-strong);
-}
-
-.hero-panel-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: 0.02em;
-  min-width: 0;
-}
-
-/* The qualifier. Sits in the title bar, not in a caption underneath, because
-   that is where the eye is when the figures below are first read. */
-.hero-example-tag {
-  margin-left: auto;
-  flex: 0 0 auto;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-pill);
-  padding: 3px 9px;
-}
-
-.hero-score {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 18px 18px 16px;
-}
-
-.hero-score-main {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.hero-score-value {
-  font-size: 44px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  color: var(--good);
-}
-
-.hero-score-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.hero-score-meta strong {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.hero-score-meta span {
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-/* Progress against 100. A track plus a fill, so the meaning survives a
-   greyscale screenshot — the number alone would not say "of what". */
-.hero-meter {
-  flex: 0 0 96px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--surface-3);
-  overflow: hidden;
-}
-
-.hero-meter-fill {
-  display: block;
-  height: 100%;
-  width: 94%;
-  border-radius: inherit;
-  background: var(--grad-brand);
-}
-
-.hero-findings {
-  list-style: none;
-  margin: 0;
-  padding: 0 12px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.hero-finding {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-}
-
-.hero-finding-icon {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-sm);
-}
-
-.hero-finding-critical .hero-finding-icon {
-  color: var(--critical);
-  background: var(--critical-soft);
-  border: 1px solid var(--critical-line);
-}
-.hero-finding-high .hero-finding-icon {
-  color: var(--high);
-  background: var(--high-soft);
-  border: 1px solid var(--high-line);
-}
-.hero-finding-low .hero-finding-icon {
-  color: var(--low);
-  background: var(--low-soft);
-  border: 1px solid var(--low-line);
-}
-
-.hero-finding-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.hero-finding-issue {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-finding-page {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The two numbers, right-aligned and tabular, so three rows compare at a
-   glance — which is the entire point of the panel. */
-.hero-finding-nums {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-areas: "clicks effort" "unit effort";
-  align-items: center;
-  column-gap: 10px;
-  text-align: right;
-}
-
-.hero-finding-clicks {
-  grid-area: clicks;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--good);
-}
-
-.hero-finding-unit {
-  grid-area: unit;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-
-.hero-finding-effort {
-  grid-area: effort;
-  align-self: center;
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  padding: 3px 8px;
-  white-space: nowrap;
-}
-
-.hero-verdict {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 13px 18px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-2);
-}
-
-.hero-verdict-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-pill);
-  padding: 4px 11px;
-}
-
-.hero-verdict-chip-on {
-  color: var(--good);
-  background: var(--good-soft);
-  border-color: var(--good-line);
-}
-
-.hero-verdict-rate {
-  margin-left: auto;
-  font-size: 12.5px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-verdict-rate strong {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-  margin-right: 3px;
-}
-
-/* ---- the small floating card -------------------------------------------- */
-
-.hero-float {
-  position: absolute;
-  z-index: 2;
-  left: -26px;
-  bottom: 34px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 15px 11px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-lg);
-}
-
-.hero-float-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-sm);
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
-}
-
-.hero-float-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.hero-float-text strong {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.hero-float-text span {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  color: var(--muted);
-}
 
 @media (max-width: 980px) {
   .hero-grid {
@@ -3683,27 +3364,6 @@ code.inline {
     max-width: 18ch;
   }
 
-  /* Parked below the panel rather than hanging off its left edge, where it
-     would be the first thing to cause horizontal scroll on a phone. */
-  .hero-float {
-    left: 12px;
-    bottom: -18px;
-  }
-}
-
-@media (max-width: 480px) {
-  .hero-finding {
-    flex-wrap: wrap;
-  }
-
-  .hero-finding-nums {
-    margin-left: 42px;
-  }
-
-  .hero-verdict-rate {
-    margin-left: 0;
-    width: 100%;
-  }
 }
 
 /* ==========================================================================
@@ -6420,61 +6080,6 @@ code.inline {
 /* The meter fills left-to-right on load. `scaleX` rather than `width`: width
    animates layout, transform animates pixels, and the fill is inside an
    `overflow: hidden` track either way. */
-@keyframes meter-fill-in {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-/* One row entering: fade plus a short travel from the right, so rows read as
-   arriving in rank order rather than blinking on. */
-@keyframes finding-in {
-  from {
-    opacity: 0;
-    transform: translateX(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* The scanline: a soft band of brand light travelling down the panel, looping
-   every few seconds. It is the product's verb — scanning — drawn literally,
-   at 4% opacity so it never competes with the figures it passes over. */
-@keyframes scan-sweep {
-  0% {
-    top: -18%;
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  82% {
-    opacity: 1;
-  }
-  100% {
-    top: 108%;
-    opacity: 0;
-  }
-}
-
-/* A pulse ring around the floating card's icon: two rings, one fading as the
-   other starts, so there is always exactly one visible. */
-@keyframes pulse-ring {
-  from {
-    transform: scale(0.72);
-    opacity: 0.7;
-  }
-  to {
-    transform: scale(1.25);
-    opacity: 0;
-  }
-}
-
 /* ---------- hero atmosphere ---------------------------------------------
    The wash now drifts (18s, alternate, so it never snaps back), and the grid
    gains a dot-matrix layer at half the tile — grid for structure, dots for
@@ -6501,29 +6106,6 @@ code.inline {
    5.5s so the pair never moves in lockstep, which is what makes two floating
    objects read as depth rather than as one object vibrating. */
 
-.hero-visual {
-  animation: float-soft 7s ease-in-out infinite;
-  will-change: transform;
-}
-
-.hero-float {
-  animation: float-soft-alt 5.5s ease-in-out 0.8s infinite;
-}
-
-.hero-float-icon {
-  position: relative;
-}
-
-.hero-float-icon::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 1.5px solid var(--accent);
-  animation: pulse-ring 2.6s var(--ease-out) infinite;
-  pointer-events: none;
-}
-
 /* Topographic rings behind the panel: three concentric hairlines in brand
    tints, offset up-right so they peek out from behind the card. Contour lines
    are the product's metaphor made visible — a map of where to dig — and they
@@ -6543,58 +6125,13 @@ code.inline {
 
 /* The scanline. Absolutely positioned inside the panel (which clips it),
    travelling top to bottom on a 4.5s loop. */
-.hero-scan {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  top: -18%;
-  height: 44px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    rgba(79, 124, 255, 0.09) 45%,
-    rgba(32, 217, 255, 0.13) 55%,
-    transparent
-  );
-  animation: scan-sweep 4.5s ease-in-out 1.2s infinite;
-  pointer-events: none;
-}
-
 /* The panel's signature: a 3px brand-gradient hairline along its top edge.
    Applied to the panel rather than the page because the panel is the product
    in miniature — it is what the eye should be able to find from across the
    room, and a full gradient border would shout where a hairline signs. */
-.hero-panel {
-  position: relative;
-}
-
-.hero-panel::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--grad-brand);
-  z-index: 3;
-  border-top-left-radius: inherit;
-  border-top-right-radius: inherit;
-}
-
 /* Meter and rows animate once, on load, in rank order. The delays are short
    on purpose: the whole sequence resolves inside a second, so it reads as the
    panel switching on rather than as a presentation. */
-.hero-meter-fill {
-  transform-origin: left center;
-  animation: meter-fill-in 1.1s var(--ease-out) 0.25s both;
-}
-
-.hero-finding {
-  animation: finding-in 0.5s var(--ease-out) both;
-  animation-delay: calc(0.45s + var(--i, 0) * 0.13s);
-}
-
 /* ---------- section labels -----------------------------------------------
    Every section label carries the brand's ascending-bars mark as a gradient
    tick. The logo is three rising bars; this is the same idea at 22×3px, so
@@ -6829,33 +6366,34 @@ code.inline {
   background: var(--grad-brand);
 }
 
-/* ---------- reduced motion: park the new loops ------------------------------
+/* ---------- reduced motion: park the emblem --------------------------------
    The global `*` rule already zeroes every duration, which resolves one-shot
    entrances at their final keyframe. What it cannot do is remove infinite
    loops cleanly — an 18s alternate drift frozen mid-travel would leave the
    atmosphere visibly offset — so the loops are switched off and each element
-   is pinned to its resting transform explicitly. */
+   is pinned to its resting transform explicitly. For the emblem that means:
+   rings parked unrotated, bars at full height, dashes static, glass docked
+   at the top, chips un-floated. Nothing disappears except motion itself, so
+   the composition survives intact. */
 
 @media (prefers-reduced-motion: reduce) {
   .hero::before {
     animation: none;
   }
 
-  .hero-visual,
-  .hero-float {
+  .brand-graphic {
     animation: none;
-    transform: none;
   }
 
-  .hero-scan,
-  .hero-float-icon::after {
-    display: none;
-  }
-
-  .hero-meter-fill,
-  .hero-finding {
-    animation-duration: 0.01ms;
-    animation-iteration-count: 1;
+  .brand-ring-a,
+  .brand-ring-b,
+  .brand-orbit,
+  .brand-glass-counter,
+  .brand-bar,
+  .brand-path,
+  .brand-spark,
+  .brand-chip {
+    animation: none !important;
   }
 
   .hero-rings,
@@ -6991,5 +6529,219 @@ code.inline {
 
   .profile-connection-head {
     flex-direction: column;
+  }
+}
+
+/* ==========================================================================
+   BRAND EMBLEM — The Climb
+   ==========================================================================
+
+   The product's visual identity in one composition: a search glass orbiting
+   a navy plate of rising signal bars, with a dashed trajectory climbing to
+   #1. It replaces the audit mock that used to sit in the hero — a mock needs
+   "Example" labels on every figure, while an emblem needs none, because it
+   asserts nothing about the reader's site.
+
+   Motion budget: four slow loops (rings 44–60s, orbit 14s, bars 2.8s,
+   sparks 2.2s) plus one marching dash — all transform, opacity or
+   stroke-dashoffset, so the compositor never touches layout. The whole thing
+   is aria-hidden decoration; the entrance resolves in 0.6s and every loop
+   parks at rest under reduced motion.
+   ========================================================================== */
+
+@keyframes brand-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes brand-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes brand-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+/* The wave never drops below 0.8: bars that collapse read as loading, while
+   bars that breathe read as live. */
+@keyframes brand-bar-wave {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.8);
+  }
+}
+
+/* Dash period is 15 (7 on, 8 off); stepping -30 loops seamlessly. */
+@keyframes brand-dash {
+  to {
+    stroke-dashoffset: -30;
+  }
+}
+
+@keyframes brand-spark {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.brand-graphic {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  margin-inline: auto;
+  animation: brand-in 0.6s ease-out both;
+}
+
+.brand-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Rotating a dashed circle marches its dashes — motion with no element ever
+   leaving its track. `transform-box: view-box` pins the origin to SVG
+   coordinates rather than the element's bounding box. */
+.brand-ring-a,
+.brand-ring-b,
+.brand-orbit {
+  transform-box: view-box;
+  transform-origin: 240px 240px;
+}
+
+.brand-ring-a {
+  animation: brand-spin 60s linear infinite;
+}
+
+.brand-ring-b {
+  animation: brand-spin-rev 44s linear infinite;
+}
+
+.brand-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: brand-bar-wave 2.8s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.18s);
+}
+
+.brand-path {
+  animation: brand-dash 1.2s linear infinite;
+}
+
+.brand-orbit {
+  animation: brand-spin 14s linear infinite;
+}
+
+/* Counter-rotation keeps the glass upright while it travels. This only works
+   as the innermost of three nested groups (see the component): a CSS
+   animation transform replaces the SVG transform attribute, so the group
+   that positions and the group that spins must not be the same group. */
+.brand-glass-counter {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brand-spin-rev 14s linear infinite;
+}
+
+.brand-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brand-spark 2.2s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.35s);
+}
+
+/* Floating proof chips. Small, white, and the only text in the composition —
+   kept numberless so there is nothing to qualify. */
+.brand-chip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 10px 14px;
+}
+
+.brand-chip strong {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.brand-chip.is-rank strong {
+  color: var(--accent-strong);
+}
+
+.brand-chip.is-clicks strong {
+  color: var(--good);
+}
+
+.brand-chip span {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.brand-chip.is-rank {
+  top: 5%;
+  right: 0;
+  animation: float-soft 5.2s ease-in-out infinite;
+}
+
+.brand-chip.is-clicks {
+  bottom: 8%;
+  left: -1%;
+  animation: float-soft-alt 6.1s ease-in-out 0.7s infinite;
+}
+
+/* Compact: the seal for form screens. Chips off — at 150px they would be
+   clutter, not information — everything else scales with the viewBox. */
+.brand-graphic.is-compact .brand-chip {
+  display: none;
+}
+
+.auth-aside .brand-graphic {
+  width: 148px;
+  margin-bottom: 2px;
+}
+
+.scan-graphic {
+  width: 196px;
+  margin: 0 auto 6px;
+}
+
+@media (max-width: 480px) {
+  .brand-chip {
+    padding: 8px 11px;
+  }
+
+  .brand-chip strong {
+    font-size: 15px;
   }
 }

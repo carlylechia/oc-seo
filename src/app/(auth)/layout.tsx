@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { BrandGraphic } from "@/components/brand-graphic";
 import { Icon, type IconName } from "@/components/icon";
 import { TRIAL_DAYS } from "@/lib/pricing";
 
@@ -55,6 +56,9 @@ export default function AuthLayout({
   return (
     <main className="auth-shell">
       <aside className="auth-aside" aria-labelledby="auth-aside-title">
+        {/* The brand seal: the same emblem as the hero, compact, so the page
+            asking for a password is unmistakably the same product. */}
+        <BrandGraphic compact />
         <div>
           {/* Not a heading. The document's `<h1>` lives inside the form pane
               — it is the page ("Sign in") — and it comes *after* this in DOM

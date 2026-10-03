@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
+import { BrandGraphic } from "@/components/brand-graphic";
 import { ScanForm } from "./scan-form";
 
 export const metadata: Metadata = {
@@ -27,6 +28,11 @@ export default function ScanPage() {
     <>
       <section className="section section-lead scan-hero">
         <div className="container container-narrow">
+          {/* The funnel carries the same seal as the hero and the auth pages,
+              so the page asking for a URL reads as the same product. */}
+          <div className="scan-graphic">
+            <BrandGraphic compact />
+          </div>
           <p className="eyebrow">Free</p>
           <h1 className="page-title">Find out what is holding your site back</h1>
           <p className="section-lede">

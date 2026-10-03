@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { BRAND, DESCRIPTION, PITCH, SITE_URL, TAGLINE } from "@/lib/brand";
 import { LogoMark } from "@/components/logo";
 import { Icon, type IconName } from "@/components/icon";
-import { HeroVisual } from "@/components/hero-visual";
+import { BrandGraphic } from "@/components/brand-graphic";
 import { Reveal } from "@/components/reveal";
 import { PLANS, TRIAL_DAYS } from "@/lib/pricing";
 
@@ -216,9 +216,13 @@ export default function LandingPage() {
               </p>
             </div>
 
-            {/* Evidence beside the argument. See the component for why every
-                figure in it is labelled as an example. */}
-            <HeroVisual />
+            {/* Identity beside the argument. See the component for why the
+                emblem carries no figures and needs no qualifier. */}
+            <div className="hero-visual">
+              <span className="hero-visual-glow" />
+              <span className="hero-rings" />
+              <BrandGraphic />
+            </div>
           </div>
         </div>
       </section>
