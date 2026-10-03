@@ -6371,8 +6371,9 @@ code.inline {
   .brand-sheen,
   .brand-spark,
   .brand-ping,
-  .brand-sat-a,
-  .brand-sat-b {
+  .brand-sat-b,
+  .brand-human,
+  .brand-steam {
     animation: none !important;
   }
 
@@ -6535,22 +6536,19 @@ code.inline {
    BRAND EMBLEM — The Climb
    ==========================================================================
 
-   The product's visual identity in one composition: a navy glass
-   mission-control plate (audit bars, self-drawing score ring, rank pill,
-   recovery sparkline), ringed by a precessing orbit ellipse, with a drifting
-   search glass and a docked Search Console pill as satellites.
-
-   It replaces the audit mock that used to sit in the hero. A mock needs
-   "Example" labels on every figure; an emblem needs none, because it asserts
-   nothing about the reader's site — score, ranks and sparkline use the
-   product's visual language but measure nothing, with no axis and no site
-   attached, in a context no real report could be mistaken for.
+   A reader with coffee watching the work climb: a navy glass monitor (audit
+   bars, self-drawing score ring, rank pill, recovery sparkline) watched by a
+   seated figure, ringed by a precessing orbit ellipse, with a Search Console
+   pill docked nearby. It replaces the audit mock that used to sit in the
+   hero — a mock needs "Example" labels on every figure, while an emblem
+   needs none, because it asserts nothing about the reader's site.
 
    Motion budget: two slow ring loops, one bar wave, twinkles, two satellite
-   floats, one ping family — all transform or opacity — plus three one-shot
-   entrances (plate sheen, arc draw, sparkline draw). The whole thing is
-   aria-hidden decoration; entrances resolve under a second and every loop
-   parks at rest under reduced motion.
+   floats, one ping family, one breathing figure, rising steam — all
+   transform or opacity — plus three one-shot entrances (plate sheen, arc
+   draw, sparkline draw). The whole thing is aria-hidden decoration;
+   entrances resolve under a second and every loop parks at rest under
+   reduced motion.
    ========================================================================== */
 
 @keyframes brand-in {
@@ -6617,16 +6615,6 @@ code.inline {
   }
 }
 
-@keyframes brand-sat-float-a {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-9px);
-  }
-}
-
 @keyframes brand-sat-float-b {
   0%,
   100% {
@@ -6637,24 +6625,47 @@ code.inline {
   }
 }
 
-/* The sheen crosses the plate roughly every 7 seconds: long pause, quick
-   pass. Opacity is gated so the band is only visible mid-travel — a light
-   that faded in at the edge would read as a flicker. */
-@keyframes brand-sheen {
-  0% {
-    transform: translateX(-190px);
-    opacity: 0;
-  }
-  14% {
-    opacity: 1;
-  }
-  52% {
-    opacity: 1;
-  }
-  66%,
+/* The reader breathes: four pixels on a slow loop, the smallest motion on
+   the page, because a figure that never moves reads as furniture. */
+@keyframes brand-bob {
+  0%,
   100% {
-    transform: translateX(500px);
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* Steam rises and dissolves in one gesture — it never drifts sideways, so
+   it stays inside the composition at every frame. */
+@keyframes brand-steam {
+  0% {
+    transform: translateY(10px);
     opacity: 0;
+  }
+  35% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+
+/* The sheen crosses the plate roughly every 7 seconds: long pause, quick
+   pass. Transform-only by design — an earlier version also animated `opacity`
+   for gating, but a CSS animation *replaces* the element's opacity attribute
+   rather than multiplying it, so mid-sweep the band rendered at full white
+   instead of a whisper. The faintness lives in the fill now (fill-opacity),
+   which no animation touches; the travel itself is the gating, because the
+   band starts and ends fully clipped outside the plate. */
+@keyframes brand-sheen {
+  from {
+    transform: translateX(-190px);
+  }
+  to {
+    transform: translateX(500px);
   }
 }
 
@@ -6714,7 +6725,7 @@ code.inline {
 .brand-ring-a,
 .brand-ring-b {
   transform-box: view-box;
-  transform-origin: 280px 280px;
+  transform-origin: 300px 280px;
 }
 
 .brand-ring-a {
@@ -6766,17 +6777,24 @@ code.inline {
   animation-delay: calc(var(--i, 0) * 0.35s);
 }
 
-.brand-sat-a {
-  animation: brand-sat-float-a 6s ease-in-out infinite;
+.brand-human {
+  animation: brand-bob 4.5s ease-in-out infinite;
+}
+
+.brand-steam {
+  transform-box: fill-box;
+  animation: brand-steam 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 1.1s);
 }
 
 .brand-sat-b {
   animation: brand-sat-float-b 7s ease-in-out 0.9s infinite;
 }
 
-/* Compact: the seal for form screens. Satellites off — at 150px they would
-   be clutter, not information — everything else scales with the viewBox. */
-.brand-graphic.is-compact .brand-sat {
+/* Compact: the seal for form screens. Figure and satellites off — at 150px
+   they would be clutter, not information; the monitor alone is the seal. */
+.brand-graphic.is-compact .brand-sat-b,
+.brand-graphic.is-compact .brand-human {
   display: none;
 }
 
