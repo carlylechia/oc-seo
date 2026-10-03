@@ -154,6 +154,22 @@ export function getAuth(): Auth {
   return cached;
 }
 
+/**
+ * Whether signing sessions is possible in this environment.
+ *
+ * True when a secret is set, or outside production (where the dev fallback
+ * applies). Session *reads* use this to degrade to "signed out" instead of
+ * throwing: the marketing homepage prerenders statically and reads the session
+ * to pick "Sign in" vs "Dashboard", so a preview build with no secrets must
+ * render the signed-out variant rather than fail the build. Nothing
+ * tenant-specific is ever served on that path — every gate downstream of a
+ * null session denies (401, redirect, empty list) — and any actual auth
+ * *operation* still goes through `getAuth()` and throws without a secret.
+ */
+export function isAuthConfigured(): boolean {
+  return Boolean(process.env.BETTER_AUTH_SECRET) || process.env.NODE_ENV !== "production";
+}
+
 /** For tests only: drop the cached instance so the next `getAuth()` rebuilds. */
 export function resetAuthForTests(): void {
   cached = null;

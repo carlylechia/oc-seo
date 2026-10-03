@@ -53,4 +53,16 @@ describe("auth server lazy init", () => {
     delete process.env.BETTER_AUTH_SECRET;
     expect(() => mod.getAuth()).not.toThrow();
   });
+
+  it("reports configuration honestly", async () => {
+    const mod = await import("../server");
+    setNodeEnv("production");
+    delete process.env.BETTER_AUTH_SECRET;
+    expect(mod.isAuthConfigured()).toBe(false);
+    process.env.BETTER_AUTH_SECRET = "preview-or-prod-secret-0123456789abcdef";
+    expect(mod.isAuthConfigured()).toBe(true);
+    setNodeEnv("development");
+    delete process.env.BETTER_AUTH_SECRET;
+    expect(mod.isAuthConfigured()).toBe(true);
+  });
 });

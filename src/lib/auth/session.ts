@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { getAuth } from "@/lib/auth/server";
+import { getAuth, isAuthConfigured } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import { DEFAULT_PLAN, getPlan, type PlanId } from "@/lib/pricing";
 
@@ -20,8 +20,17 @@ import { DEFAULT_PLAN, getPlan, type PlanId } from "@/lib/pricing";
  * rather than a capability.
  */
 
-/** Read the current session, or null. Safe to call on a public page. */
+/**
+ * Read the current session, or null. Safe to call on a public page.
+ *
+ * Null covers two cases that must look identical downstream: "no session
+ * cookie" and "this environment cannot sign sessions at all" (a preview build
+ * with no secrets, or a misconfigured server). Both mean "treat as signed
+ * out" — every gate below a null session denies by default, so the failure
+ * direction is closed, never open. See `isAuthConfigured`.
+ */
 export async function getSession() {
+  if (!isAuthConfigured()) return null;
   return getAuth().api.getSession({ headers: await headers() });
 }
 
