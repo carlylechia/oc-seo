@@ -7361,3 +7361,197 @@ a.stat-card:focus-visible,
   gap: 4px;
   max-width: 34ch;
 }
+
+/* ==========================================================================
+   Admin: the email console
+   --------------------------------------------------------------------------
+   This screen exists because three features fail silently when one environment
+   variable is missing, so its job is to make an invisible state visible. Every
+   style choice below serves legibility of a *failure*, which is why the
+   readiness panel is the only full-width card on the page and why the delivery
+   text is rendered in a monospace block rather than as prose.
+   ========================================================================== */
+
+.admin-readiness {
+  margin-bottom: 16px;
+  border-left: 4px solid var(--danger-ink);
+}
+
+.admin-readiness.is-ok {
+  border-left-color: #15803d;
+}
+
+.admin-readiness-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.admin-readiness-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 0 0 4px;
+}
+
+.admin-fact dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.admin-fact dd {
+  margin: 3px 0 0 15px;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Red/green dot rather than a word, because four of these are "set"/"not set"
+   and the reader is scanning for the one that is wrong. */
+.admin-fact-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger-ink);
+  flex: 0 0 auto;
+}
+
+.admin-fact-dot.is-ok {
+  background: #15803d;
+}
+
+.admin-readiness-steps {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.admin-test-send {
+  margin-bottom: 8px;
+}
+
+.admin-test-ok {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #15803d;
+}
+
+.admin-delivery {
+  margin-bottom: 12px;
+}
+
+.admin-delivery-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-delivery-body {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.admin-delivery-to {
+  margin: 0 0 3px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.admin-delivery-meta {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+
+.admin-delivery-error {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.admin-delivery-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+
+.admin-delivery-manual {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-delivery-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+
+/* The message body as sent. A `pre` because the operator's job here is to read
+   it exactly as the recipient will — wrapping or truncating it would defeat the
+   one thing this panel is for. */
+.admin-delivery-text {
+  margin: 0;
+  padding: 14px 16px;
+  max-height: 340px;
+  overflow: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 720px) {
+  .admin-delivery-actions {
+    width: 100%;
+  }
+}
+
+/* A caveat, not an alarm. Muted and unboxed on purpose: this is the one thing
+   the console knows it cannot verify, and presenting it like a failure would
+   teach the operator to ignore the panel that actually reports failures. */
+.admin-caveat {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+}

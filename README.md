@@ -1984,3 +1984,180 @@ Against a real database and a real session, not by reading the code:
   taking payment. That is correct while there is no checkout (Part 5) and wrong
   the moment there is one: the approve button must become the webhook's job
   before a card is ever charged.
+
+---
+
+# Part 11 — the email console
+
+## What was actually blocked
+
+Three features depend on `RESEND_API_KEY`, and all three failed **silently**, in
+ways that were indistinguishable from each other:
+
+| Feature | Degradation | How bad |
+| --- | --- | --- |
+| **Password reset** | The flow reports success and nothing is sent | **Worst.** An account that cannot be recovered into, with nobody alerted |
+| **Free scan report** | The scan runs and the report is on screen | Visible |
+| **Upgrade notices** | The queue exists but nobody is told to work it | Silent |
+
+The password reset is the one that mattered. Its failure is deliberately hidden
+from the user — telling someone "we could not send your reset email" is itself an
+account-existence oracle — which meant the only place the truth existed was
+stdout. "Password resets are broken" was not knowable from the product.
+
+Four states all produced the same useless message:
+
+1. No `RESEND_API_KEY`.
+2. No `EMAIL_FROM`.
+3. `EMAIL_FROM` on Resend's shared `onboarding@resend.dev`, which delivers
+   **only to the address owning the API key**. Configured, and useless for every
+   customer.
+4. `EMAIL_FROM` on a domain not verified in Resend, so every send is rejected.
+
+Buying a domain and setting `EMAIL_FROM` to it does **not** fix this. The domain
+also has to be verified in Resend, and SPF/DKIM are DNS records this application
+cannot read.
+
+## The readiness report
+
+`src/lib/email/readiness.ts` tells those four apart, and separates two kinds of
+bad news that were previously conflated:
+
+- **`problems`** — wrong and fixable. This is what the red count is.
+- **`caveats`** — what cannot be checked from here. Verification lives in Resend
+  and DNS is outside this application.
+
+That split matters. A red count an operator can do nothing about teaches people
+to ignore red counts, so a correctly configured deployment shows **zero**
+problems and one caveat.
+
+It also refuses to call the onboarding domain "sending". That is the trap worth
+naming: it passes every configured-ness check and fails 100% of customer-facing
+sends.
+
+## `/admin/email`
+
+**Read** is available to any admin — diagnosing a mail problem is the ordinary
+case, and a customer saying "I never got the reset link" needs it. **Sending**
+is superadmin-only, because a message that reaches a stranger is not a read-only
+act.
+
+### Send a test
+
+Sends the password-reset template to an address you type. Two deliberate choices:
+
+- **It sends the reset template, not a "test" template.** The reset email has the
+  most that can go wrong — an absolute link, your branded sender, an expiry claim,
+  a preheader — so if it arrives, the other two will too. A test template would
+  prove less.
+- **There is no default recipient.** Sending to yourself is the one case the
+  onboarding domain permits, so a self-send would pass while every customer-facing
+  send failed. That is the bug you would ship.
+
+The link in the console email is inert. A tool that minted live reset tokens for
+an arbitrary address would be an account-takeover endpoint behind a login.
+
+### The self-test escape hatch
+
+While still on the onboarding domain, everything refuses to send — which is
+correct, and makes setup untestable. So `EMAIL_SELF_TEST_TO` names **one** address
+you control, and the console's test send is permitted to that address only.
+
+The rule is enforced in `sendEmail`, not in the route that calls it, because a
+route handler is one refactor away from passing the wrong flag:
+
+> No customer-facing message ever leaves through Resend's shared onboarding
+> domain.
+
+A customer's password reset is refused rather than attempted, even when the
+recipient happens to be the API key's owner — because the rule is about the
+*kind*, and a customer-facing kind pointed at the owner today becomes a
+customer-facing send the moment the recipient changes.
+
+### The delivery log
+
+Every attempt, with the reason it failed, and the **exact text as composed**.
+Re-rendering would use current data — a rescored site, a consumed reset token —
+so "send it again" would send something different from what was originally sent.
+For a support tool that quotes a customer what they received, that is worse than
+useless.
+
+Each row can be closed by hand: copy the body, paste it into your own mail
+client, send it, then mark it. That endpoint does **not** send anything — it
+records that a human did. A "send manually" button that secretly used the same
+broken provider would report success while nothing left, which is precisely the
+bug the table exists to expose.
+
+## The templates were rebuilt
+
+They were written during the dark era and still carried `#0b0d12` backgrounds
+while the product is bright and white. That is not cosmetic: the inbox is where
+a customer meets the brand first, and an email that looks like a different
+product than the site it came from reads as phishing to anyone paying attention.
+
+All three now share one frame (`src/lib/email/template.ts`) — inline CSS only,
+because mail clients strip `<style>` and ignore `class`, so a stylesheet-based
+email renders correctly in exactly the client its author tested in. The palette
+is the same one `globals.css` uses.
+
+Behaviour the original tests pinned was **restored, not weakened**: findings
+sorted worst-first, at most five with "Plus N more", the "a score is not a
+promise" limitation stated with its backlinks caveat, and — held as a hard line —
+no opt-out link on a report someone explicitly asked for.
+
+The upgrade-request template no longer tells the operator to open a terminal when
+there is a button in front of them. It leads with `/admin/requests`.
+
+## One leak, closed
+
+`/api/leads` returned the provider's failure reason to the public scan form, so
+a stranger submitting a free scan saw *"Email is not configured on this
+deployment"* — a free map of how the deployment is misconfigured. The response
+now carries a boolean and one safe sentence; the reason is in `/admin/email`.
+
+## Your setup, in order
+
+You already have a working `RESEND_API_KEY` in `.env.local`. From here:
+
+1. **Today, before any domain exists.** Set `EMAIL_FROM` to
+   `onboarding@resend.dev` and `EMAIL_SELF_TEST_TO` to your own address. Both are
+   in your `.env.local` now. `/admin/email` → *Send a test* proves the key, the
+   templates and the console end to end, and the test email arrives.
+2. **When you buy the domain.** Add it under Resend → Domains, publish the SPF
+   and DKIM records it gives you, and set `NEXT_PUBLIC_SITE_URL` to the real
+   origin — the reset link must match the origin customers sign in on.
+3. **Then** set `EMAIL_FROM` to that domain and delete `EMAIL_SELF_TEST_TO`.
+   `/admin/email` will stop reporting problems, and all three blocked features
+   start working with nothing else deployed.
+
+## Verified
+
+| | |
+| --- | --- |
+| Tests | **628** passing (42 in the email suite, 24 new) |
+| Typecheck / build | clean |
+| Real send via the onboarding domain | accepted by Resend, `01a1081d-882e-75c2-855c-c8d0980daa36` |
+| Customer reset while on the onboarding domain | **refused**, recorded with the reason, `email_failed` event |
+| Self-test to a non-allow-listed address | 400, with the allow-list named |
+| Self-test with a near-miss address (`owner@example.co`, prefix, suffix) | refused |
+| Self-test with pasted whitespace / different case | accepted |
+| Manual closure | `failed` → `sent by hand`, count moved 0 → 1 |
+| Public `/api/leads` response | boolean + safe sentence; no env var names |
+| Readiness on a correct config | `sending: true`, **0 problems**, 1 caveat |
+| Overflow at 800px | none |
+
+## Still not done
+
+- **Sending a password reset manually means copying a link that may have
+  expired.** Tokens last an hour. A stored delivery from yesterday is a dead
+  link, and the operator's only fix is to ask the customer to request again,
+  which creates a second row. Minting a fresh token on demand would need
+  Better Auth's token internals, which is a coupling worth more than the feature.
+- **No bounce or complaint handling.** Resend reports delivery events; nothing
+  consumes them. A hard bounce is invisible here.
+- **No unsubscribe footer that actually unsubscribes.** The scan report is
+  transactional and deliberately has no opt-out, which is correct. The moment a
+  genuinely marketing email exists it needs a real preference centre, not a link
+  that goes nowhere.
+- **The delivery log is unbounded.** 200 rows shown, no retention job, no
+  pagination. At pilot volume that is fine and at real volume it is not.

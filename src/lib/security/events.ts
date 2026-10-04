@@ -24,7 +24,8 @@ export type SecurityEventType =
   | "admin_request_rejected"
   | "admin_role_changed"
   | "admin_user_created"
-  | "admin_user_deleted";
+  | "admin_user_deleted"
+  | "email_failed";
 
 export function securityEvent(
   type: SecurityEventType,

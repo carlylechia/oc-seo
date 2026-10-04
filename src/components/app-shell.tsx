@@ -56,6 +56,19 @@ interface AppShellProps {
 function titleFor(pathname: string, sites: SidebarSite[]): string {
   if (pathname === "/app") return "Overview";
   if (pathname === "/profile") return "Profile";
+  // One entry per admin screen rather than a blanket "/admin" match: with six of
+  // them, a top bar that always said "Admin" gave no way to tell which page you
+  // were on, and these are the pages where that matters most.
+  const adminTitles: [string, string][] = [
+    ["/admin/users", "Users"],
+    ["/admin/requests", "Upgrade requests"],
+    ["/admin/sites", "Sites"],
+    ["/admin/admins", "Admins"],
+    ["/admin/email", "Email"],
+  ];
+  for (const [prefix, title] of adminTitles) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return title;
+  }
   if (pathname.startsWith("/admin")) return "Admin";
 
   const site = sites.find((s) => pathname.startsWith(`/sites/${s.id}`));

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAdminUser } from "@/lib/auth/admin-guard";
 import { prisma } from "@/lib/db";
 import { SUPERADMIN_ENV, adminRoleFilter, isSuperadminEmail } from "@/lib/auth/admin";
+import { emailReadiness } from "@/lib/email/readiness";
 
 /**
  * Admin overview.
@@ -31,7 +32,8 @@ export default async function AdminPage() {
   const me = await requireAdminUser();
   const superadmin = isSuperadminEmail(me.email);
 
-  const [accounts, pending, expiringTrials, sites, admins, unowned] = await Promise.all([
+  const [accounts, pending, expiringTrials, sites, admins, unowned, email] =
+    await Promise.all([
     prisma.user.count(),
     prisma.upgradeRequest.count({ where: { status: "pending" } }),
     prisma.user.count({
@@ -40,6 +42,18 @@ export default async function AdminPage() {
     prisma.site.count(),
     prisma.user.count({ where: adminRoleFilter() }),
     prisma.site.count({ where: { ownerId: null } }),
+    (async () => {
+      // The one health figure an operator most needs before answering "did my
+      // email go out?" — so it is on the overview rather than one click away.
+      const readiness = emailReadiness();
+      const [failed, last24h] = await Promise.all([
+        prisma.emailDelivery.count({ where: { status: "failed" } }),
+        prisma.emailDelivery.count({
+          where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } },
+        }),
+      ]);
+      return { sending: readiness.sending, from: readiness.from, failed, last24h };
+    })(),
   ]);
 
   return (
@@ -70,6 +84,13 @@ export default async function AdminPage() {
           note="The accounts most likely to need a conversation."
         />
         <Stat label="Sites" value={sites} href="/admin/sites" note="Across all tenants." />
+        <Stat
+          label="Email failures"
+          value={email.failed}
+          href="/admin/email"
+          note={email.sending ? "All time. Open the console to retry." : "Email is not sending — password reset is affected."}
+          tone={email.failed > 0 ? "is-warn" : undefined}
+        />
       </div>
 
       <div className="admin-panels">
@@ -90,6 +111,15 @@ export default async function AdminPage() {
             unowned > 0
               ? `${sites} sites, ${unowned} of them with no owner. The owner column is the tenancy boundary everywhere else in the product.`
               : `${sites} sites, all with an owner.`
+          }
+        />
+        <AdminPanel
+          href="/admin/email"
+          title="Email"
+          body={
+            email.sending
+              ? `Sending from ${email.from}. ${email.last24h} message${email.last24h === 1 ? "" : "s"} in the last day, ${email.failed} failed in all.`
+              : `${email.failed} message${email.failed === 1 ? "" : "s"} could not be sent. Password reset, scan reports and upgrade notices all depend on this — the panel says exactly what is missing.`
           }
         />
         {superadmin ? (

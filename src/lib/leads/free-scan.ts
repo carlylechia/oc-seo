@@ -84,8 +84,10 @@ export async function runFreeScan(
   );
 
   // Persist the lead before sending, so a provider failure still leaves a record
-  // and the address is never collected for nothing.
-  await prisma.lead.create({
+  // and the address is never collected for nothing. The id is kept so the
+  // delivery attempt can be linked to this lead: "did we ever email this
+  // person their report" becomes a question with an answer.
+  const lead = await prisma.lead.create({
     data: {
       email: emailLower,
       siteUrl: origin,
@@ -93,6 +95,7 @@ export async function runFreeScan(
       marketingOptIn,
       ownerId: session?.user.id ?? null,
     },
+    select: { id: true },
   });
 
   // Report path. A signed-in user gets the workspace; an anonymous one gets a
@@ -139,6 +142,8 @@ export async function runFreeScan(
       })),
       marketingOptIn,
     }),
+    "scan_report",
+    { leadId: lead.id, userId: session?.user.id ?? undefined },
   );
 
   return {

@@ -103,8 +103,14 @@ export async function POST(request: Request) {
         fromEmail: session.user.email,
         fromName: session.user.name ?? "",
         requestedPlan: `${plan.name} (${plan.price} ${plan.pricePer})`,
+        planId,
         note,
       }),
+      "upgrade_request",
+      {
+        userId: session.user.id,
+        upgradeRequestId: row.id,
+      },
     );
 
     securityEvent("upgrade_requested", { plan: row.plan, requestId: row.id });
