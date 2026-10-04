@@ -396,11 +396,44 @@ type LookupCallback = (
  * socket below. The validated answer is captured in the closure, so the
  * connection cannot go anywhere the validation did not approve.
  */
-function pinnedLookup(
+/**
+ * The `lookup` that dials the already-validated address.
+ *
+ * ## Why this has to branch on `options.all`
+ *
+ * Node's `lookup` hook has two signatures and picks between them from the
+ * `options` argument it passes:
+ *
+ * - `options.all` falsy → `callback(err, address, family)`
+ * - `options.all === true` → `callback(err, [{ address, family }])`
+ *
+ * Since Node 20 `net.connect` defaults `autoSelectFamily` to true and therefore
+ * calls the hook with **`all: true`** for Happy Eyeballs. Returning the
+ * single-address form then does not "work with one address" — Node reads the
+ * string as the array, takes `addresses[0].address`, finds `undefined`, and the
+ * request dies with `ERR_INVALID_IP_ADDRESS`.
+ *
+ * That failure is silent and total: every crawl fails at the first fetch with
+ * "That page could not be reached", which looks like the target site being down
+ * rather than a bug in here. It is the reason this function branches instead of
+ * always answering one way.
+ *
+ * Only the validated address is ever returned, in both forms. Handing Node a
+ * list we have not checked would reopen exactly the rebinding hole the pinning
+ * exists to close.
+ */
+export function pinnedLookup(
   validated: { address: string; family: number },
 ): (hostname: string, options: object, callback: LookupCallback) => void {
-  return (_hostname, _options, callback: LookupCallback) => {
-    callback(null, validated.address, validated.family);
+  return (_hostname, options, callback: LookupCallback) => {
+    const wantsAll = Boolean(
+      (options as { all?: boolean } | undefined)?.all,
+    );
+    if (wantsAll) {
+      callback(null, [validated]);
+    } else {
+      callback(null, validated.address, validated.family);
+    }
   };
 }
 

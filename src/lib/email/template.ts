@@ -57,7 +57,7 @@ export function escapeHtml(value: string): string {
  *
  * The preheader (`display:none; max-height:0`) is not decoration. Without it,
  * inbox list view shows the first visible line — which for these templates is
- * "Techia SEO" on every single email, so a customer with five of ours in their
+ * "teChia SEO" on every single email, so a customer with five of ours in their
  * inbox sees five identical rows. Each template passes something specific.
  */
 export function shell(opts: {

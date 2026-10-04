@@ -377,7 +377,7 @@ enum Severity {
   INFO
 }
 
-/// The plans Techia SEO offers. The only source of allowed plan names:
+/// The plans teChia SEO offers. The only source of allowed plan names:
 /// a typo is a bug the database rejects, not a setting that resolves.
 enum Plan {
   trial

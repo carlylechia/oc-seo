@@ -1,4 +1,4 @@
-# Techia SEO
+# teChia SEO
 
 > Know what to fix first.
 
@@ -961,7 +961,7 @@ Guards, all tested:
 
 - Rate limited to 20 requests/minute (`src/lib/intel/http-guard.ts`). Refuses
   rather than queueing, so an expansion stops rather than blocking.
-- Identifies itself as `TechiaSEO/1.0` rather than impersonating Chrome.
+- Identifies itself as `teChiaSEO/1.0` rather than impersonating Chrome.
 - `hl`/`gl` are sent explicitly. **They influence but do not pin geo** — a live
   `en-GB` request returned Mexico and Turkey suggestions alongside UK ones.
 - A changed response shape fails loudly rather than returning `[]`, which would
@@ -1430,9 +1430,9 @@ impossible to see, and it turned out that was not an artefact of testing.
 
 ### The logo announced itself twice to a screen reader
 
-`LogoMark` defaulted its `<title>` to "Techia SEO", and `Logo` rendered it
-immediately before a wordmark reading "Techia SEO". Every screen reader
-announced the logo as "Techia SEO Techia SEO".
+`LogoMark` defaulted its `<title>` to "teChia SEO", and `Logo` rendered it
+immediately before a wordmark reading "teChia SEO". Every screen reader
+announced the logo as "teChia SEO teChia SEO".
 
 Fixed by making the title opt-in rather than opt-out, so forgetting to suppress
 it produces silence rather than a stutter.
@@ -1454,10 +1454,10 @@ outline was `h2 → h3` with no `h1` anywhere. Both files had the same bug
 because both had the same markup, so the markup is now shared in
 `components/legal-page.tsx` and fixed once.
 
-### The homepage title read `Techia SEO — Know what to fix first. · Techia SEO`
+### The homepage title read `teChia SEO — Know what to fix first. · teChia SEO`
 
-The root layout declares `title.template: "%s · Techia SEO"`, which is right for
-inner pages (`Pricing · Techia SEO`) but re-appends the brand to a homepage title
+The root layout declares `title.template: "%s · teChia SEO"`, which is right for
+inner pages (`Pricing · teChia SEO`) but re-appends the brand to a homepage title
 that already contains it.
 
 Fixed with `title: { absolute: ... }` on the homepage — the root of the site
@@ -1778,7 +1778,7 @@ findings.
 reads as though the field is pre-filled with the site owner, which is odd for
 every other user and quietly identifying for one. Now "Your name".
 
-**The company is Techia Digital Solutions**, not "Techia Digital". Changed in
+**The company is teChia Digital Solutions**, not "teChia Digital". Changed in
 `brand.ts` (the single source of truth), the `<meta name="author">`, both legal
 documents and `BRAND.md`. The footer credit is not a place to be casual about who
 is contracting.
@@ -1819,7 +1819,7 @@ your reset email" would itself be an account-existence oracle. So the failure
 goes to the server log, where the operator can see it:
 
 ```
-[email] no provider configured; would have sent "Reset your Techia SEO password" to …
+[email] no provider configured; would have sent "Reset your teChia SEO password" to …
 [auth] password reset email not delivered to …: Email is not configured on this deployment.
 ```
 
@@ -2291,3 +2291,109 @@ You already have a working `RESEND_API_KEY` in `.env.local`. From here:
   that goes nowhere.
 - **The delivery log is unbounded.** 200 rows shown, no retention job, no
   pagination. At pilot volume that is fine and at real volume it is not.
+
+---
+
+# Part 12 — the crawl was silently broken
+
+## What it looked like
+
+Every site crawled since 4 October returned **0 pages, score 92, one HIGH
+finding** — including sites that had crawled perfectly the day before. 92 looked
+like a hardcoded fallback, and the same number on unrelated sites is what made it
+look like one.
+
+It was not a hardcode. `pagesFailed: 1` produced exactly one HIGH finding
+(`sitemap.missing`, weight 5) against a penalty budget of 60, because there were
+no pages to scale the budget with:
+
+```
+100 − (5 ÷ 60) × 100 = 91.67 → 92
+```
+
+Every broken crawl had **identical input**, so every one produced an identical
+score. A constant is what a constant input produces.
+
+## The actual bug
+
+The SSRF hardening replaced `fetch` with a pinned transport: DNS is resolved,
+every address is checked to be publicly routable, and the socket is forced to
+dial the validated address via Node's `lookup` hook. That closes the DNS
+rebinding window, where a hostname resolves to a public IP during validation and
+an internal one at connect time.
+
+Node's `lookup` hook has **two signatures**, and picks between them from the
+`options` argument it passes:
+
+| `options.all` | Expected callback |
+| --- | --- |
+| falsy | `callback(err, address, family)` |
+| `true` | `callback(err, [{ address, family }])` |
+
+`pinnedLookup` ignored `options` and always used the first form. Since Node 20,
+`net.connect` defaults `autoSelectFamily` to true and therefore calls the hook
+with `all: true` for Happy Eyeballs. Node read the returned string as the array,
+took `addresses[0].address`, found `undefined`, and every request died with:
+
+```
+ERR_INVALID_IP_ADDRESS: undefined
+```
+
+which the transport reported as `FETCH_FAILED` — **"That page could not be
+reached."**
+
+## Why it was so hard to see
+
+- It presented as the target site being unreachable, which is indistinguishable
+  from the site being down. Both redirect-following sites and a plain static site
+  failed identically.
+- Sites crawled on 1–2 October worked. The trigger was Node's behaviour change,
+  not a code edit — so "it worked yesterday" was true and useless.
+- No test covered the `lookup` contract. The suite pinned what the transport
+  *refuses* (loopback, private ranges, rebinding) and never that it can
+  successfully dial, so a total failure was invisible to CI.
+- The one HIGH finding was `sitemap.missing`, which is itself a symptom of a
+  failed fetch. A crawler that cannot fetch reports that the site has no sitemap.
+
+The fix branches on `options.all`, and still returns only the validated address
+in both forms — handing Node a list we had not checked would reopen the very hole
+the pinning exists to close.
+
+## The lesson worth keeping
+
+**A guard that cannot be exercised as a success path is not tested.** This suite
+proved the transport refuses bad input very thoroughly and never proved it works.
+Five tests now pin the `lookup` contract in both directions, and they were
+confirmed to fail with the fix reverted.
+
+## Also in this part: the brand
+
+`Techia SEO` is now **`teChia SEO`**, from `BRAND` in `src/lib/brand.ts` — one
+constant, so the rename was one edit rather than a grep across the app.
+
+Deliberately **not** renamed:
+
+- `techiadigital.com` and `techiacourses@gmail.com` — real domains and addresses.
+  Changing the string would not change the domain, only break the link.
+- Test fixtures that represent *other* websites (`Techiadigital` as crawled page
+  content, `www.TechiaDigital.com` as a URL-normalisation case).
+- `docs/PRIVACY.md` and `docs/TERMS.md`, which name the **legal entity** rather
+  than the product. If that entity is wrong, it needs a human and a solicitor —
+  silently restyling a legal name would be worse than leaving it visibly stale.
+
+`CRAWLER_USER_AGENT` is still `OC-SEO-Audit/0.1`. It never carried the old brand,
+and changing it would alter what site owners see in their logs and any allowlist
+they have built around it. Worth changing deliberately, not as a side effect of
+a rename.
+
+## Verified
+
+| | |
+| --- | --- |
+| Tests | **633** passing (+5 for the `lookup` contract) |
+| Typecheck / build | clean |
+| Regression tests fail without the fix | confirmed by reverting it |
+| Crawl before | 0 pages, 1 failed, score 92, phantom `sitemap.missing` |
+| Crawl after, same site | 5 pages, 0 failed, 24 real issues, score 69 |
+| Through the real API (`POST /api/audits`) | 201, 5 crawled, 0 failed, score 69 |
+| Brand | `teChia SEO` in `<title>`, wordmark, dashboard, footer; 0 occurrences of the old name in rendered output |

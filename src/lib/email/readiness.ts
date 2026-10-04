@@ -168,7 +168,7 @@ export function emailReadiness(): EmailReadiness {
   if (!from) {
     problems.push("EMAIL_FROM is not set.");
     steps.push(
-      'Set EMAIL_FROM to a sender on a domain you control, e.g. "Techia SEO <reports@yourdomain.com>".',
+      'Set EMAIL_FROM to a sender on a domain you control, e.g. "teChia SEO <reports@yourdomain.com>".',
     );
   } else if (fromDomain === null) {
     // A parse failure is worth saying out loud: it usually means the value is a

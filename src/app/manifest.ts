@@ -10,7 +10,7 @@ import { BRAND, DESCRIPTION } from "@/lib/brand";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: BRAND,
-    short_name: "Techia SEO",
+    short_name: "teChia SEO",
     description: DESCRIPTION,
     start_url: "/app",
     scope: "/",

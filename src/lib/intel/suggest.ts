@@ -119,7 +119,7 @@ export async function suggest(
         // endpoint does not require the Chrome UA to work, and pretending to be
         // Chrome to get better service from an endpoint we are not authorised to
         // automate is the sort of thing that turns a grey area into a ban.
-        headers: { "user-agent": "TechiaSEO/1.0 (+keyword-research)" },
+        headers: { "user-agent": "teChiaSEO/1.0 (+keyword-research)" },
         signal,
       }),
     );

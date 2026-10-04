@@ -302,7 +302,7 @@ export function AppShell({ sites, userName, planLabel, isAdmin = false, children
             <Link href="/">Back to the website</Link>
           </p>
           <p className="small muted footer-disclaimer">
-            Techia SEO describes issues verifiable from a page source. It is not
+            teChia SEO describes issues verifiable from a page source. It is not
             a guarantee of search rankings.
           </p>
         </footer>
