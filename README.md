@@ -1790,7 +1790,72 @@ granted on read, so an address with no `User` row has no login to be granted to.
 # refuses an unknown account, refuses to clear the superadmin.
 npm run admin:set -- user@example.com on
 npm run admin:set -- user@example.com off
+
+# Create the superadmin's login, or rotate its password.
+npm run admin:bootstrap              # prompts, muted
+npm run admin:bootstrap -- --stdin   # for CI or a piped secret
+npm run admin:bootstrap -- --create  # provision an address that never signed up
 ```
+
+### Why the superadmin password is not an environment variable
+
+`SUPERADMIN_PASSWORD` was the obvious next step after `SUPERADMIN_EMAIL` and it
+was rejected, for one decisive reason: **the app would have to be able to read
+the plaintext.** A password in a config file has to be usable as a password, so
+every env leak — a crash dump, a support bundle, an `/api/debug`-shaped mistake
+— hands over a superadmin login instead of a useless hash. A scrypt hash in env
+is marginally better and still wrong, for a sharper reason: **write access to
+the environment would become password-reset capability**, which is strictly more
+power than holding the password. There is no version of "the password is in the
+environment" that is not a standing credential.
+
+`npm run admin:bootstrap` gives the capability that was actually wanted —
+provision the superadmin and rotate its password without a database GUI — with
+no standing secret anywhere. The password is typed at the terminal, hashed
+immediately by Better Auth's own `hashPassword`, and never written to a file, an
+env var or a log. `SUPERADMIN_EMAIL` stays the single source of truth for *who*
+the superadmin is; the command refuses to run without it, and refuses to create
+an account for an address that has never signed up unless you pass `--create`.
+
+## Creating and deleting accounts
+
+Superadmin only — not merely admin. Creating an account is how you get into the
+product, so it belongs to the authority that can grant admin and to no lower
+one.
+
+**Create** generates a 20-character password and shows it **once**. It is never
+stored in plaintext and there is no way to read it back, so the UI presents it
+as final rather than implying it can be retrieved. If the operator loses it, the
+answer is a reset, not a lookup. New accounts are **not** email-verified,
+because nothing has proved they control the address — claiming otherwise would
+leave a password reset as the only remaining proof.
+
+**Delete** cascades, and permanently: `Site.ownerId` is `onDelete: Cascade`, and
+`Site` cascades to `CrawlRun`, `PageSnapshot`, `QueryPerformance`,
+`TargetKeyword`, `StrategyReport`, `SyncRun`, `Competitor`, `CompetitorSerp`,
+`KeywordMetric` and `PropertyAccess`. One `User` row therefore destroys every
+site that customer owns, every crawl of it, every stored page and every strategy
+report they ever generated. Three accounts are refused outright:
+
+| Refusal | Why |
+| --- | --- |
+| the superadmin named by `SUPERADMIN_EMAIL` | deleting it leaves the environment naming an account that does not exist |
+| the account you are signed in as | self-deletion from the session you are signed in with is how an operator locks themselves out mid-task |
+| the last admin | fewer than that and nobody can promote anyone again |
+
+The exact address must be typed to confirm — not a prefix, not a substring. And
+the control shows the inventory first, so the operator knows what is about to go.
+
+One consequence worth stating: `GoogleAccount` is keyed by the Google address,
+not by `userId`, so those rows **survive** an account deletion with their
+encrypted refresh tokens intact. Re-linking works if the same Google address
+connects again. That is a deliberate choice — dropping the row would revoke a
+token the person did not ask us to revoke — but it is not obvious, so the UI
+says it rather than leaving the operator to guess.
+
+The refusals live in `src/lib/admin/accounts.ts` and are duplicated in the
+buttons. That is not redundancy for its own sake: the button is the affordance,
+the module is the enforcement, and an HTTP request can walk past the first.
 
 ## The guards, and the one that was wrong first
 
@@ -1864,7 +1929,7 @@ Against a real database and a real session, not by reading the code:
 
 | | |
 | --- | --- |
-| Tests | **584** passing (16 new: 15 admin role rules, 1 plan-enum contract) |
+| Tests | **601** passing (33 new: 15 admin role rules, 15 account lifecycle guards, 1 plan-enum contract, 2 others) |
 | Typecheck / build | clean |
 | Anonymous → any `/admin` page | 307 to `/signin?next=/admin` |
 | Signed-in non-admin → `/admin` | 307 to `/app`; API 403 JSON, no redirect |
@@ -1877,12 +1942,34 @@ Against a real database and a real session, not by reading the code:
 | Revoke the superadmin | 400, refused in the app and in `admin:set` |
 | Unknown plan / `plan: "trial"` on upgrade | 400 with the reason |
 | Failed fetch in every control | error shown in the row; label does not flip |
+| `admin:bootstrap` rotation | old password 401, new password 200, role still resolves |
+| `admin:bootstrap` on an unknown address | refuses without `--create` |
+| `admin:bootstrap` on a short password | refuses, minimum 12 |
+| Created account signs in | 200 with the returned password; reaches `/app`, 403 on `/api/admin/*` |
+| Created account's ids | `accountId === user.id`, 32 chars, `credential` — what Better Auth looks up |
+| Created account's stored password | scrypt envelope, never the plaintext |
+| Created account's email | normalised to lowercase before insert |
+| Delete: prefix / substring of the address | 400, refused |
+| Delete: exact address, different case and padding | accepted, by design |
+| Delete: superadmin / yourself / last admin | 409, refused in all three, and 403 for a non-superadmin caller |
+| Delete cascade | user, site and crawl all confirmed gone afterwards |
+| Delete inventory | matched reality (1 site, 1 crawl) before the confirm |
+| Non-superadmin view | no create form, no delete column, plan editor still present |
+| Audit | `admin_user_created` and `admin_user_deleted` with the actor and the counts |
 
 ## Still not done
 
-- **No audit history for plan changes.** Approving writes a log line, but there
-  is no table of who moved which account, when. `UpgradeRequest` is the closest
-  thing and it only covers requests.
+- **Deleting an account is not reversible and there is no trash.** The cascade
+  is permanent by design — a soft delete across eleven tables is a second schema
+  to keep correct — but "no undo" is a real operational limit. The guards stop
+  the catastrophic cases; nothing stops a correct deletion of the wrong account.
+- **No invitation.** A created account gets a generated password that a human
+  must pass on. The right flow is an emailed invite, which needs
+  `RESEND_API_KEY` — already the single highest-value missing key, and now
+  blocking three features rather than one.
+- **No audit history for plan changes.** Creating and deleting an account writes
+  a log line, but there is no table of who moved which account, when. Deletion in
+  particular is destructive and the only record is stdout JSON.
 - **No search or paging.** Users and requests are capped at 200 rows and say so
   on screen. At a few hundred accounts the honest fix is search, which is a
   feature with its own tests.

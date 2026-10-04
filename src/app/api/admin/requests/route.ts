@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { adminApiUser } from "@/lib/auth/admin-guard";
-import { TRIAL_DAYS, type PlanId } from "@/lib/pricing";
+import { planEntitlement } from "@/lib/pricing";
 import { toSafeErrorMessage } from "@/lib/security/errors";
 import { securityEvent } from "@/lib/security/events";
 
@@ -42,13 +42,9 @@ export async function POST(request: Request) {
       if (requestRow.status !== "pending") throw new Error("NOT_PENDING");
 
       if (parsed.data.action === "approve") {
-        const update =
-          requestRow.plan === "trial"
-            ? { plan: "trial" as PlanId, trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 3_600_000) }
-            : { plan: requestRow.plan as PlanId, trialEndsAt: null };
         const user = await tx.user.update({
           where: { id: requestRow.userId },
-          data: update,
+          data: planEntitlement(requestRow.plan),
           select: { email: true, plan: true, trialEndsAt: true },
         });
         await tx.upgradeRequest.update({

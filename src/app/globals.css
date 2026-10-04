@@ -7267,3 +7267,97 @@ a.stat-card:focus-visible,
 .admin-panel:focus-visible {
   text-decoration: none;
 }
+
+/* ---------- admin: create and delete accounts ---------- */
+
+/* A create form inside a page that is otherwise a table. Its own card, so the
+   action reads as a separate thing from the list it will add a row to. */
+.admin-create-wrap {
+  margin-bottom: 18px;
+}
+
+.admin-create-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-create-grid .field {
+  margin: 0;
+}
+
+.admin-create-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* The one-time password. Broken out of the prose because it is the thing the
+   operator must copy accurately — monospace, selectable, and never truncated. */
+.admin-created {
+  margin-bottom: 18px;
+}
+
+.admin-created-password {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+}
+
+.admin-created-password code {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  /* Selectable and wrap-safe: a long secret must never be clipped by a
+     fixed-width box, or the operator copies half of it. */
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Delete: the armed state replaces one table cell with a block of UI. Allowed,
+   and the only safe option — a modal covering the table hides the very row
+   being deleted, which is the context the decision needs. */
+.admin-delete {
+  min-width: 260px;
+  max-width: 340px;
+}
+
+.admin-delete-arm {
+  color: var(--danger-ink);
+  border-color: rgba(180, 35, 43, 0.35);
+}
+
+.admin-delete-warning {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.admin-delete-confirm {
+  margin: 0 0 10px;
+}
+
+.admin-delete-confirm input {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.admin-delete-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-delete-blocked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 34ch;
+}

@@ -21,6 +21,7 @@
     "seed:gsc": "tsx scripts/seed-gsc.ts",
     "plans:set": "tsx scripts/set-plan.ts",
     "admin:set": "tsx scripts/admin-set.ts",
+    "admin:bootstrap": "tsx scripts/admin-bootstrap.ts",
     "sync:all": "tsx scripts/sync-all.ts",
     "keyword:check": "tsx scripts/keyword-check.ts"
   },

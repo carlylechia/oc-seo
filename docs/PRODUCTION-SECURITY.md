@@ -138,8 +138,15 @@ constant-time — obscurity is not authentication.
   plus trial expiry — the pricing page promises refusals, the code delivers
   them with `upgrade: true` for the upsell. The plan column is a database enum,
   so an unpriced plan cannot be stored.
-- Admin surface: `/admin/**` pages redirect non-admins; the three admin APIs
+- Admin surface: `/admin/**` pages redirect non-admins; the five admin APIs
   return 403 JSON (never a redirect, which `fetch` would follow to a 200 HTML
   page and read as success) and log every refusal with the route and the
   caller's address. Role changes are superadmin-only and audited as
-  `admin_role_changed`.
+  `admin_role_changed`. Account creation and deletion are superadmin-only and
+  audited as `admin_user_created` / `admin_user_deleted` with the actor and the
+  number of sites and crawls destroyed.
+- Superadmin password: never in the environment. `npm run admin:bootstrap`
+  writes it through Better Auth's own hasher. If a `SUPERADMIN_PASSWORD` ever
+  appears in a Vercel env var, delete it — the app does not read it, but a
+  standing superadmin credential in the project settings is exactly the thing
+  the command exists to avoid.
