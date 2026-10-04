@@ -22,6 +22,7 @@
     "plans:set": "tsx scripts/set-plan.ts",
     "admin:set": "tsx scripts/admin-set.ts",
     "admin:bootstrap": "tsx scripts/admin-bootstrap.ts",
+    "admin:db": "tsx scripts/run-prod.ts",
     "sync:all": "tsx scripts/sync-all.ts",
     "keyword:check": "tsx scripts/keyword-check.ts"
   },

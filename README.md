@@ -96,6 +96,129 @@ npm run audit:cli -- https://techiadigital.com 25
 
 The optional second argument caps how many pages to crawl (default 25).
 
+## Operator commands
+
+The ones you will actually need. Full explanations further down; this is the
+lookup table.
+
+| Command | What it does |
+| --- | --- |
+| `npm run admin:bootstrap` | Set or **rotate the superadmin's password** |
+| `npm run admin:bootstrap -- --email you@example.com` | Set or rotate **any** account's password, keeping all its data |
+| `npm run admin:set -- you@example.com on\|off` | Grant or revoke the admin role |
+| `npm run plans:set -- you@example.com personal` | Move a customer's plan |
+| `npm run db:studio` | Browse and edit any table by hand |
+| `npm run admin:db` | **Point the scripts at production** (see below) |
+
+### Rotating a password
+
+```bash
+# The superadmin — who it is comes from SUPERADMIN_EMAIL
+npm run admin:bootstrap
+
+# Any other account. Sites, crawls and reports are untouched: this writes one
+# column on one row. It is NOT a user delete.
+npm run admin:bootstrap -- --email chiacarlyle@gmail.com
+```
+
+You are prompted for the new password, **invisibly**. If you are scripting it:
+
+```bash
+printf 'YourNewPassword!2026\n' | npm run admin:bootstrap -- --stdin
+npm run admin:bootstrap -- --stdin -- --email someone@example.com
+```
+
+Minimum 12 characters. For a strong random one:
+
+```bash
+node -e "console.log(require('better-auth/crypto').generateRandomString(22))"
+```
+
+**Rotating in production.** Same command, different database. Never type the
+production password into Vercel — you type it into your terminal once:
+
+```bash
+npm run admin:db -- admin:bootstrap -- --stdin --email techiacourses@gmail.com
+```
+
+`admin:db` is a wrapper that points `DATABASE_URL` at production for one command
+and refuses to run if you have not confirmed the target. See
+[Running a command against production](#running-a-command-against-production).
+
+**If the account does not exist yet**, add `--create` to provision it:
+
+```bash
+npm run admin:bootstrap -- --create        # uses SUPERADMIN_EMAIL
+npm run admin:bootstrap -- --create --email new@example.com
+```
+
+**Why there is no `SUPERADMIN_PASSWORD` in the environment.** The password is
+hashed with scrypt and stored only in `Account.password`. There is no plaintext
+anywhere — not in `.env`, not in a log, not in the database — so there is nothing
+to put in an env var in the first place. It also means the app never *reads* a
+superadmin password, so an env leak cannot yield one. Setting one would be worse:
+whoever can edit the environment could then silently reset it.
+
+Run it again to rotate. No redeploy.
+
+### Granting and revoking admin
+
+```bash
+npm run admin:set -- colleague@example.com on
+npm run admin:set -- colleague@example.com off
+```
+
+Or use `/admin/admins` in the app — that is the normal way. The script exists for
+bootstrapping the first admin and for removing yourself.
+
+### Running a command against production
+
+Every command above reads `DATABASE_URL`, which means the same command runs
+against your laptop in development and production in a deployed shell. Getting
+that wrong is not a small mistake — `plans:set` against the wrong database looks
+like it worked.
+
+So the production target is named separately, and confirmed out loud:
+
+```bash
+export PROD_DATABASE_URL="postgresql://…"   # shell only — never in .env
+npm run admin:db -- admin:bootstrap -- --stdin --email you@example.com
+```
+
+The value is in Vercel → Settings → Environment Variables → `DATABASE_URL`
+(Production).
+
+**What it does:**
+
+- Prints the target host and waits for you to type it back. Nothing runs until
+  you do.
+- Warns if the host is not one it recognises as a hosted database.
+- Overrides `DATABASE_URL` **for that child process only**. Your shell is
+  untouched afterwards, so the next command is back on your local database. The
+  safe direction to get wrong.
+- Refuses `migrate`, `db:push` and `db:studio`, with the reason. Migrations are
+  the deploy workflow's job, in order, after a backup; running one by hand skips
+  both the backup and the ordering, which is how the October incident happened.
+- Reads `PROD_DATABASE_URL` from the process environment, never from `.env`, so a
+  development file cannot quietly supply a production URL.
+
+In a non-interactive context (CI, a pipe) there is no prompt, so it requires
+`CONFIRM_PROD=1` rather than assuming yes.
+
+### Which database am I talking to?
+
+Two variables decide it, and they must agree:
+
+| Variable | Used for |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URLs, and **the links inside every email** |
+| `BETTER_AUTH_URL` | Cookie origin and Better Auth's own redirects |
+
+On localhost, set both to `http://localhost:3000`. If `NEXT_PUBLIC_SITE_URL` is
+unset it falls back to `https://oc-seo.vercel.app`, so a password reset you
+trigger locally will email you a link to **production** — a different database,
+with different accounts. That is a known gap, tracked below.
+
 ## How it works
 
 | File | Responsibility |
