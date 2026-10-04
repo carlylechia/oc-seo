@@ -5,6 +5,7 @@ import { getAccountSummary, getSession } from "@/lib/auth/session";
 import { loadAllSites } from "@/lib/site/overview";
 import { scoreBand } from "@/lib/audit/scoring";
 import { AuditForm } from "./audit-form";
+import { RemoveSiteButton } from "@/components/remove-site-button";
 import { ClaimNotice } from "../claim-notice";
 
 /**
@@ -72,7 +73,7 @@ export default async function DashboardPage() {
               </span>
               {account.planId !== "agency" ? (
                 <Link href="/pricing" className="upgrade-link">
-                  {trial.state === "expired" ? "Choose a plan" : "Upgrade"}
+                  {trial.state === "expired" ? "Choose a plan" : "Compare plans"}
                 </Link>
               ) : null}
             </div>
@@ -114,6 +115,7 @@ export default async function DashboardPage() {
                     <th>Score</th>
                     <th>Search Console</th>
                     <th>Data rows</th>
+                    <th><span className="visually-hidden">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -150,6 +152,12 @@ export default async function DashboardPage() {
                         </td>
                         <td className="mono small">
                           {site.queryRows.toLocaleString()}
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <RemoveSiteButton
+                            siteId={site.id}
+                            origin={new URL(site.origin).hostname}
+                          />
                         </td>
                       </tr>
                     );

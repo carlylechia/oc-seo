@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAccountSummary, requireSession } from "@/lib/auth/session";
+import { UpgradeRequestButton } from "@/components/upgrade-request-button";
 import { prisma } from "@/lib/db";
 import { SignOutButton } from "@/components/sign-out-button";
 
@@ -108,12 +109,7 @@ export default async function ProfilePage() {
         <p className="muted small">{account.plan.summary}</p>
         {showUpgrade ? (
           <p>
-            <Link
-              href="/pricing"
-              className="button"
-            >
-              {trial.state === "expired" ? "Choose a plan" : "Upgrade"}
-            </Link>
+            <UpgradeRequestButton expired={trial.state === "expired"} />
           </p>
         ) : (
           <p className="muted small">

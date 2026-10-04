@@ -16,7 +16,9 @@ export type SecurityEventType =
   | "gsc_connected"
   | "gsc_disconnected"
   | "consent_changed"
-  | "claim_completed";
+  | "claim_completed"
+  | "site_deleted"
+  | "upgrade_requested";
 
 export function securityEvent(
   type: SecurityEventType,
