@@ -2,16 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import {
-  listAccounts,
+  listAccountsForOwner,
   listUnlinkedProperties,
   linkProperty,
   getAccountAccessToken,
+  accountVisibleToUser,
 } from "@/lib/gsc/service";
 import { buildAuthUrl, readConfig } from "@/lib/gsc/oauth";
 import { apiUserId, requireApiUser } from "@/lib/auth/api-guard";
-import { loadOwnedSite } from "@/lib/auth/session";
+import { loadOwnedSite, isOperator } from "@/lib/auth/session";
 import { createOAuthState } from "@/lib/gsc/oauth-state";
 import { normalizeSiteUrl } from "@/lib/gsc/property-url";
+import { toSafeErrorMessage } from "@/lib/security/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +48,13 @@ export async function GET(request: Request) {
 
   // The account listing is site-independent: an agency may want to attach a
   // property to a site before any site exists, so it must not require a siteId.
+  // It is NOT tenant-independent: each caller sees only the accounts reaching
+  // their own sites (operators see all, matching the dashboard). Serving the
+  // unscoped list here was a full client-portfolio disclosure in one request.
   if (mode === "accounts") {
-    const accounts = await listAccounts();
+    const accounts = await listAccountsForOwner(userId, {
+      operator: await isOperator(),
+    });
     return NextResponse.json({ accounts });
   }
 
@@ -99,12 +106,12 @@ export async function GET(request: Request) {
     const state = await createOAuthState(site.id);
     authUrl = buildAuthUrl(config, state);
   } catch (error) {
+    console.error("Properties OAuth config failed:", error instanceof Error ? error.message : error);
     return NextResponse.json(
       {
         connected: false,
         origin: site.origin,
-        error:
-          error instanceof Error ? error.message : "Google OAuth is not configured.",
+        error: toSafeErrorMessage(error, "Google OAuth is not configured."),
       },
       { status: 500 },
     );
@@ -135,6 +142,19 @@ export async function POST(request: Request) {
   const user = await requireApiUser();
   if (user instanceof NextResponse) return user;
 
+  // The account id is caller-supplied, so it proves nothing on its own. Only
+  // an account reaching this caller's own sites may be spent or enumerated —
+  // otherwise any signed-in user could dump any agency's client portfolio.
+  // Unknown and not-yours share one 404, so neither answer is an oracle.
+  const operator = await isOperator();
+  if (
+    !(await accountVisibleToUser(parsed.data.accountId, user.userId, {
+      operator,
+    }))
+  ) {
+    return NextResponse.json({ error: "Unknown account" }, { status: 404 });
+  }
+
   try {
     const normalised = normalizeSiteUrl(propertyUrl);
     const accessToken = await getAccountAccessToken(accountId);
@@ -151,8 +171,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
+    console.error("Property link failed:", error instanceof Error ? error.message : error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Could not link property" },
+      { error: toSafeErrorMessage(error, "Could not link property") },
       { status: 502 },
     );
   }
@@ -173,15 +194,26 @@ export async function PUT(request: Request) {
   const user = await requireApiUser();
   if (user instanceof NextResponse) return user;
 
+  // Same ownership rule as POST above: the account must reach one of the
+  // caller's own sites, or the response is another tenant's portfolio.
+  if (
+    !(await accountVisibleToUser(parsed.data.accountId, user.userId, {
+      operator: await isOperator(),
+    }))
+  ) {
+    return NextResponse.json({ error: "Unknown account" }, { status: 404 });
+  }
+
   try {
     const available = await listUnlinkedProperties(parsed.data.accountId);
     return NextResponse.json({
       available: available.map((entry) => entry.siteUrl),
     });
   } catch (error) {
+    console.error("Property list failed:", error instanceof Error ? error.message : error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Could not list properties",
+        error: toSafeErrorMessage(error, "Could not list properties"),
       },
       { status: 502 },
     );

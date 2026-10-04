@@ -194,19 +194,4 @@ export async function loadOwnedSiteIds(): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-/** Assign a site to an account. Used on claim and on first crawl. */
-export async function claimSite(siteId: string) {
-  const session = await requireSession();
 
-  const site = await prisma.site.findFirst({
-    where: { id: siteId, ownerId: session.user.id },
-    select: { id: true },
-  });
-  if (!site) return false;
-
-  await prisma.site.update({
-    where: { id: siteId },
-    data: { ownerId: session.user.id },
-  });
-  return true;
-}

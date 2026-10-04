@@ -469,3 +469,26 @@ describe("isBlockedHostname", () => {
     }
   });
 });
+
+describe("AuditRequestSchema transport gates", () => {
+  // Ports and credentials are enforced at the schema as well as in
+  // safe-fetch: the schema is what the routes and the competitor form share,
+  // so a bypass has to clear both. Full resolution checks live in
+  // src/lib/net/__tests__/safe-fetch.test.ts.
+  it("rejects embedded credentials", async () => {
+    const { AuditRequestSchema } = await import("@/lib/audit/input");
+    expect(
+      AuditRequestSchema.safeParse({ url: "https://user:pass@example.com/" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects non-standard ports", async () => {
+    const { AuditRequestSchema } = await import("@/lib/audit/input");
+    expect(
+      AuditRequestSchema.safeParse({ url: "https://example.com:8080/" }).success,
+    ).toBe(false);
+    expect(
+      AuditRequestSchema.safeParse({ url: "https://example.com/" }).success,
+    ).toBe(true);
+  });
+});

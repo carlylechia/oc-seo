@@ -41,6 +41,14 @@ export async function GET(
     return NextResponse.json({ error: "Audit not found" }, { status: 404 });
   }
 
+  // Issues are capped: a 200-page audit can produce thousands, and an
+  // unbounded JSON array is both a slow response and a memory spike on both
+  // ends. The page itself renders the full set server-side; this endpoint is
+  // a data feed, and feeds get pages. `truncated` says so honestly rather
+  // than silently dropping the tail.
+  const MAX_ISSUES = 2000;
+  const issues = run.issues.slice(0, MAX_ISSUES);
+
   return NextResponse.json({
     id: run.id,
     origin: run.site.origin,
@@ -50,7 +58,9 @@ export async function GET(
     pagesCrawled: run.pagesCrawled,
     pagesFailed: run.pagesFailed,
     createdAt: run.createdAt,
-    issues: run.issues.map((issue) => ({
+    truncated: run.issues.length > issues.length,
+    totalIssues: run.issues.length,
+    issues: issues.map((issue) => ({
       id: issue.id,
       ruleCode: issue.ruleCode,
       severity: issue.severity,

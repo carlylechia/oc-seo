@@ -8,10 +8,11 @@
  *
  * ## Why nothing is charged for yet
  *
- * There is no authentication and no payment processor. A plan is therefore
- * something the *operator* applies, not something a visitor can buy. Everything
- * below is real and enforced where it can be; see `enforce*` below and the
- * README for what remains before this takes money.
+ * There is no payment processor. A plan is therefore something the *operator*
+ * applies (see `scripts/set-plan.ts`), not something a visitor can buy — but
+ * plans are fully enforced server-side: site counts, crawl sizes, sync
+ * frequency, AI quotas and trial expiry are all checked at the API boundary
+ * (`src/lib/security/plan-gate.ts`), and the trial runs in full.
  *
  * The alternative — building a checkout that silently does nothing — would be
  * worse than having none. A card form that never charges is a way to lose a

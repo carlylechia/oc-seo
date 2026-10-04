@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession, isOperator } from "@/lib/auth/session";
 import { crawlAndCompareCompetitor } from "@/lib/intel/competitor-service";
+import { checkRateLimit, rateLimited } from "@/lib/security/rate-limit";
+import { securityEvent } from "@/lib/security/events";
 
 /**
  * Competitor crawl and compare.
@@ -28,6 +30,20 @@ export async function POST(
   }
 
   const { siteId } = await params;
+
+  // A competitor compare is a second full crawl (up to 60 pages). Throttled
+  // per user like audits, for the same reason: authenticated crawl endpoints
+  // are the most expensive thing a signed-in account can trigger.
+  const compLimit = await checkRateLimit({
+    name: "competitors:user",
+    scope: session.user.id,
+    max: 10,
+    windowMs: 3_600_000,
+  });
+  if (!compLimit.allowed) {
+    securityEvent("rate_limited", { route: "competitors", bucket: "competitors:user" }, "warn");
+    return rateLimited(compLimit.resetMs);
+  }
 
   // Same scope rule as everywhere else: a site id alone is not authority.
   const owned = await prisma.site.findFirst({

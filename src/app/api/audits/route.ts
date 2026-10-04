@@ -2,8 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuditRequestSchema } from "@/lib/audit/input";
 import { runAndSaveAudit } from "@/lib/audit/service";
-import { getSession } from "@/lib/auth/session";
+import { getSession, getAccountSummary } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { checkRateLimit, clientIp, rateLimited } from "@/lib/security/rate-limit";
+import { securityEvent } from "@/lib/security/events";
+import { checkCrawlPages, checkSites } from "@/lib/pricing";
+import { toSafeErrorMessage } from "@/lib/security/errors";
+import { planRefused, trialExpiredResponse } from "@/lib/security/plan-gate";
 
 /**
  * Audits are long-running, so this route must never be cached.
@@ -25,6 +30,30 @@ export async function POST(request: Request) {
       { error: "Sign in to run an audit." },
       { status: 401 },
     );
+  }
+
+  // A crawl is minutes of server work against someone else's infrastructure.
+  // Authenticated does not mean unlimited: per-user and per-IP buckets share
+  // the enforcement so one account cannot spend the crawl budget.
+  const auditLimit = await checkRateLimit({
+    name: "audits:user",
+    scope: session.user.id,
+    max: 30,
+    windowMs: 3_600_000,
+  });
+  if (!auditLimit.allowed) {
+    securityEvent("rate_limited", { route: "audits", bucket: "audits:user" }, "warn");
+    return rateLimited(auditLimit.resetMs);
+  }
+  const auditIpLimit = await checkRateLimit({
+    name: "audits:ip",
+    scope: clientIp(request),
+    max: 60,
+    windowMs: 3_600_000,
+  });
+  if (!auditIpLimit.allowed) {
+    securityEvent("rate_limited", { route: "audits", bucket: "audits:ip" }, "warn");
+    return rateLimited(auditIpLimit.resetMs);
   }
 
   let body: unknown;
@@ -60,6 +89,28 @@ export async function POST(request: Request) {
     );
   }
 
+  // Plan enforcement, before a single page is fetched. The limits on the
+  // pricing page are real: site count, crawl size, and a live trial.
+  const account = await getAccountSummary();
+  if (!account) {
+    return NextResponse.json({ error: "Sign in to run an audit." }, { status: 401 });
+  }
+  if (account.trial.state === "expired") {
+    securityEvent("plan_denied", { route: "audits", reason: "trial-expired" });
+    return trialExpiredResponse(account.trial.expiry);
+  }
+  const owned = await prisma.site.count({ where: { ownerId: account.id } });
+  const sitesCheck = checkSites(account.plan, owned);
+  if (!sitesCheck.allowed) {
+    securityEvent("plan_denied", { route: "audits", reason: "site-limit" });
+    return planRefused(sitesCheck.reason ?? "Site limit reached.");
+  }
+  const pagesCheck = checkCrawlPages(account.plan, validated.data.maxPages);
+  if (!pagesCheck.allowed) {
+    securityEvent("plan_denied", { route: "audits", reason: "crawl-pages" });
+    return planRefused(pagesCheck.reason ?? "Crawl page limit reached.");
+  }
+
   try {
     // The site is created already owned by this caller, so there is no
     // claim-after-the-fact step and nothing to collide with.
@@ -77,7 +128,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ crawlRunId, siteId, origin }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Audit failed";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Audit failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: toSafeErrorMessage(error, "Audit failed") }, { status: 500 });
   }
 }
