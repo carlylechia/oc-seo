@@ -1,0 +1,36 @@
+name: Hotfix migrate (one-off, incident 2026-10-04)
+
+# TEMPORARY incident workflow. Delete after use.
+#
+# Production is 500ing on every rate-limited route because the `RateLimit`
+# table was never created there: a manual `vercel --prod` shipped code that
+# needs migration `20261003181353_rate_limits` without running it (the normal
+# CI pipeline does backup -> migrate -> verify, but its deploy step is red
+# on an invalid VERCEL_TOKEN, so nothing ran).
+#
+# This workflow runs ONLY the read-only status check first. A human reads the
+# pending list in the log; only then is this file extended with the
+# backup+migrate+verify steps copied verbatim from deploy.yml. No surprises.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Show migration status against production
+        run: npx prisma migrate status
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
