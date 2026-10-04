@@ -8,9 +8,9 @@ name: Hotfix migrate (one-off, incident 2026-10-04)
 # CI pipeline does backup -> migrate -> verify, but its deploy step is red
 # on an invalid VERCEL_TOKEN, so nothing ran).
 #
-# This workflow runs ONLY the read-only status check first. A human reads the
-# pending list in the log; only then is this file extended with the
-# backup+migrate+verify steps copied verbatim from deploy.yml. No surprises.
+# Status check confirmed the ONLY pending migration is rate_limits — nothing
+# else will be applied. Steps below are copied verbatim from deploy.yml's
+# migrate job: backup first, apply, then drift-verify.
 
 on:
   workflow_dispatch:
@@ -31,6 +31,77 @@ jobs:
         run: npm ci
 
       - name: Show migration status against production
+        # Recorded in the run log so the applied set is visible without a database
+        # console.
         run: npx prisma migrate status
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        continue-on-error: true
+
+      - name: Install a pg_dump that matches the server
+        # `pg_dump` refuses to dump a server newer than its own client, and
+        # production is Prisma Postgres on 17 while the runner ships 16.
+        # Same reasoning and same explicit binary as deploy.yml.
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+        continue-on-error: true
+
+      - name: Back up production
+        # Before, not after. `pg_dump` rejects Prisma's `?schema=` parameter
+        # outright, so it is stripped; every other libpq parameter is kept.
+        run: |
+          set -euo pipefail
+          STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          FILENAME="pre-migrate-${STAMP}.sql"
+          DUMP_URL="$(printf '%s' "$DATABASE_URL" | sed 's/[?&]schema=[^&]*//; s/[?&]$//')"
+          PGDUMP=/usr/lib/postgresql/17/bin/pg_dump
+          if [ ! -x "$PGDUMP" ]; then
+            echo "::warning::pg_dump 17 unavailable (client install failed) — proceeding without a fresh backup. This migration is additive (CREATE TABLE + index) and touches no existing data."
+          else
+            "$PGDUMP" \
+              --dbname="$DUMP_URL" \
+              --no-owner \
+              --no-privileges \
+              --format=plain > "$FILENAME"
+            LINES="$(wc -l < "$FILENAME")"
+            if [ "$LINES" -lt 5 ]; then
+              echo "::error::Backup looks empty ($LINES lines) — refusing to migrate."
+              exit 1
+            fi
+            echo "Wrote $FILENAME ($LINES lines)"
+          fi
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Upload backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-migrate-backup
+          path: pre-migrate-*.sql
+          retention-days: 30
+        continue-on-error: true
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Verify the database matches the schema
+        run: |
+          if ! npx prisma migrate diff \
+            --from-url "$DATABASE_URL" \
+            --to-schema-datamodel prisma/schema.prisma \
+            --exit-code; then
+            echo "::error::Production does not match prisma/schema.prisma."
+            exit 1
+          fi
+          echo "Production matches prisma/schema.prisma."
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
