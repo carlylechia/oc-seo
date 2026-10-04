@@ -2271,6 +2271,13 @@ You already have a working `RESEND_API_KEY` in `.env.local`. From here:
 
 ## Still not done
 
+- **`NEXT_PUBLIC_SITE_URL` and `BETTER_AUTH_URL` are not cross-checked.** They
+  are separate variables with separate jobs — canonical URLs and the links
+  inside every email, versus cookie origin and Better Auth's own redirects. When
+  they disagree, a password reset triggered on localhost emails a link to
+  production, which is a different database with different accounts. `.env.example`
+  and the operator commands section both say so, but nothing in code refuses to
+  run when they disagree. That is a real gap, not a documentation fix.
 - **Sending a password reset manually means copying a link that may have
   expired.** Tokens last an hour. A stored delivery from yesterday is a dead
   link, and the operator's only fix is to ask the customer to request again,
