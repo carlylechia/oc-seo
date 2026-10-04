@@ -77,12 +77,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0d12",
+  themeColor: "#f7f9fc",
   width: "device-width",
   initialScale: 1,
   // Zoom is not disabled — pinch-zoom staying available is an accessibility
   // requirement, and disabling it is a WCAG 1.4.4 failure.
 };
+
 
 export default function RootLayout({
   children,

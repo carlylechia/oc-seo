@@ -35,7 +35,7 @@ export function BriefPanel({
   note: string | null;
 }) {
   return (
-    <section className="briefs">
+    <section className="briefs panel-section" id="briefs">
       <h3 className="section-title">Content briefs</h3>
 
       <div className="card notice-card brief-disclaimer">

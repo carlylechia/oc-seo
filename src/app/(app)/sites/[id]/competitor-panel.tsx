@@ -48,7 +48,7 @@ export function CompetitorPanel({ siteId }: { siteId: string }) {
   }
 
   return (
-    <section className="competitors">
+    <section className="competitors panel-section" id="competitors">
       <h3 className="section-title">Competitors</h3>
 
       <form onSubmit={onSubmit} className="scan-form is-competitor">

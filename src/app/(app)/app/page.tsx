@@ -1,9 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getAccountSummary, getSession } from "@/lib/auth/session";
 import { loadAllSites } from "@/lib/site/overview";
-import { getPlan } from "@/lib/pricing";
 import { scoreBand } from "@/lib/audit/scoring";
 import { AuditForm } from "./audit-form";
 import { ClaimNotice } from "../claim-notice";
@@ -31,10 +30,27 @@ export default async function DashboardPage() {
 
   const sites = await loadAllSites();
 
-  // Every account is currently on the trial; there is no auth yet, so this is
-  // a display of what a new visitor gets rather than a real entitlement check.
-  // When accounts exist this reads from the session instead.
-  const plan = getPlan("trial");
+  // The plan comes from the account row, not a constant: the operator assigns
+  // plans by editing the database until checkout exists, and the dashboard
+  // must show what is actually in force. See `scripts/set-plan.ts`.
+  const account = await getAccountSummary();
+  const plan = account?.plan;
+  if (!plan) redirect("/signin?next=/app");
+
+  // First name only. The dashboard greets a person, it does not recite a
+  // legal identity — and a full name in a heading is one more thing readable
+  // over a shoulder.
+  const firstName = account.name.split(" ")[0];
+
+  const trial = account.trial;
+  const expiryText =
+    trial.state === "active"
+      ? `${trial.daysLeft} day${trial.daysLeft === 1 ? "" : "s"} left`
+      : trial.state === "ends-today"
+        ? "ends today"
+        : trial.state === "expired"
+          ? "expired"
+          : null;
 
   return (
     <>
@@ -42,16 +58,36 @@ export default async function DashboardPage() {
         <div className="container">
           <div className="app-hero-row">
             <div>
+              <p className="app-hero-eyebrow">Welcome back, {firstName}</p>
               <h2 className="app-hero-title">Audit a site</h2>
               <p className="muted">
                 Crawl for technical issues, then connect Search Console to rank
                 the fixes by traffic recovered per hour.
               </p>
             </div>
-            <span className="plan-chip">
-              {plan.name} · {plan.limits.sites} site
-            </span>
+            <div className="app-hero-plan">
+              <span className="plan-chip">
+                {plan.name}
+                {expiryText ? ` · ${expiryText}` : ` · ${plan.limits.sites ?? "unlimited"} sites`}
+              </span>
+              {account.planId !== "agency" ? (
+                <Link href="/pricing" className="upgrade-link">
+                  {trial.state === "expired" ? "Choose a plan" : "Upgrade"}
+                </Link>
+              ) : null}
+            </div>
           </div>
+          {trial.state === "expired" ? (
+            <p className="alert is-warn">
+              Your trial ended on{" "}
+              {trial.expiry?.toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+              . <Link href="/pricing">Choose a plan</Link> to keep going.
+            </p>
+          ) : null}
         </div>
       </section>
 

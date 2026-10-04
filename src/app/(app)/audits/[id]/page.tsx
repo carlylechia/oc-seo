@@ -8,9 +8,34 @@ import {
   SeveritySummary,
   type ReportIssue,
 } from "@/app/(app)/report-parts";
+import { IssueGroups, type RuleGroup } from "@/app/(app)/issue-groups";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Audit results.
+ *
+ * ## The inline styles this page used to carry
+ *
+ * Six `style={{}}` props — a bottom margin here, a `cursor: pointer` there —
+ * were the tell that this page had been dressed by hand rather than built from
+ * the system. They are gone, replaced with classes, for two reasons that are
+ * really one reason: inline styles cannot respond to a breakpoint, and they
+ * cannot be changed from the place where the rest of the design lives.
+ *
+ * The `cursor: pointer` on a `<summary>` is the sharpest example. It existed to
+ * signal "this is clickable", and it was *also* on every other disclosure on the
+ * site — except the ones someone forgot. The default UA cursor for `<summary>`
+ * is already `pointer` in every current browser, so the prop was simultaneously
+ * redundant and inconsistently applied.
+ *
+ * ## Grouping, then filtering
+ *
+ * Findings are grouped by rule first — forty identical failures across forty
+ * pages is one thing to do, not forty — and the group carries every distinct
+ * URL it hit, so opening it shows the actual pages rather than one example and
+ * a promise that the rest are similar.
+ */
 export default async function AuditResultsPage({
   params,
 }: {
@@ -54,13 +79,6 @@ export default async function AuditResultsPage({
 
   // Group by rule code so a repeated issue reads as one actionable item
   // rather than forty identical lines.
-  interface RuleGroup {
-    ruleCode: string;
-    count: number;
-    /** The most severe instance, used as the representative example. */
-    example: ReportIssue;
-  }
-
   const byRule = new Map<string, ReportIssue[]>();
   for (const issue of issues) {
     const list = byRule.get(issue.ruleCode) ?? [];
@@ -75,24 +93,33 @@ export default async function AuditResultsPage({
         ? current
         : worst,
     );
-    grouped.push({ ruleCode, count: list.length, example });
+
+    // Every distinct URL, de-duplicated and in a stable order. A rule that
+    // failed on one page twice is still one page.
+    const pages = [...new Set(list.map((issue) => issue.pageUrl).filter((u): u is string => !!u))];
+
+    grouped.push({
+      ruleCode,
+      count: list.length,
+      severity: example.severity,
+      message: example.message,
+      detail: example.detail,
+      pages,
+    });
   }
 
   grouped.sort(
     (a, b) =>
-      SEVERITY_ORDER.indexOf(a.example.severity) - SEVERITY_ORDER.indexOf(b.example.severity) ||
+      SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||
       b.count - a.count,
   );
 
   return (
     <>
-      <div style={{ marginBottom: 18 }}>
-        <h2 style={{ margin: "0 0 4px" }}>
-          Audit of {new URL(run.site.origin).hostname}
-        </h2>
-        <p className="progress-note" style={{ margin: 0 }}>
-          {run.summary}
-        </p>
+      <div className="page-head">
+        <p className="section-label">Technical audit</p>
+        <h2>Audit of {new URL(run.site.origin).hostname}</h2>
+        <p className="progress-note">{run.summary}</p>
       </div>
 
       <ScoreCard
@@ -102,47 +129,23 @@ export default async function AuditResultsPage({
         origin={run.site.origin}
       />
 
-      <div style={{ marginBottom: 20 }}>
+      <div className="page-head-scope">
         <SeveritySummary issues={issues} />
       </div>
 
-      <div className="card">
-        <h3>What to fix, in order</h3>
+      <IssueGroups groups={grouped} totalIssues={issues.length} />
 
-        {grouped.length === 0 ? (
-          <p className="empty">No issues found.</p>
-        ) : (
-          grouped.map((group) => (
-            <div className="issue" key={group.ruleCode}>
-              <span className={`sev-dot sev-${group.example.severity}`} aria-hidden="true" />
-
-              <div className="issue-body">
-                <div className="issue-message">
-                  {group.example.message}
-                  {group.count > 1 ? (
-                    <span style={{ color: "var(--muted)" }}> ({group.count} pages)</span>
-                  ) : null}
-                </div>
-
-                {group.example.pageUrl ? (
-                  <div className="issue-meta">{group.example.pageUrl}</div>
-                ) : null}
-
-                <div className="rule-tag">{group.ruleCode}</div>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      <details>
-        <summary style={{ cursor: "pointer", padding: "10px 0", color: "var(--muted)" }}>
-          Show all {issues.length} individual findings
-        </summary>
-        <div style={{ marginTop: 12 }}>
-          <IssueList issues={issues} />
-        </div>
-      </details>
+      {issues.length > 0 ? (
+        <details className="all-findings">
+          <summary className="all-findings-summary">
+            Show all {issues.length} individual finding
+            {issues.length === 1 ? "" : "s"}
+          </summary>
+          <div className="all-findings-body">
+            <IssueList issues={issues} />
+          </div>
+        </details>
+      ) : null}
 
       <p className="progress-note">
         Score band: <span className={`tone-${band.tone}`}>{band.label}</span>. This

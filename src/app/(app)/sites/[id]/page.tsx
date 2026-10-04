@@ -5,9 +5,11 @@ import {
   loadCombinedFindings,
   type CombinedFinding,
 } from "@/lib/site/overview";
+import type { Opportunity } from "@/lib/intel/opportunities";
 import { loadSiteTrend, loadPageTrends, loadSyncHealth } from "@/lib/site/trend";
 import { loadLatestReport, loadConsentState } from "@/lib/intel/strategy-service";
-import { listAccounts } from "@/lib/gsc/service";
+import { listAccountsForOwner } from "@/lib/gsc/service";
+import { getSession, isOperator } from "@/lib/auth/session";
 import { parseStoredReport, type StoredReport } from "./report-schema";
 import { scoreBand } from "@/lib/audit/scoring";
 import { GscPanel } from "./gsc-panel";
@@ -23,8 +25,11 @@ import { StrategyReport } from "./strategy-report";
 import { KeywordPanel } from "./keyword-panel";
 import { CompetitorPanel } from "./competitor-panel";
 import { BriefPanel } from "./brief-panel";
+import { PanelNav } from "./panel-nav";
 import { loadContentBriefs } from "@/lib/intel/brief-service";
 import { loadKeywordInsights } from "@/lib/intel/keyword-service";
+import { Icon } from "@/components/icon";
+import { isHttpHref } from "@/lib/security/urls";
 
 export const dynamic = "force-dynamic";
 
@@ -47,18 +52,93 @@ const OPPORTUNITY_LABELS: Record<string, { label: string; blurb: string }> = {
   },
 };
 
-function EffortBadge({ effort }: { effort: string }) {
-  const tone =
-    effort === "QUICK_WIN" ? "badge-good" : effort === "MODERATE" ? "badge-warn" : "badge-muted";
-  return <span className={`badge ${tone}`}>{effort.replace("_", " ").toLowerCase()}</span>;
+/**
+ * The priority block: the two numbers the product is built on, drawn.
+ *
+ * ## Why there is no effort bar
+ *
+ * Effort is not measured anywhere in this application. `Opportunity` carries
+ * impressions, clicks, an estimated uplift, a score and a basis — there is no
+ * hours field, no cost field, and no formula that derives one. The score is
+ * built from impression weight, CTR severity and position proximity; it has no
+ * effort term in it at all.
+ *
+ * So an "hours" bar here would be a number we made up, attached to a client's
+ * site, in a report they are meant to act on. The value bar is drawn instead,
+ * and the note says plainly that hours are not measured. The work itself is
+ * described in the fix below, which is where the real signal is.
+ *
+ * ## Why value is normalised, and says so
+ *
+ * "100% of what?" is the question a bare bar invites. The denominator here is
+ * the highest-value item in *this list*, which is stated in the caption rather
+ * than left for the reader to guess. There is no absolute maximum for
+ * estimated monthly clicks — it depends entirely on the site — so anything
+ * else would be a lie dressed as a scale.
+ *
+ * The exact figure sits beside the bar as text because two bars at this width
+ * that differ by 3% are indistinguishable, and the digits are not.
+ */
+function PriorityBlock({
+  opportunity,
+  maxValue,
+}: {
+  opportunity: Opportunity;
+  /** Highest `estimatedMonthlyClicks` in the list, for normalisation. */
+  maxValue: number;
+}) {
+  const value = opportunity.estimatedMonthlyClicks;
+  // Never below a visible sliver: a non-zero estimate that rounds to a 0px bar
+  // reads as "worthless", which is a different claim from "smaller than the
+  // biggest item here".
+  const width =
+    maxValue > 0 ? Math.max(value > 0 ? 4 : 0, Math.round((value / maxValue) * 100)) : 0;
+  const scoreWidth = Math.max(0, Math.min(100, Math.round(opportunity.score)));
+
+  return (
+    <div className="priority">
+      <div className="priority-row priority-value">
+        <span className="priority-label">Value</span>
+        <span
+          className="priority-track"
+          role="img"
+          aria-label={`${value.toLocaleString()} estimated extra clicks per month`}
+        >
+          <span className="priority-fill" style={{ width: `${width}%` }} />
+        </span>
+        <span className="priority-number">+{value.toLocaleString()}/mo</span>
+      </div>
+
+      <div className="priority-row priority-effort">
+        <span className="priority-label">Priority</span>
+        <span
+          className="priority-track"
+          role="img"
+          aria-label={`Priority score ${scoreWidth} out of 100`}
+        >
+          <span className="priority-fill" style={{ width: `${scoreWidth}%` }} />
+        </span>
+        <span className="priority-number">{scoreWidth}/100</span>
+      </div>
+
+      <p className="priority-note">
+        Value is estimated extra clicks per month against the highest-value item in
+        this list; priority is the score this list is sorted by. Hours to fix are not
+        measured, so the work is described below rather than scored.
+      </p>
+    </div>
+  );
 }
 
 function FindingCard({
   finding,
   trend,
+  maxValue,
 }: {
   finding: CombinedFinding;
   trend: TrendData | null;
+  /** Highest `estimatedMonthlyClicks` in the list, so value can be drawn. */
+  maxValue: number;
 }) {
   const { opportunity, technicalIssues, compounded } = finding;
   const meta = OPPORTUNITY_LABELS[opportunity.type] ?? {
@@ -137,6 +217,8 @@ function FindingCard({
         </div>
       ) : null}
 
+      <PriorityBlock opportunity={opportunity} maxValue={maxValue} />
+
       <div className="action">
         <span className="action-label">Do this</span>
         <p>{opportunity.action}</p>
@@ -144,11 +226,26 @@ function FindingCard({
 
       <footer className="finding-foot">
         <div className="pages">
-          {opportunity.pages.map((page) => (
-            <Link key={page} href={page} target="_blank" className="page-link">
-              {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-            </Link>
-          ))}
+          {opportunity.pages.map((page) =>
+            isHttpHref(page) ? (
+              <Link
+                key={page}
+                href={page}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="page-link"
+              >
+                {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+              </Link>
+            ) : (
+              // A non-web scheme in crawled data renders as text, never as a
+              // link. `z.string().url()` accepts `javascript:` — it parses —
+              // so the scheme check lives here, at render time.
+              <span key={page} className="page-link">
+                {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+              </span>
+            ),
+          )}
         </div>
       </footer>
 
@@ -166,14 +263,31 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
   const overview = await loadSiteOverview(id);
   if (!overview) notFound();
 
-  // Every Google account we hold, so the panel can offer attaching a property
-  // that is already authorised instead of running a fresh consent flow.
-  const accounts = await listAccounts();
+  // Every Google account this caller may use, so the panel can offer attaching
+  // a property that is already authorised instead of running a fresh consent
+  // flow. Scoped to accounts reaching this account's own sites — the unscoped
+  // list would show every tenant's account emails on every site page.
+  const session = await getSession();
+  const accounts = session
+    ? await listAccountsForOwner(session.user.id, {
+        operator: await isOperator(),
+      })
+    : [];
 
   const findings = await loadCombinedFindings(id);
   const band = scoreBand(overview.latestCrawl?.score ?? 0);
 
   const hasData = findings.length > 0;
+
+  /**
+   * Denominator for the value bars. The biggest estimate *in this list*, not
+   * some site-independent ceiling — there isn't one, and pretending otherwise
+   * would make every item on a small site look worthless.
+   */
+  const maxEstimatedClicks = findings.reduce(
+    (max, finding) => Math.max(max, finding.opportunity.estimatedMonthlyClicks),
+    0,
+  );
 
   // Trend, staleness and the stored report are independent of the findings, so
   // load them together rather than in sequence. Keywords reads the same crawl
@@ -197,7 +311,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
 
   return (
     <>
-      <div className="workspace-head">
+      <div className="workspace-head" id="overview">
         <div>
           <h2>{new URL(overview.site.origin).hostname}</h2>
           <p className="muted small">
@@ -210,6 +324,22 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
             ) : null}
           </p>
         </div>
+
+        {/* Every entry points at a section that is unconditionally rendered
+            below, plus the strategy plan only when one exists. A nav item whose
+            target is not on the page is a link that does nothing, which is the
+            exact failure this rail was designed to avoid. */}
+        <PanelNav
+          items={[
+            { id: "overview", label: "Overview" },
+            { id: "search-console", label: "Search Console" },
+            { id: "priorities", label: "Priorities" },
+            { id: "keywords", label: "Keywords" },
+            { id: "competitors", label: "Competitors" },
+            { id: "briefs", label: "Content briefs" },
+            ...(storedReport ? [{ id: "strategy", label: "Strategy plan" }] : []),
+          ]}
+        />
       </div>
 
       {overview.gsc.connected ? (
@@ -280,15 +410,19 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
         accountEmail={overview.gsc.accountEmail}
       />
 
-      <section className="findings">
+      <section className="findings panel-section" id="priorities">
         <h3 className="section-title">What to do next</h3>
 
         {!hasData ? (
-          <div className="card">
-            <p className="muted">
-              No opportunities yet. Connect Search Console below to pull real
-              performance data — impressions, positions and clicks. That is what
-              turns this from a checklist into a prioritised plan.
+          <div className="empty-state">
+            <span className="empty-state-icon" aria-hidden="true">
+              <Icon name="search-console" size={22} />
+            </span>
+            <p className="empty-state-title">No opportunities yet</p>
+            <p>
+              Connect Search Console below to pull real performance data —
+              impressions, positions and clicks. That is what turns this from a
+              checklist into a prioritised plan.
             </p>
           </div>
         ) : (
@@ -306,6 +440,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
                   key={`${finding.opportunity.type}-${page ?? "x"}-${finding.opportunity.score}`}
                   finding={finding}
                   trend={trend}
+                  maxValue={maxEstimatedClicks}
                 />
               );
             })}

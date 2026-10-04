@@ -1,5 +1,14 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { runFreeScan } from "@/lib/leads/free-scan";
+import {
+  checkRateLimit,
+  clientIp,
+  emailScope,
+  rateLimited,
+} from "@/lib/security/rate-limit";
+import { securityEvent } from "@/lib/security/events";
+import { toSafeErrorMessage } from "@/lib/security/errors";
 
 /**
  * Free scan submission.
@@ -16,9 +25,8 @@ import { runFreeScan } from "@/lib/leads/free-scan";
  * - the page count is capped low and fixed server-side, ignoring any client value
  * - the address is stored even when sending fails, so an email is never collected
  *   for nothing
- *
- * Rate limiting is not implemented here. It needs a shared store, and this is the
- * one route where an in-memory limit would be useless — see the README.
+ * - both the caller and the address are rate-limited, so one actor cannot turn
+ *   the funnel into a crawl service or an email cannon
  */
 
 export const dynamic = "force-dynamic";
@@ -30,6 +38,38 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
+  }
+
+  // Cheap abuse gates before the expensive crawl. The email shape is checked
+  // first so the per-address bucket keys on something real; a malformed body
+  // never reaches either bucket.
+  const email =
+    typeof body === "object" && body !== null && "email" in body
+      ? String((body as { email: unknown }).email ?? "")
+      : "";
+  const ip = clientIp(request);
+
+  const [byIp, byEmail] = await Promise.all([
+    checkRateLimit({ name: "leads:ip", scope: ip, max: 10, windowMs: 3_600_000 }),
+    ...(email
+      ? [
+          checkRateLimit({
+            name: "leads:email",
+            scope: emailScope(email),
+            max: 5,
+            windowMs: 86_400_000,
+          }),
+        ]
+      : []),
+  ]);
+  const buckets = [
+    { name: "leads:ip" as const, check: byIp },
+    ...(byEmail ? [{ name: "leads:email" as const, check: byEmail }] : []),
+  ];
+  const denial = buckets.find((bucket) => !bucket.check.allowed);
+  if (denial) {
+    securityEvent("rate_limited", { route: "leads", bucket: denial.name }, "warn");
+    return rateLimited(denial.check.resetMs);
   }
 
   try {
@@ -52,7 +92,7 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Scan failed";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Scan failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: toSafeErrorMessage(error, "Scan failed") }, { status: 500 });
   }
 }

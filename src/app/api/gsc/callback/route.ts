@@ -14,6 +14,7 @@ import { OAuthError, fetchUserEmail } from "@/lib/gsc/oauth";
 import { safeEqual } from "@/lib/gsc/crypto";
 import { normalizeSiteUrl } from "@/lib/gsc/property-url";
 import { listSites, matchPropertyForOrigin } from "@/lib/gsc/search-console";
+import { loadOwnedSite } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -95,10 +96,10 @@ export async function GET(request: Request) {
     return fail("Security check failed: the request did not come from this app.", 403);
   }
 
-  const site = await prisma.site.findUnique({
-    where: { id: stored.siteId },
-    select: { id: true, origin: true },
-  });
+  const site = await loadOwnedSite<{ id: string; origin: string }>(
+    stored.siteId,
+    { id: true, origin: true },
+  );
   if (!site) return fail("This site no longer exists.");
 
   try {
@@ -198,6 +199,15 @@ export async function POST(request: Request) {
   const parsed = z.object({ siteId: z.string().min(1) }).safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "siteId is required" }, { status: 400 });
+  }
+
+  // Authenticated and owner-scoped. This used to answer anyone who asked,
+  // leaking the connected account's email, the property URL and the row
+  // count for any site id on the platform.
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
+  if (!(await loadOwnedSite<{ id: string }>(parsed.data.siteId, { id: true }))) {
+    return NextResponse.json({ error: "Unknown site" }, { status: 404 });
   }
 
   const connection = await prisma.propertyAccess.findUnique({

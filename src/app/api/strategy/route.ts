@@ -9,8 +9,15 @@ import {
   StrategyError,
 } from "@/lib/intel/strategy-service";
 import { AI_CONSENT_DISCLOSURE } from "@/lib/intel/consent";
+import { toSafeErrorMessage } from "@/lib/security/errors";
 import { requireApiUser } from "@/lib/auth/api-guard";
-import { loadOwnedSite } from "@/lib/auth/session";
+import { loadOwnedSite, getAccountSummary } from "@/lib/auth/session";
+import { checkRateLimit, rateLimited } from "@/lib/security/rate-limit";
+import { securityEvent } from "@/lib/security/events";
+import {
+  checkMonthlyAiQuota,
+  trialExpiredResponse,
+} from "@/lib/security/plan-gate";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -55,7 +62,6 @@ export async function GET(request: Request) {
     history,
     consent,
     disclosure: AI_CONSENT_DISCLOSURE,
-    apiKeyConfigured: Boolean(process.env.OPENAI_API_KEY),
   });
 }
 
@@ -63,6 +69,20 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await requireApiUser();
   if (user instanceof NextResponse) return user;
+
+  // An AI report costs real tokens on every call, and nothing about the
+  // button prevents a double-click from becoming two reports. Per-user
+  // throttle here; per-month plan quota inside `createStrategyReport`.
+  const aiLimit = await checkRateLimit({
+    name: "strategy:user",
+    scope: user.userId,
+    max: 10,
+    windowMs: 3_600_000,
+  });
+  if (!aiLimit.allowed) {
+    securityEvent("rate_limited", { route: "strategy", bucket: "strategy:user" }, "warn");
+    return rateLimited(aiLimit.resetMs);
+  }
 
   const body: unknown = await request.json().catch(() => null);
   const parsed = BodySchema.safeParse(body);
@@ -73,6 +93,22 @@ export async function POST(request: Request) {
 
   if (!(await loadOwnedSite<{ id: string }>(parsed.data.siteId, { id: true }))) {
     return NextResponse.json({ error: "Unknown site" }, { status: 404 });
+  }
+
+  // Plan quota, checked before a single token is spent: the monthly AI
+  // allowance is per account across all sites, counted from stored reports.
+  const account = await getAccountSummary();
+  if (!account) {
+    return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  }
+  if (account.trial.state === "expired") {
+    securityEvent("plan_denied", { route: "strategy", reason: "trial-expired" });
+    return trialExpiredResponse(account.trial.expiry);
+  }
+  const quota = await checkMonthlyAiQuota(account);
+  if (quota) {
+    securityEvent("plan_denied", { route: "strategy", reason: "ai-quota" });
+    return quota;
   }
 
   try {
@@ -100,8 +136,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const message = error instanceof Error ? error.message : "Generation failed";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("Strategy generation failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json(
+      { error: toSafeErrorMessage(error, "Generation failed") },
+      { status: 502 },
+    );
   }
 }
 

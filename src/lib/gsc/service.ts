@@ -491,30 +491,6 @@ export async function unlinkSite(siteId: string): Promise<void> {
   ]);
 }
 
-/**
- * Remove a Google account and every property it was reaching.
- *
- * Used when reconnecting: stale links left behind would silently keep pointing
- * at a credential that no longer exists.
- */
-export async function removeAccount(accountId: string): Promise<void> {
-  const links = await prisma.propertyAccess.findMany({
-    where: { accountId },
-    select: { siteId: true },
-  });
-
-  await prisma.$transaction([
-    prisma.propertyAccess.deleteMany({ where: { accountId } }),
-    prisma.queryPerformance.deleteMany({ where: { siteId: { in: links.map((l) => l.siteId) } } }),
-    prisma.pageSnapshot.deleteMany({ where: { siteId: { in: links.map((l) => l.siteId) } } }),
-  ]);
-
-  await prisma.site.updateMany({
-    where: { id: { in: links.map((l) => l.siteId) } },
-    data: { syncNote: "Search Console access was removed. Reconnect to resume." },
-  });
-}
-
 /** Every connected Google account with the properties it reaches. */
 export async function listAccounts() {
   const accounts = await prisma.googleAccount.findMany({
@@ -542,6 +518,89 @@ export async function listAccounts() {
       origin: property.site.origin,
     })),
   }));
+}
+
+export type ListedAccount = Awaited<ReturnType<typeof listAccounts>>[number];
+
+/**
+ * The accounts a caller may use: those reaching at least one site they own.
+ *
+ * `listAccounts` answers "every account on the platform" — right for nobody
+ * except the operator, and the properties route served it to any signed-in
+ * user. This is the same rows, scoped: the join walks
+ * account → property → owned site, so an account with no link to this
+ * caller's sites is simply absent, and absence reveals nothing about whether
+ * the account exists at all.
+ */
+export async function listAccountsForOwner(
+  ownerId: string,
+  opts: { operator: boolean },
+): Promise<ListedAccount[]> {
+  if (opts.operator) return listAccounts();
+
+  const accesses = await prisma.propertyAccess.findMany({
+    where: { site: { ownerId } },
+    select: {
+      siteId: true,
+      propertyUrl: true,
+      grantedAt: true,
+      site: { select: { origin: true } },
+      account: {
+        select: {
+          id: true,
+          email: true,
+          connectedAt: true,
+          lastUsedAt: true,
+          lastError: true,
+        },
+      },
+    },
+    orderBy: { grantedAt: "asc" },
+  });
+
+  const byId = new Map<string, ListedAccount>();
+  for (const access of accesses) {
+    let entry = byId.get(access.account.id);
+    if (!entry) {
+      entry = {
+        id: access.account.id,
+        email: access.account.email,
+        connectedAt: access.account.connectedAt,
+        lastUsedAt: access.account.lastUsedAt,
+        lastError: access.account.lastError,
+        properties: [],
+      };
+      byId.set(access.account.id, entry);
+    }
+    entry.properties.push({
+      siteId: access.siteId,
+      propertyUrl: access.propertyUrl,
+      origin: access.site.origin,
+    });
+  }
+  return [...byId.values()];
+}
+
+/**
+ * Whether a Google account may be used by a caller: it reaches at least one
+ * site they own. Operators may use any account, matching the dashboard.
+ *
+ * This is the check the link and property-listing endpoints were missing:
+ * both accepted a bare `accountId`, so any signed-in user could spend any
+ * account's token and enumerate any account's portfolio. False (and the
+ * caller's 404) covers "no such account" and "not yours" identically.
+ */
+export async function accountVisibleToUser(
+  accountId: string,
+  ownerId: string,
+  opts: { operator: boolean },
+): Promise<boolean> {
+  if (opts.operator) return true;
+  const link = await prisma.propertyAccess.findFirst({
+    where: { accountId, site: { ownerId } },
+    select: { siteId: true },
+  });
+  return link !== null;
 }
 
 /** The account reaching a given site, if any. */

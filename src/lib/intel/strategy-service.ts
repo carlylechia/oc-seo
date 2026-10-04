@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/db";
-import { generateStrategy, MissingApiKeyError } from "@/lib/intel/strategy";
+import {
+  generateStrategy,
+  STRATEGY_MODEL,
+  MissingApiKeyError,
+} from "@/lib/intel/strategy";
 import { findOpportunities, type Opportunity } from "@/lib/intel/opportunities";
 import { loadQueryRows } from "@/lib/site/overview";
 import type { StrategicReport } from "@/lib/intel/report";
@@ -187,7 +191,7 @@ export async function createStrategyReport(input: {
       declined: report.declined as unknown as Prisma.InputJsonValue,
       dataGaps: report.dataGaps as unknown as Prisma.InputJsonValue,
       opportunityCount: opportunities.length,
-      model: process.env.OPENAI_STRATEGY_MODEL ?? "gpt-4o",
+      model: STRATEGY_MODEL,
     },
     select: { id: true },
   });

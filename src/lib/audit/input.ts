@@ -37,6 +37,30 @@ export const AuditRequestSchema = z
       return;
     }
 
+    // Credentials would be sent to the target as an Authorization header.
+    // `hostname`-only checks silently drop them while the fetch still
+    // authenticates, so the URL dies here instead.
+    if (parsed.username !== "" || parsed.password !== "") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["url"],
+        message: "URLs with embedded credentials cannot be audited",
+      });
+      return;
+    }
+
+    // WHATWG strips default ports, so anything left is explicit. Only the
+    // web ports are reachable: the crawler normalises ports away before
+    // fetching, and anything else is a probe (`:8080`, `:22`, `:3306`).
+    if (parsed.port !== "" && parsed.port !== "80" && parsed.port !== "443") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["url"],
+        message: "Only the standard web ports can be audited",
+      });
+      return;
+    }
+
     if (isBlockedHostname(parsed.hostname)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

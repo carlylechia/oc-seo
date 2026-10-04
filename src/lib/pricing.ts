@@ -8,10 +8,11 @@
  *
  * ## Why nothing is charged for yet
  *
- * There is no authentication and no payment processor. A plan is therefore
- * something the *operator* applies, not something a visitor can buy. Everything
- * below is real and enforced where it can be; see `enforce*` below and the
- * README for what remains before this takes money.
+ * There is no payment processor. A plan is therefore something the *operator*
+ * applies (see `scripts/set-plan.ts`), not something a visitor can buy — but
+ * plans are fully enforced server-side: site counts, crawl sizes, sync
+ * frequency, AI quotas and trial expiry are all checked at the API boundary
+ * (`src/lib/security/plan-gate.ts`), and the trial runs in full.
  *
  * The alternative — building a checkout that silently does nothing — would be
  * worse than having none. A card form that never charges is a way to lose a
@@ -161,6 +162,59 @@ export function getPlan(id: PlanId): Plan {
 
 /** The plan an operator assigns to a new account. */
 export const DEFAULT_PLAN: PlanId = "trial";
+
+/**
+ * Where a trial stands, derived from the database row — never asserted.
+ *
+ * Paid plans report `not-trial` with no expiry because no renewal date is
+ * stored: checkout does not exist yet, so any renewal wording would be
+ * invented. When billing lands, this is where its date plugs in.
+ *
+ * The expiry falls back to `createdAt + TRIAL_DAYS` when `trialEndsAt` is
+ * null, because accounts created before that column was backfilled have no
+ * stored date — and "your trial started when your account did" is the only
+ * honest reading of those rows.
+ */
+export type TrialState = "active" | "ends-today" | "expired" | "not-trial";
+
+export interface TrialStatus {
+  state: TrialState;
+  /** Full days remaining. Null off-trial. */
+  daysLeft: number | null;
+  /** The date the trial ends, or null off-trial. */
+  expiry: Date | null;
+}
+
+export function trialStatus(opts: {
+  planId: PlanId;
+  trialEndsAt: Date | null;
+  createdAt: Date;
+  now?: Date;
+}): TrialStatus {
+  if (opts.planId !== "trial") {
+    return { state: "not-trial", daysLeft: null, expiry: null };
+  }
+
+  const expiry =
+    opts.trialEndsAt ??
+    new Date(opts.createdAt.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+  const now = opts.now ?? new Date();
+  // Full days remaining: an hour left reads as "ends today", not "1 day
+  // left". `Math.ceil` would say the opposite, and the dashboard would wish
+  // someone a day they do not have.
+  const daysLeft = Math.floor(
+    (expiry.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+  );
+
+  if (daysLeft <= 0) {
+    return {
+      state: daysLeft === 0 ? "ends-today" : "expired",
+      daysLeft,
+      expiry,
+    };
+  }
+  return { state: "active", daysLeft, expiry };
+}
 
 /**
  * Whether an AI report is allowed, and why not when it isn't.

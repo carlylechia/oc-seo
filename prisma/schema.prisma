@@ -641,3 +641,30 @@ model KeywordMetric {
   @@unique([siteId, phrase])
   @@index([siteId, fetchedAt])
 }
+
+/// Fixed-window rate-limit counters.
+///
+/// One row per (bucket, window): the key embeds the window start, so a new
+/// window is a new row and expiry is implicit — no reset logic, just stale
+/// rows reaped opportunistically. Counts increment in a single
+/// INSERT ... ON CONFLICT DO UPDATE, which is atomic under concurrency, so
+/// two simultaneous requests cannot both slip under the cap.
+///
+/// Why the database and not memory: this app runs serverless, where each
+/// invocation may be a fresh process. An in-memory Map limits one process,
+/// which on Vercel means roughly nothing. Postgres is the shared store the
+/// project already has, and a counter row is the cheapest thing in it.
+///
+/// Rows carry no PII: keys are `name:scope:windowStart` where scope is a user
+/// id, an IP, or an email hash — never the address itself.
+model RateLimit {
+  /// `${name}:${scope}:${windowStartMs}`.
+  key String @id
+
+  count Int @default(1)
+
+  /// When this window ends. Indexed for the reaper, not read on the hot path.
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

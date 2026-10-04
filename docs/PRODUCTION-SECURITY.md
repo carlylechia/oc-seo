@@ -1,0 +1,124 @@
+# Production security: what to configure outside the code
+
+Application code stops at the process boundary. Everything below lives in
+Vercel (dashboard, Firewall) or GitHub (Actions secrets) and has to be set
+by a human with access. Each item says what, where, why, and how to verify.
+
+Status as of the hardening pass: application controls are implemented and
+tested (see the implementation report); the items below are the remaining
+platform layer.
+
+## 1. Vercel Firewall rules (WAF)
+
+Where: Vercel dashboard → project → Firewall → Custom Rules.
+Why: application rate limits stop expensive single-actor abuse; they do not
+absorb a flood. These rules shed volumetric and bot traffic before it reaches
+a serverless function.
+
+Recommended rules, in order:
+
+1. **Block obvious automation on the funnel.**
+   - If request path starts with `/api/leads` AND `User-Agent` matches
+     `curl|python-requests|Go-http|Wget|Scrapy|HeadlessChrome` (your judgment
+     on headless — agencies do run headless checks, so monitor first).
+   - Action: challenge (managed challenge, not block) so a false positive
+     costs a checkbox, not a lost customer.
+2. **Throttle the expensive endpoints per IP.**
+   - Paths: `/api/leads`, `/api/audits`, `/api/strategy`,
+     `/api/gsc/sync`, `/api/sites/*/competitors`, `/api/auth/*`.
+   - Start permissive (e.g. 60 requests/minute/IP), tighten on evidence.
+   - The app returns 429 with `Retry-After`; the Firewall should too.
+3. **Geo policy (optional).** If the customer base is UK/EU agencies, consider
+   challenging unexpected regions on `/api/*` only — never on marketing
+   pages, which must stay globally reachable.
+4. **Bot Management.** Enable Vercel Bot Management in monitor mode first;
+   the free scan is the canary — a spike of `/api/leads` POSTs from data
+   centers is scan spam, not users.
+
+How to verify: Firewall → Monitoring shows rule hits. Correlate with the
+application's `rate_limited` security events (stdout JSON) — edge blocks
+should dominate; app-level 429s should be rare.
+
+## 2. Preview deployment protection
+
+Where: Vercel dashboard → project → Settings → Deployment Protection.
+Why: preview builds contain the full app against the production database
+connection string shape. Keep Vercel Authentication (SSO) ON for previews
+so branch builds are not public.
+
+How to verify: open any `*.vercel.app` preview URL signed out; it must
+challenge, not render.
+
+## 3. Environment variables and secrets
+
+Where: Vercel dashboard → project → Settings → Environment Variables.
+Why: the app fails closed without secrets, but a missing one in production
+is an outage, and a leaked one is an incident.
+
+- `BETTER_AUTH_SECRET`, `GSC_TOKEN_SECRET`: production only, 32+ random
+  bytes each, never shared between environments, never in GitHub Actions.
+- `DATABASE_URL`: production value only in the Production environment, never
+  Preview.
+- `RESEND_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`: production values in Production only.
+- `NEXT_PUBLIC_SITE_URL`: the canonical domain. Only `NEXT_PUBLIC_*` var
+  in the project; audit any addition (client bundle = public).
+- GitHub Actions secrets needed: `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
+  `VERCEL_PROJECT_ID` (deploy), `DATABASE_URL` (migrate + backup only).
+
+Rotation plan: generate → set in Vercel → redeploy → revoke old. Rotating
+`BETTER_AUTH_SECRET` signs everyone out (sessions derive from it): announce
+it. Rotating `GSC_TOKEN_SECRET` invalidates every stored refresh token
+(decryption fails closed to "reconnect"): announce it louder.
+
+How to verify: `vercel env ls`; no secret values in build logs (the verify
+job builds with placeholders by design).
+
+## 4. Security headers
+
+Where: code (`src/middleware.ts`) + verify in production.
+Why: headers are the cheapest layer and the easiest to regress.
+
+Verify live (replace with the real domain):
+
+```bash
+curl -sI https://oc-seo.vercel.app/ | grep -iE "strict-transport|x-content-type|x-frame|referrer|permissions-policy|cross-origin|content-security"
+curl -sI -X POST https://oc-seo.vercel.app/api/leads | grep -i "cache-control"
+```
+
+Expected: HSTS `max-age=31536000; includeSubDomains`, `nosniff`,
+`strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, restrictive
+`Permissions-Policy`, COOP `same-origin-allow-popups`,
+`Content-Security-Policy-Report-Only` (report-only today — promote to
+enforced `Content-Security-Policy` only after a clean reporting period with
+zero console violations), and `Cache-Control: private, no-store` on APIs.
+
+## 5. Cron
+
+There is no HTTP cron surface: the nightly sync is GitHub Actions
+(`.github/workflows/sync.yml`) running a server script with `DATABASE_URL`.
+No `CRON_SECRET` is needed because there is no URL to call. If an HTTP cron
+is ever added, it must require a strong bearer secret validated
+constant-time — obscurity is not authentication.
+
+## 6. Database and backups
+
+- The deploy workflow backs up (`pg_dump`) before every migration and
+  verifies schema match after. Do not run `prisma migrate` by hand against
+  production; let the pipeline do it in order (deploy first, migrate second).
+- `RateLimit` rows are abuse counters with hashed email scopes — no PII.
+  They reap opportunistically; no maintenance needed.
+
+## 7. What the app already enforces (so dashboard settings stay aligned)
+
+- Auth endpoints: Better Auth rate limits on a shared Postgres backend
+  (10 sign-ins/15min, 10 signups/hour, 5 resets/hour per IP).
+- Expensive routes: per-user/per-IP fixed windows in code (scan, audit,
+  strategy, sync, competitors, claim).
+- OAuth: read-only Search Console scopes, single-use state, encrypted
+  refresh tokens (AES-256-GCM), local-only disconnect.
+- Crawler: pinned-IP egress, 5-hop validated redirects, 8–10MB body caps,
+  same-site + robots enforcement, serial polite fetching.
+- Plans: server-side quotas on sites, crawl pages, syncs/day, AI/month,
+  plus trial expiry — the pricing page promises refusals, the code delivers
+  them with `upgrade: true` for the upsell.

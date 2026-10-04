@@ -1,4 +1,5 @@
 import type { StoredReport } from "./report-schema";
+import { isHttpHref } from "@/lib/security/urls";
 
 /**
  * Renders a stored AI strategy report.
@@ -9,7 +10,7 @@ import type { StoredReport } from "./report-schema";
  */
 export function StrategyReport({ report }: { report: StoredReport }) {
   return (
-    <section className="strategy-report">
+    <section className="strategy-report panel-section" id="strategy">
       <div className="card">
         <div className="gsc-head">
           <h3>Strategy plan</h3>
@@ -63,17 +64,19 @@ export function StrategyReport({ report }: { report: StoredReport }) {
 
                 {brief.urls.length > 0 ? (
                   <div className="pages">
-                    {brief.urls.map((url) => (
-                      <a
-                        key={url}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="page-link"
-                      >
-                        {url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                      </a>
-                    ))}
+                    {brief.urls
+                      .filter((url) => isHttpHref(url))
+                      .map((url) => (
+                        <a
+                          key={url}
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="page-link"
+                        >
+                          {url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                        </a>
+                      ))}
                   </div>
                 ) : null}
 

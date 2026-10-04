@@ -4,6 +4,7 @@ import { loadConsentState, setConsent, StrategyError } from "@/lib/intel/strateg
 import { AI_CONSENT_DISCLOSURE } from "@/lib/intel/consent";
 import { requireApiUser } from "@/lib/auth/api-guard";
 import { loadOwnedSite } from "@/lib/auth/session";
+import { toSafeErrorMessage } from "@/lib/security/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -78,8 +79,9 @@ export async function POST(request: Request) {
     if (error instanceof StrategyError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
+    console.error("Consent update failed:", error instanceof Error ? error.message : error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Could not update consent" },
+      { error: toSafeErrorMessage(error, "Could not update consent") },
       { status: 500 },
     );
   }
