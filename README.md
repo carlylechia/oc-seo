@@ -653,11 +653,30 @@ and expensive to serve.
 if the caller can say *which* limit was hit. The UI already has a pattern for
 explaining a refusal, so it gets a sentence rather than a boolean.
 
+## The plan column is an enum, and that is the point
+
+`User.plan` used to be a `String`, which meant a typo could store a plan nobody
+priced and the only symptom was an account quietly resolving to the trial. It is
+now a Prisma `Plan` enum with exactly the three values the product offers:
+
+```prisma
+enum Plan { trial  personal  agency }
+```
+
+The database now rejects any other value. A test pins the enum against
+`PLANS` in both directions (`pricing.test.ts`), so adding a tier to the pricing
+model without a migration is a failing test rather than a runtime rejection
+from the driver.
+
 ## Changing a customer's plan
 
-There is still no checkout, so the `plan` column on `User` *is* billing. The
-dashboard, sidebar chip and profile page all read it on every load, which means
-editing it is effective immediately — nothing needs deploying.
+There is still no checkout, so the `plan` column on `User` *is* billing. Two
+paths reach it, and both apply the same rules:
+
+**In the app** — `/admin/users` has a plan menu per row (see Part 10).
+
+**From a terminal**, which is the right tool for the two cases the app cannot
+cover: a customer who cannot sign in, and a mistake you need to undo:
 
 ```bash
 npm run plans:set -- user@example.com personal
@@ -665,22 +684,21 @@ npm run plans:set -- user@example.com trial --trial-days 14
 npm run plans:set -- user@example.com agency --trial-ends 2026-11-01
 ```
 
-The script refuses unknown plan ids rather than resolving them to the trial,
-stamps `trialEndsAt` whenever a trial is (re)issued, and clears it on paid
-plans so a paid row can never also carry a trial date. New signups get
-`trialEndsAt` stamped automatically by a Better Auth hook; accounts created
-before that display the trial from account creation plus `TRIAL_DAYS`.
+Both refuse unknown plan ids rather than resolving them to the trial, stamp
+`trialEndsAt` whenever a trial is (re)issued, and clear it on paid plans so a
+paid row can never also carry a trial date. New signups get `trialEndsAt` stamped
+automatically by a Better Auth hook; accounts created before that display the
+trial from account creation plus `TRIAL_DAYS`.
 
 For one-off edits, Prisma Studio (`npm run db:studio`) or SQL works just as
 well — the script is a guard-railed version of the same two columns, not a
-separate system. Trial expiry is currently display-only: nothing blocks an
-expired trial yet, so treat the dashboard's "expired" state as the prompt to
-run this script, not as enforcement.
+separate system. Trial expiry is enforced by `src/lib/security/plan-gate.ts`, so
+an expired trial's limits really do stop applying.
 
 ## What is not built yet
 
-**There is no authentication and no payment processor.** A plan is currently
-something the *operator* applies, not something a visitor can buy.
+**There is no payment processor.** A plan is something a person applies after a
+customer asks, not something a visitor can buy.
 
 This is a deliberate line rather than an oversight. A card form that silently
 does nothing is worse than no card form: it takes a customer's money-shaped
@@ -688,23 +706,20 @@ detail and produces a support ticket about it. The trial runs in full and the
 limits are real, but there is no checkout to complete and no card details
 collected. The pricing page says so on it rather than hiding it in a footnote.
 
-To take money, in order:
+Accounts, sessions and per-tenant site scoping all landed in Parts 7–9, and
+limit enforcement landed with them. What remains is:
 
-1. **Auth.** No `User` model exists and `Site` has no owner column. Sessions,
-   password reset, and per-user site scoping are the real work here — the
-   dashboard currently shows every site in the database to anyone who loads it.
-   That is correct for a single-operator tool and wrong the moment there are two
-   customers.
-2. **An `ownerId` on `Site`**, so a query can be scoped to a session. Every
-   `loadAllSites` call site needs it.
-3. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
+1. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
    and the customer portal for cancellation. `pricing.ts` already carries the
-   plan ids this needs.
-4. **Limit enforcement at the call sites** — `createStrategyReport` for reports,
-   the audit endpoint for crawl pages, `loadAllSites` for the site count.
+   plan ids this needs, and `UpgradeRequest` is the queue a webhook would
+   resolve instead of an email.
+2. **A paid-plan invoice trail.** Approving a request today records who approved
+   it, when, and what it moved — enough to answer "why is this account on
+   Agency", but not enough to be the system of record for money.
 
-Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
-fix the data leak; the scoping is the load-bearing part.
+The admin console (Part 10) is what a real checkout would sit behind: it is
+already the place plans are decided, and it already refuses to offer a tier that
+is not in the pricing model.
 
 ---
 
@@ -1721,3 +1736,164 @@ path for an expired link rather than a dead form.
   (Part 8).
 - **Verification tokens are not swept.** `Verification` rows accumulate; Better
   Auth expires them on use, but there is no cleanup job.
+
+---
+
+# Part 10 — the admin console
+
+Until this landed, answering "which plan is this customer on" meant opening
+Prisma Studio or remembering `npm run plans:set`. Every operational question had
+a database query behind it, and the only way to grant someone access to the
+product's internals was to edit a boolean column by hand.
+
+`/admin` is now that surface: four live counts and three places to act.
+
+| Page | What it is for |
+| --- | --- |
+| `/admin` | Counts — accounts, requests waiting, trials ending this week, sites |
+| `/admin/users` | Every account, with a plan menu per row |
+| `/admin/requests` | Upgrade requests with approve / reject |
+| `/admin/sites` | Every site, its owner, its latest crawl |
+| `/admin/admins` | Who holds the admin role. **Superadmin only** |
+
+## Two roles, and why there are exactly two
+
+**Admin** (`User.isAdmin`) can move plans, close upgrade requests and read every
+site. It is granted in Prisma or from `/admin/admins`. There is no signup
+checkbox, no self-service promotion, and no public endpoint that can set it.
+
+Admin is *not* the same power as the pre-existing `isOperator` flag, and the two
+are deliberately separate. `isOperator` widens the tenancy scope on site
+deletion, competitor lookups and Search Console property listing — it is the
+broadest privilege in the product. Admin cannot delete anyone's site. Keep them
+that way unless you have a specific reason not to.
+
+**Superadmin** is one account named by the `SUPERADMIN_EMAIL` environment
+variable. It is the only role that can grant or revoke admin.
+
+The superadmin is resolved *from the environment on every read*, not from a
+column. Two consequences, both deliberate:
+
+- **It cannot be locked out.** If every `isAdmin` row is lost, or the last admin
+  is demoted, the env-named account still reaches the console. The flag is
+  belt-and-braces for everyone else.
+- **It cannot be revoked through the app.** `/admin/admins` shows that row with
+  no toggle, and `setAdminFlag` refuses to clear it. A control that appears to
+  work and does not is worse than no control, and a demotion that silently fails
+  is how an operator ends up believing a former superadmin is powerless.
+
+`SUPERADMIN_EMAIL` must be an address that has actually signed up. The role is
+granted on read, so an address with no `User` row has no login to be granted to.
+
+```bash
+# The recovery path, and the bootstrap path. Both are guard-railed:
+# refuses an unknown account, refuses to clear the superadmin.
+npm run admin:set -- user@example.com on
+npm run admin:set -- user@example.com off
+```
+
+## The guards, and the one that was wrong first
+
+`src/lib/auth/admin-guard.ts` exports four functions, and the split between them
+is load-bearing:
+
+| | Pages | API |
+| --- | --- | --- |
+| Admin | `requireAdminUser` → redirect | `adminApiUser` → **403 JSON** |
+| Superadmin | `requireSuperadminUser` → redirect | `superadminApiUser` → **403 JSON** |
+
+The first version used the redirecting guard in the API routes. That was a real
+bug, not a style question: `fetch` follows a redirect by default, so an API
+route answering `307` sent the client to `/signin`, which serves **200 with an
+HTML body**. The client saw `response.ok === true`, called `router.refresh()`,
+and reported a saved plan that had never been saved. The only symptom would have
+been a plan that quietly did not move.
+
+Every admin control now checks `response.ok` and shows the server's own error
+in the cell that failed, and none of them flip their label before the server
+confirms — this is billing and privilege, where an optimistic update that is
+wrong is worse than a slow one.
+
+Refusals are logged, with the route that was tried and the caller's address:
+
+```json
+{"event":"auth_denied","surface":"admin","route":"admin/users/plan","email":"…"}
+```
+
+An admin reaching for `/admin/admins` logs at `info` — that is an admin who has
+not been told they cannot do it. A signed-in non-admin reaching any admin route
+logs at `warn`, because that is what a hijacked session probing for a way in
+looks like, and nothing else in the logs would show it.
+
+## Upgrade requests are a queue now
+
+`/api/upgrade-request` writes an `UpgradeRequest` row **before** it sends the
+email. The queue is the mechanism; the email is the notification that someone
+should look at it. When the mail provider is unset, rate-limited or broken, the
+request still exists and the customer is told exactly that — the old behaviour
+deleted nothing because there was nothing to delete, and it claimed the request
+was "logged in the server log", which is not a queue anyone works from.
+
+The customer picks the tier. The profile page renders one button per tier they
+could actually move to, with the price in the label, because "Upgrade" with no
+target leaves the choice to the customer's guesswork and the admin to guess which
+tier they meant — and approve moves the plan.
+
+Approve and reject are one transaction (`src/app/api/admin/requests/route.ts`):
+
+- **Approve** moves the account to the requested tier and closes the request.
+  Half-applied is not representable: either both commits or neither does.
+- **Reject** closes the request and never touches the account.
+- Approving an already-closed request is `409`, not a second success, so two
+  admins with the same row open cannot both believe they moved it.
+
+## What the plan menu cannot do wrong
+
+The options in `/admin/users` are rendered from `PLANS`, not typed out, so the
+tiers on screen are the tiers the pricing page advertises and the tiers
+`plan-gate.ts` enforces. There is no fourth place to add a plan by hand, and the
+select cannot produce a value the database would reject.
+
+Moving to Trial restamps the clock; moving to a paid tier clears `trialEndsAt`,
+so a paid row can never carry a trial date. Both rules live in the API route and
+in `plans:set`, not in the UI, so a second caller cannot skip them.
+
+## Verified
+
+Against a real database and a real session, not by reading the code:
+
+| | |
+| --- | --- |
+| Tests | **584** passing (16 new: 15 admin role rules, 1 plan-enum contract) |
+| Typecheck / build | clean |
+| Anonymous → any `/admin` page | 307 to `/signin?next=/admin` |
+| Signed-in non-admin → `/admin` | 307 to `/app`; API 403 JSON, no redirect |
+| Non-admin → admin API | 403 and an `auth_denied` event naming the route |
+| Request → approve | plan moves, `trialEndsAt` cleared, row `approved` |
+| Request → reject | row `rejected`, plan **unchanged** |
+| Approve twice | 409 "no longer open" |
+| Grant admin as superadmin | 200; that account then reaches `/admin/users` but `/admin/admins` redirects |
+| Grant admin as a plain admin | 403 |
+| Revoke the superadmin | 400, refused in the app and in `admin:set` |
+| Unknown plan / `plan: "trial"` on upgrade | 400 with the reason |
+| Failed fetch in every control | error shown in the row; label does not flip |
+
+## Still not done
+
+- **No audit history for plan changes.** Approving writes a log line, but there
+  is no table of who moved which account, when. `UpgradeRequest` is the closest
+  thing and it only covers requests.
+- **No search or paging.** Users and requests are capped at 200 rows and say so
+  on screen. At a few hundred accounts the honest fix is search, which is a
+  feature with its own tests.
+- **Admins can read every site's data but cannot delete it.** The site list is
+  read-only by design. Cross-tenant deletion, competitor lookups and Search
+  Console property listing stay behind the pre-existing `isOperator` flag, which
+  is the broadest privilege in the product. Admin was deliberately *not* bundled
+  with it: an admin who fat-fingers a site id cannot remove a customer's data.
+  Whether an admin should ever be able to act on another tenant's site is a
+  product call, not a technical one.
+- **The upgrade queue is still a human handoff.** Approving moves a plan without
+  taking payment. That is correct while there is no checkout (Part 5) and wrong
+  the moment there is one: the approve button must become the webhook's job
+  before a card is ever charged.

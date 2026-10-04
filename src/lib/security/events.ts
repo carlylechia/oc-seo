@@ -18,7 +18,11 @@ export type SecurityEventType =
   | "consent_changed"
   | "claim_completed"
   | "site_deleted"
-  | "upgrade_requested";
+  | "upgrade_requested"
+  | "admin_user_plan_changed"
+  | "admin_request_approved"
+  | "admin_request_rejected"
+  | "admin_role_changed";
 
 export function securityEvent(
   type: SecurityEventType,

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BRAND, DESCRIPTION, SITE_URL } from "@/lib/brand";
 import { getAccountSummary } from "@/lib/auth/session";
+import { canAdmin } from "@/lib/auth/admin";
 import { loadAllSites } from "@/lib/site/overview";
 import { AppShell } from "@/components/app-shell";
 
@@ -56,6 +57,7 @@ export default async function AppLayout({
       }))}
       userName={account?.name ?? null}
       planLabel={account ? account.plan.name : "Trial"}
+      isAdmin={account ? canAdmin(account.email, account.isAdmin) : false}
     >
       {children}
     </AppShell>

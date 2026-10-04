@@ -47,6 +47,8 @@ interface AppShellProps {
   /** Display name. The email lives only in the profile page, never in chrome. */
   userName: string | null;
   planLabel: string;
+  /** Set when the account is an admin: only those see the Admin rail link. */
+  isAdmin?: boolean;
   children: React.ReactNode;
 }
 
@@ -54,6 +56,7 @@ interface AppShellProps {
 function titleFor(pathname: string, sites: SidebarSite[]): string {
   if (pathname === "/app") return "Overview";
   if (pathname === "/profile") return "Profile";
+  if (pathname.startsWith("/admin")) return "Admin";
 
   const site = sites.find((s) => pathname.startsWith(`/sites/${s.id}`));
   if (site) return site.name ?? site.origin;
@@ -63,7 +66,7 @@ function titleFor(pathname: string, sites: SidebarSite[]): string {
   return "";
 }
 
-export function AppShell({ sites, userName, planLabel, children }: AppShellProps) {
+export function AppShell({ sites, userName, planLabel, isAdmin = false, children }: AppShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -192,6 +195,17 @@ export function AppShell({ sites, userName, planLabel, children }: AppShellProps
         </nav>
 
         <div className="app-sidebar-foot">
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className={`side-link${pathname.startsWith("/admin") ? " is-current" : ""}`}
+              aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+              title="Admin"
+            >
+              <Icon name="settings" size={18} />
+              <span>Admin</span>
+            </Link>
+          ) : null}
           <Link
             href="/profile"
             className={`side-link${onProfile ? " is-current" : ""}`}

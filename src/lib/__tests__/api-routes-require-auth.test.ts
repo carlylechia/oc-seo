@@ -61,6 +61,10 @@ const AUTH_MARKERS = [
   "loadOwnedSiteIds",
   "ownsSite",
   "isOperator",
+  "requireAdminUser",
+  "requireSuperadminUser",
+  "adminApiUser",
+  "superadminApiUser",
 ];
 
 function walk(dir: string): string[] {

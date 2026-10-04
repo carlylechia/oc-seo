@@ -377,6 +377,14 @@ enum Severity {
   INFO
 }
 
+/// The plans Techia SEO offers. The only source of allowed plan names:
+/// a typo is a bug the database rejects, not a setting that resolves.
+enum Plan {
+  trial
+  personal
+  agency
+}
+
 /// A keyword a site is trying to rank for.
 model TargetKeyword {
   id          String   @id @default(cuid())
@@ -424,18 +432,26 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  /// Commercial plan. Null in the database but defaulted to "trial" on read, so
-  /// an account created before pricing existed still resolves to a real plan
-  /// rather than throwing on a lookup.
-  plan String @default("trial")
+  /// Commercial plan. Set only via the plan enum — a value outside
+  /// `trial|personal|agency` cannot be stored at all. Operators change it
+  /// through the admin console or `npm run plans:set`.
+  plan Plan @default(trial)
 
   /// When the trial ends. Null on a paid plan, which is how "expired trial" is
   /// told apart from "never had one".
   trialEndsAt DateTime?
 
-  /// Set when the account is operated by us rather than a paying customer.
-  /// The operator sees unowned sites and can claim them.
+  /// Cross-tenant access for our own account, and a *separate* power from the
+  /// admin role below: an operator can read and delete any site regardless of
+  /// owner, an admin cannot. Kept as-is because site deletion, competitors and
+  /// Search Console property listing all widen their tenancy scope on it. Do
+  /// not grant it casually — it is the broadest privilege in the product.
   isOperator Boolean @default(false)
+
+  /// Admin role for the operator console: plans, upgrade requests, the
+  /// cross-tenant site list. Set through Prisma or the superadmin console —
+  /// never at signup, never by a public endpoint. See README Part 10.
+  isAdmin Boolean @default(false)
 
   /// Opt-in to product email. Separate from account email, because a transactional
   /// receipt and a marketing list are different consents under GDPR.
@@ -445,6 +461,7 @@ model User {
   sessions  Session[]
   accounts  Account[]
   leads     Lead[]
+  upgradeRequests UpgradeRequest[]
 
   @@index([plan])
 }
@@ -508,6 +525,40 @@ model Verification {
   updatedAt  DateTime @updatedAt
 
   @@index([identifier])
+}
+
+/// Someone asking to move to a different tier.
+///
+/// Checkout does not exist yet, so an upgrade is a row in this queue plus an
+/// email to the operator. Nothing on the account changes until an admin
+/// approves it in `/admin/requests` (which moves the plan and closes this row in
+/// one transaction) or an operator runs `npm run plans:set`. Rejecting closes
+/// the row and leaves the account untouched.
+model UpgradeRequest {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Copied from the session at request time, never from the request body: the
+  /// queue has to survive the customer changing their address or deleting the
+  /// account before we answer.
+  email  String
+  /// The tier they asked for. Enum-typed, so a request for a plan we do not
+  /// offer cannot be recorded in the first place.
+  plan   Plan
+  /// Free-form note. Length capped by the request schema, not by this column.
+  note   String?
+  status UpgradeRequestStatus @default(pending)
+  createdAt   DateTime @default(now())
+  processedAt DateTime?
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+enum UpgradeRequestStatus {
+  pending
+  approved
+  rejected
 }
 
 /// Someone who gave us an email address for a free scan.
