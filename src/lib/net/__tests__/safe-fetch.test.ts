@@ -4,6 +4,7 @@ import {
   fetchUrlText,
   isBlockedHostname,
   isPublicIpAddress,
+  pinnedLookup,
   resolveAndValidateHost,
   validateCrawlTarget,
   type DnsLookup,
@@ -269,5 +270,75 @@ describe("fetchUrlText transport", () => {
       expect((error as SafeFetchError).code).toBe("UNSUPPORTED_PROTOCOL");
       expect((error as SafeFetchError).message).not.toMatch(/token|secret|key/i);
     }
+  });
+
+  it("answers Node's `all: true` lookup with the array form, not a bare string", () => {
+    // The regression that broke every crawl. Node >= 20 defaults
+    // `autoSelectFamily` to true, so `net.connect` calls the `lookup` hook with
+    // `{ all: true }` and expects `callback(err, [{ address, family }])`.
+    // Returning the single-address form does not degrade gracefully — Node reads
+    // the string as the array, takes `addresses[0].address`, finds `undefined`,
+    // and every request dies with ERR_INVALID_IP_ADDRESS.
+    //
+    // It presented as "that page could not be reached" on every site, including
+    // ones that had crawled fine the day before. That is why the contract is
+    // pinned here rather than described in a comment.
+    const pinned = pinnedLookup({ address: "93.184.216.34", family: 4 });
+
+    const calls: unknown[][] = [];
+    const callback = (...args: unknown[]) => calls.push(args);
+
+    pinned("example.com", { all: true, family: undefined, hints: 0 }, callback as never);
+
+    expect(calls).toHaveLength(1);
+    // Three-arg form here would be the bug: Node reads arg 1 as an array.
+    expect(calls[0]).toEqual([null, [{ address: "93.184.216.34", family: 4 }]]);
+  });
+
+  it("still answers the single-address form when `all` is absent", () => {
+    // The other half of the contract. Older callers, and any explicit
+    // `all: false`, must keep working.
+    const pinned = pinnedLookup({ address: "93.184.216.34", family: 4 });
+
+    const calls: unknown[][] = [];
+    const callback = (...args: unknown[]) => calls.push(args);
+
+    pinned("example.com", {}, callback as never);
+
+    expect(calls).toEqual([[null, "93.184.216.34", 4]]);
+  });
+
+  it("treats `all: false` as the single form", () => {
+    // `all: false` is not the same as absent — it is explicitly the other mode.
+    const pinned = pinnedLookup({ address: "93.184.216.34", family: 4 });
+    const calls: unknown[][] = [];
+    pinned("example.com", { all: false }, ((...a: unknown[]) => calls.push(a)) as never);
+    expect(calls).toEqual([[null, "93.184.216.34", 4]]);
+  });
+
+  it("never offers an unvalidated address in either form", () => {
+    // The branch added for Node must not become a way round the pin. Whatever
+    // Node asks for, the answer is the one address that was checked.
+    const pinned = pinnedLookup({ address: "93.184.216.34", family: 4 });
+    const single: unknown[][] = [];
+    const all: unknown[][] = [];
+    pinned("example.com", {}, ((...a: unknown[]) => single.push(a)) as never);
+    pinned("example.com", { all: true }, ((...a: unknown[]) => all.push(a)) as never);
+
+    expect(JSON.stringify(single)).toContain("93.184.216.34");
+    expect(JSON.stringify(all)).toContain("93.184.216.34");
+    // Exactly one address, never a list Node could choose from.
+    expect((all[0]?.[1] as unknown[]).length).toBe(1);
+  });
+
+  it("refuses a private address before any socket opens", async () => {
+    // End to end through the real path: the array branch must not become a way
+    // past the pin.
+    const privateHost: DnsLookup = async () => [
+      { address: "127.0.0.1", family: 4 },
+    ];
+    await expect(
+      fetchUrlText("http://victim.test/", { lookup: privateHost }),
+    ).rejects.toMatchObject({ code: "ADDRESS_BLOCKED" } as object);
   });
 });

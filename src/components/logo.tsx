@@ -28,8 +28,8 @@ export function LogoMark({
    *
    * Pass `null` when a wordmark sits next to it — which is the normal case. The
    * wordmark already names the product, and this previously defaulted to
-   * "Techia SEO", so a screen reader announced the logo as
-   * "Techia SEO Techia SEO": once from the SVG's `<title>` and again from the
+   * "teChia SEO", so a screen reader announced the logo as
+   * "teChia SEO teChia SEO": once from the SVG's `<title>` and again from the
    * visible text. The default is now `undefined` (decorative), so forgetting to
    * opt in produces silence rather than a stutter.
    */
@@ -80,7 +80,7 @@ export function Logo({
     <span className="logo">
       {/* No title: the wordmark below names it. */}
       <LogoMark size={size} />
-      <span className="logo-word">Techia&nbsp;SEO</span>
+      <span className="logo-word">teChia&nbsp;SEO</span>
     </span>
   );
 

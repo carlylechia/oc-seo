@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildScanReport, escapeHtml } from "../scan-report";
+import { buildScanReport } from "../scan-report";
+// `escapeHtml` moved to the shared frame when the templates gained one. The
+// assertions below are unchanged; only the import path is.
+import { escapeHtml } from "../template";
 import { brandIssues } from "../../leads/brand-issues";
 
 const base = {

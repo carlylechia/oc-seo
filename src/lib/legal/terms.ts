@@ -140,7 +140,7 @@ export const TERMS: { lastUpdated: string; sections: LegalSection[] } = {
       id: "contact",
       heading: "15. Contact",
       paragraphs: [
-        "Techia Digital Solutions (trading name of the operator of Techia SEO) — hello@techiadigital.com — techiadigital.com",
+        "teChia Digital Solutions (trading name of the operator of teChia SEO) — hello@techiadigital.com — techiadigital.com",
         "These terms describe how the software actually behaves. They have not been reviewed by a solicitor. Obtain legal review before trading commercially.",
       ],
     },

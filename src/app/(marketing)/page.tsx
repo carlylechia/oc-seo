@@ -9,10 +9,10 @@ import { PLANS, TRIAL_DAYS } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   // `absolute`, not a plain string. The root layout declares
-  // `template: "%s · Techia SEO"`, which is correct for inner pages ("Pricing ·
-  // Techia SEO") but appends the brand again to a title that already contains
+  // `template: "%s · teChia SEO"`, which is correct for inner pages ("Pricing ·
+  // teChia SEO") but appends the brand again to a title that already contains
   // it. As a plain string this rendered as:
-  //   "Techia SEO — Know what to fix first. · Techia SEO"
+  //   "teChia SEO — Know what to fix first. · teChia SEO"
   // `absolute` opts out of the template, which is what the homepage wants: it is
   // the root of the site, not a child of it.
   title: { absolute: `${BRAND} — ${TAGLINE}` },
@@ -323,7 +323,7 @@ export default function LandingPage() {
 
           <Reveal className="resolution">
             <p>
-              <strong>Techia SEO gives you one number per finding:</strong> the
+              <strong>teChia SEO gives you one number per finding:</strong> the
               clicks it stands to win back, over the hours it costs you. Sort by
               it and the next hour of work is already chosen.
             </p>

@@ -5,6 +5,7 @@ import { getAuth, isAuthConfigured } from "@/lib/auth/server";
 import { prisma } from "@/lib/db";
 import {
   DEFAULT_PLAN,
+  PLANS,
   getPlan,
   trialStatus,
   type Plan,
@@ -77,6 +78,7 @@ export interface AccountSummary {
   plan: Plan;
   trial: TrialStatus;
   isOperator: boolean;
+  isAdmin: boolean;
 }
 
 export async function getAccountSummary(): Promise<AccountSummary | null> {
@@ -93,12 +95,17 @@ export async function getAccountSummary(): Promise<AccountSummary | null> {
       trialEndsAt: true,
       createdAt: true,
       isOperator: true,
+      isAdmin: true,
     },
   });
   if (!user) return null;
 
-  const valid = (PLANS_HELPER as ReadonlySet<string>).has(user.plan);
-  const planId = valid ? (user.plan as PlanId) : DEFAULT_PLAN;
+  // The database column is a `Plan` enum, so a value outside it cannot be
+  // stored at all. What this guards against is the remaining drift case: a
+  // fourth value added to the schema but not to `PLANS`. Failing a login over
+  // that would turn a pricing mistake into an outage, and failing *open* would
+  // grant limits nobody priced, so the trial is the safe direction.
+  const planId = KNOWN_PLANS.has(user.plan) ? (user.plan as PlanId) : DEFAULT_PLAN;
 
   return {
     id: user.id,
@@ -114,6 +121,7 @@ export async function getAccountSummary(): Promise<AccountSummary | null> {
       createdAt: user.createdAt,
     }),
     isOperator: user.isOperator,
+    isAdmin: user.isAdmin,
   };
 }
 
@@ -129,11 +137,8 @@ export async function getCurrentPlan(): Promise<Plan | null> {
   return summary?.plan ?? null;
 }
 
-const PLANS_HELPER: ReadonlySet<string> = new Set([
-  "trial",
-  "personal",
-  "agency",
-]);
+/** Derived from `PLANS`, never hand-written, so the two cannot disagree. */
+const KNOWN_PLANS: ReadonlySet<string> = new Set(PLANS.map((p) => p.id));
 
 /** True when the signed-in account is ours to administer. */
 export async function isOperator(): Promise<boolean> {

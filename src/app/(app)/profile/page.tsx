@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAccountSummary, requireSession } from "@/lib/auth/session";
 import { UpgradeRequestButton } from "@/components/upgrade-request-button";
+import { PLANS, type PlanId } from "@/lib/pricing";
 import { prisma } from "@/lib/db";
 import { SignOutButton } from "@/components/sign-out-button";
 
@@ -90,7 +91,13 @@ export default async function ProfilePage() {
           ? `Trial ended ${trial.expiry?.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
           : `${account.plan.price} ${account.plan.pricePer}`;
 
-  const showUpgrade = account.planId !== "agency";
+  // Only tiers this account could genuinely move to. Asking for the tier you
+  // are on is noise in the admin queue, and asking for the trial is not an
+  // upgrade at all, so neither is offered.
+  const upgradeTargets = PLANS.filter(
+    (p): p is (typeof PLANS)[number] & { id: Exclude<PlanId, "trial"> } =>
+      p.id !== "trial" && p.id !== account.planId,
+  );
 
   return (
     <>
@@ -107,10 +114,26 @@ export default async function ProfilePage() {
           <span className="muted small">{expiryLine}</span>
         </div>
         <p className="muted small">{account.plan.summary}</p>
-        {showUpgrade ? (
-          <p>
-            <UpgradeRequestButton expired={trial.state === "expired"} />
-          </p>
+        {upgradeTargets.length > 0 ? (
+          <>
+            <div className="profile-upgrade-grid">
+              {upgradeTargets.map((target) => (
+                <UpgradeRequestButton
+                  key={target.id}
+                  plan={target.id}
+                  planName={target.name}
+                  price={`${target.price} ${target.pricePer}`}
+                  expired={trial.state === "expired"}
+                />
+              ))}
+            </div>
+            <p className="muted small" style={{ marginTop: 8 }}>
+              Checkout does not exist yet, so asking only puts your request in
+              our queue. We reply to your account address with an invoice or a
+              manual checkout link, and your limits change only once a person
+              confirms the payment.
+            </p>
+          </>
         ) : (
           <p className="muted small">
             You are on the top tier. To change anything, contact us — plan

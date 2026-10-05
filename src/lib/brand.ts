@@ -8,7 +8,7 @@
  */
 
 /** The product name, used in titles, the wordmark and the footer. */
-export const BRAND = "Techia SEO";
+export const BRAND = "teChia SEO";
 
 /**
  * The parent company. Deliberately *not* part of the product name.
@@ -17,7 +17,7 @@ export const BRAND = "Techia SEO";
  * vendor's name. The company appears once in the footer as a maker credit and
  * as the entity named in the legal pages.
  */
-export const COMPANY = "Techia Digital Solutions";
+export const COMPANY = "teChia Digital Solutions";
 
 export const COMPANY_URL = "https://techiadigital.com";
 
@@ -35,7 +35,7 @@ export const DESCRIPTION =
 
 /** Long-form, for the landing page's closing argument. */
 export const PITCH =
-  "Most SEO tools hand you a list of problems and leave you to guess which ones matter. Techia SEO reads your Search Console alongside the crawl and ranks every issue by the clicks it should win back, divided by the hours it takes to fix. The first item on the list is the one to do today.";
+  "Most SEO tools hand you a list of problems and leave you to guess which ones matter. teChia SEO reads your Search Console alongside the crawl and ranks every issue by the clicks it should win back, divided by the hours it takes to fix. The first item on the list is the one to do today.";
 
 /**
  * Canonical origin, used for metadataBase, canonical URLs and sitemaps.

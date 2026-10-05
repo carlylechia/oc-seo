@@ -217,12 +217,49 @@ export function trialStatus(opts: {
 }
 
 /**
+ * The two columns a plan change writes, together, so no caller can write one
+ * without the other.
+ *
+ * ## Why this exists
+ *
+ * Two invariants live here and both are billing rules, not preferences:
+ *
+ * - A trial always has an end date. A trial without one is a trial that never
+ *   expires, which `trialStatus` cannot detect because it falls back to
+ *   `createdAt + TRIAL_DAYS` — so a missing column reads as "expired long ago"
+ *   on one code path and "fine" on another.
+ * - A paid plan never has a trial date. A row carrying both is ambiguous about
+ *   which is in force, and ambiguity in billing is a dispute.
+ *
+ * Every caller that moves a plan — `plans:set`, the admin plan route, approving
+ * an upgrade request, provisioning an account — must write both. Four copies of
+ * that rule existed before this function; the fifth would have been the one
+ * that forgot the clearing half.
+ *
+ * @param trialEndsAt Explicit end date, for the rare case where it is not
+ *   "now plus TRIAL_DAYS" (backdating a trial, or restoring a known date).
+ */
+export function planEntitlement(
+  planId: PlanId,
+  opts: { trialEndsAt?: Date; now?: Date } = {},
+): { plan: PlanId; trialEndsAt: Date | null } {
+  if (planId !== "trial") {
+    return { plan: planId, trialEndsAt: null };
+  }
+  const now = opts.now ?? new Date();
+  return {
+    plan: planId,
+    trialEndsAt:
+      opts.trialEndsAt ?? new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+  };
+}
+
+/**
  * Whether an AI report is allowed, and why not when it isn't.
  *
  * Returns a reason rather than a bare boolean, because "upgrade" is only
  * actionable if the caller can say *which* limit was hit. The UI already has a
- * pattern for explaining a refusal, so it should get a sentence rather than a
- * boolean.
+ * pattern for explaining a refusal, so it should get a sentence rather than a * boolean.
  */
 export interface LimitResult {
   allowed: boolean;
