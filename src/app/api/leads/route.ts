@@ -9,6 +9,7 @@ import {
 } from "@/lib/security/rate-limit";
 import { securityEvent } from "@/lib/security/events";
 import { toSafeErrorMessage } from "@/lib/security/errors";
+import { publicEmailMessage } from "@/lib/email/readiness";
 
 /**
  * Free scan submission.
@@ -84,10 +85,14 @@ export async function POST(request: Request) {
         crawlRunId: result.crawlRunId,
         reportUrl: result.reportUrl,
         score: result.score,
-        // Present only when the provider rejected it. Returned so the page can
-        // say so plainly instead of implying an email is on its way.
+        // A boolean, and deliberately not the provider's reason string. The
+        // reason names missing environment variables and unverified domains —
+        // handing that to a stranger on a public form is a free map of how this
+        // deployment is misconfigured. The page says email could not be sent;
+        // the operator finds out why in /admin/email, which is where the
+        // `EmailDelivery` row already is.
         emailSent: !result.emailReason,
-        emailReason: result.emailReason,
+        emailMessage: result.emailReason ? publicEmailMessage() : undefined,
       },
       { status: 201 },
     );

@@ -28,10 +28,19 @@ Recommended rules, in order:
      `/api/gsc/sync`, `/api/sites/*/competitors`, `/api/auth/*`.
    - Start permissive (e.g. 60 requests/minute/IP), tighten on evidence.
    - The app returns 429 with `Retry-After`; the Firewall should too.
-3. **Geo policy (optional).** If the customer base is UK/EU agencies, consider
+3. **Throttle the admin API separately, and tightly.**
+   - Paths: `/api/admin/*`. Expect a handful of requests per session, so 10
+     requests/minute/IP is generous rather than tight.
+   - These are already authenticated and every refusal is logged as
+     `auth_denied` with the caller's address. This rule exists so a hijacked
+     admin session cannot use them to enumerate or spam — not to protect the
+     routes themselves, which the app already refuses.
+   - Alert on: any `auth_denied` where `surface: "admin"` and the address is
+     not one of your own. That event is the only place a probe shows up.
+4. **Geo policy (optional).** If the customer base is UK/EU agencies, consider
    challenging unexpected regions on `/api/*` only — never on marketing
    pages, which must stay globally reachable.
-4. **Bot Management.** Enable Vercel Bot Management in monitor mode first;
+5. **Bot Management.** Enable Vercel Bot Management in monitor mode first;
    the free scan is the canary — a spike of `/api/leads` POSTs from data
    centers is scan spam, not users.
 
@@ -63,6 +72,22 @@ is an outage, and a leaked one is an incident.
   `GOOGLE_CLIENT_SECRET`: production values in Production only.
 - `NEXT_PUBLIC_SITE_URL`: the canonical domain. Only `NEXT_PUBLIC_*` var
   in the project; audit any addition (client bundle = public).
+- `SUPERADMIN_EMAIL`: the one account allowed to grant and revoke the admin
+  role (see README Part 10). Must be an address that has actually signed up —
+  the role is granted on read, so an address with no `User` row has no login to
+  be granted to. Losing this does not lock you out (`npm run admin:set` still
+  works, and `isAdmin` rows still work) but it does mean nobody can create the
+  next admin from the app.
+- `RESEND_API_KEY` + `EMAIL_FROM`: transactional email. `EMAIL_FROM`'s domain
+  must be **verified in Resend** as well as set — verification is DNS and cannot
+  be checked from the application. Until both halves are done, password reset
+  generates a link and then fails to deliver, and no customer is told. Check
+  `/admin/email` rather than assuming: it distinguishes a missing key, a missing
+  sender, Resend's shared onboarding domain (which only reaches the API key's
+  owner), and an unverified domain.
+- `EMAIL_SELF_TEST_TO`: one address you control, for proving the chain works
+  while `EMAIL_FROM` is still on Resend's onboarding domain. Remove it once a
+  real domain is verified.
 - GitHub Actions secrets needed: `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
   `VERCEL_PROJECT_ID` (deploy), `DATABASE_URL` (migrate + backup only).
 
@@ -121,4 +146,29 @@ constant-time — obscurity is not authentication.
   same-site + robots enforcement, serial polite fetching.
 - Plans: server-side quotas on sites, crawl pages, syncs/day, AI/month,
   plus trial expiry — the pricing page promises refusals, the code delivers
-  them with `upgrade: true` for the upsell.
+  them with `upgrade: true` for the upsell. The plan column is a database enum,
+  so an unpriced plan cannot be stored.
+- Admin surface: `/admin/**` pages redirect non-admins; the admin APIs return 403
+  JSON (never a redirect, which `fetch` would follow to a 200 HTML page and read
+  as success) and log every refusal with the route and the caller's address.
+  Role changes are superadmin-only and audited as `admin_role_changed`. Account
+  creation and deletion are superadmin-only and audited as
+  `admin_user_created` / `admin_user_deleted` with the actor and the number of
+  sites and crawls destroyed.
+- Email: every outbound message is recorded in `EmailDelivery` before the
+  provider is called, so "did this customer get their reset link" has an answer
+  in the product rather than only in stdout. `/api/admin/email` is admin-readable;
+  `/api/admin/email/send` is superadmin-only and rate limited, because a message
+  that reaches a stranger is not a read-only act.
+- The onboarding domain is refused for customer-facing mail at the only function
+  all senders pass through. `kind: "test"` may use it, and then only to the
+  single address in `EMAIL_SELF_TEST_TO`. So no customer's password reset is
+  ever attempted through a domain that cannot reach them.
+- Provider failure reasons are never returned to the public. `/api/leads` sends
+  a boolean and one safe sentence; the reason stays in the admin console and the
+  log.
+- Superadmin password: never in the environment. `npm run admin:bootstrap`
+  writes it through Better Auth's own hasher. If a `SUPERADMIN_PASSWORD` ever
+  appears in a Vercel env var, delete it — the app does not read it, but a
+  standing superadmin credential in the project settings is exactly the thing
+  the command exists to avoid.

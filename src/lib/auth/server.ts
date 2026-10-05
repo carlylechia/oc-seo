@@ -98,13 +98,16 @@ function createAuth() {
        * honestly say "if that address has an account, we've sent a link" — and it
        * is true.
        *
-       * **A send failure here is swallowed**, deliberately. If Resend is
-       * unconfigured or rejects the message, `sendEmail` returns `{ ok: false }`
-       * and we log it. The endpoint has *already* returned success to the user by
-       * then, and there is nothing better it could do: telling someone "we could
-       * not send your reset email" is itself an account-existence oracle. The
-       * honest place to surface this is the deployment health check, not the
-       * response body.
+       * **A send failure here is hidden from the response**, deliberately, and
+       * that is now the only place it is hidden. If Resend is unconfigured or
+       * rejects the message, `sendEmail` returns `{ ok: false }` and writes an
+       * `EmailDelivery` row carrying the reason — so `/admin/email` shows
+       * exactly which customer is waiting on a reset link that never left.
+       *
+       * The customer still hears nothing, and that is right: the endpoint has
+       * already returned success by then, and saying "we could not send your
+       * reset email" is itself an account-existence oracle. The operator's
+       * console is the honest place for it, and now there is one.
        */
       async sendResetPassword({ user, url }) {
         const result = await sendEmail(
@@ -113,6 +116,10 @@ function createAuth() {
             name: user.name ?? "",
             url,
           }),
+          "password_reset",
+          // Linked to the account, so "I never got the link" is one filtered
+          // query in the console rather than a guess.
+          { userId: user.id },
         );
 
         if (!result.ok) {

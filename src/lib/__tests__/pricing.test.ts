@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { Plan as PlanEnum } from "@/generated/prisma";
 import {
   DEFAULT_PLAN,
   PLANS,
@@ -27,6 +28,16 @@ const plan = (id: PlanId): Plan => getPlan(id);
 describe("plan catalogue", () => {
   it("offers exactly the three advertised tiers, in ascending order", () => {
     expect(PLANS.map((p) => p.id)).toEqual(["trial", "personal", "agency"]);
+  });
+
+  it("agrees with the database enum, in both directions", () => {
+    // `User.plan` and `UpgradeRequest.plan` are typed as the Prisma `Plan`
+    // enum, so a plan added to `PLANS` without a migration is not a soft
+    // failure — every write of it is rejected by the driver, and the admin
+    // console's plan menu cannot save. Pinning both directions turns that
+    // into a failing test at the point of the edit.
+    const enumValues = Object.values(PlanEnum);
+    expect([...PLANS.map((p) => p.id)].sort()).toEqual([...enumValues].sort());
   });
 
   it("starts everyone on the trial", () => {

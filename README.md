@@ -1,4 +1,4 @@
-# Techia SEO
+# teChia SEO
 
 > Know what to fix first.
 
@@ -95,6 +95,129 @@ npm run audit:cli -- https://techiadigital.com 25
 ```
 
 The optional second argument caps how many pages to crawl (default 25).
+
+## Operator commands
+
+The ones you will actually need. Full explanations further down; this is the
+lookup table.
+
+| Command | What it does |
+| --- | --- |
+| `npm run admin:bootstrap` | Set or **rotate the superadmin's password** |
+| `npm run admin:bootstrap -- --email you@example.com` | Set or rotate **any** account's password, keeping all its data |
+| `npm run admin:set -- you@example.com on\|off` | Grant or revoke the admin role |
+| `npm run plans:set -- you@example.com personal` | Move a customer's plan |
+| `npm run db:studio` | Browse and edit any table by hand |
+| `npm run admin:db` | **Point the scripts at production** (see below) |
+
+### Rotating a password
+
+```bash
+# The superadmin — who it is comes from SUPERADMIN_EMAIL
+npm run admin:bootstrap
+
+# Any other account. Sites, crawls and reports are untouched: this writes one
+# column on one row. It is NOT a user delete.
+npm run admin:bootstrap -- --email chiacarlyle@gmail.com
+```
+
+You are prompted for the new password, **invisibly**. If you are scripting it:
+
+```bash
+printf 'YourNewPassword!2026\n' | npm run admin:bootstrap -- --stdin
+npm run admin:bootstrap -- --stdin -- --email someone@example.com
+```
+
+Minimum 12 characters. For a strong random one:
+
+```bash
+node -e "console.log(require('better-auth/crypto').generateRandomString(22))"
+```
+
+**Rotating in production.** Same command, different database. Never type the
+production password into Vercel — you type it into your terminal once:
+
+```bash
+npm run admin:db -- admin:bootstrap -- --stdin --email techiacourses@gmail.com
+```
+
+`admin:db` is a wrapper that points `DATABASE_URL` at production for one command
+and refuses to run if you have not confirmed the target. See
+[Running a command against production](#running-a-command-against-production).
+
+**If the account does not exist yet**, add `--create` to provision it:
+
+```bash
+npm run admin:bootstrap -- --create        # uses SUPERADMIN_EMAIL
+npm run admin:bootstrap -- --create --email new@example.com
+```
+
+**Why there is no `SUPERADMIN_PASSWORD` in the environment.** The password is
+hashed with scrypt and stored only in `Account.password`. There is no plaintext
+anywhere — not in `.env`, not in a log, not in the database — so there is nothing
+to put in an env var in the first place. It also means the app never *reads* a
+superadmin password, so an env leak cannot yield one. Setting one would be worse:
+whoever can edit the environment could then silently reset it.
+
+Run it again to rotate. No redeploy.
+
+### Granting and revoking admin
+
+```bash
+npm run admin:set -- colleague@example.com on
+npm run admin:set -- colleague@example.com off
+```
+
+Or use `/admin/admins` in the app — that is the normal way. The script exists for
+bootstrapping the first admin and for removing yourself.
+
+### Running a command against production
+
+Every command above reads `DATABASE_URL`, which means the same command runs
+against your laptop in development and production in a deployed shell. Getting
+that wrong is not a small mistake — `plans:set` against the wrong database looks
+like it worked.
+
+So the production target is named separately, and confirmed out loud:
+
+```bash
+export PROD_DATABASE_URL="postgresql://…"   # shell only — never in .env
+npm run admin:db -- admin:bootstrap -- --stdin --email you@example.com
+```
+
+The value is in Vercel → Settings → Environment Variables → `DATABASE_URL`
+(Production).
+
+**What it does:**
+
+- Prints the target host and waits for you to type it back. Nothing runs until
+  you do.
+- Warns if the host is not one it recognises as a hosted database.
+- Overrides `DATABASE_URL` **for that child process only**. Your shell is
+  untouched afterwards, so the next command is back on your local database. The
+  safe direction to get wrong.
+- Refuses `migrate`, `db:push` and `db:studio`, with the reason. Migrations are
+  the deploy workflow's job, in order, after a backup; running one by hand skips
+  both the backup and the ordering, which is how the October incident happened.
+- Reads `PROD_DATABASE_URL` from the process environment, never from `.env`, so a
+  development file cannot quietly supply a production URL.
+
+In a non-interactive context (CI, a pipe) there is no prompt, so it requires
+`CONFIRM_PROD=1` rather than assuming yes.
+
+### Which database am I talking to?
+
+Two variables decide it, and they must agree:
+
+| Variable | Used for |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URLs, and **the links inside every email** |
+| `BETTER_AUTH_URL` | Cookie origin and Better Auth's own redirects |
+
+On localhost, set both to `http://localhost:3000`. If `NEXT_PUBLIC_SITE_URL` is
+unset it falls back to `https://oc-seo.vercel.app`, so a password reset you
+trigger locally will email you a link to **production** — a different database,
+with different accounts. That is a known gap, tracked below.
 
 ## How it works
 
@@ -653,11 +776,30 @@ and expensive to serve.
 if the caller can say *which* limit was hit. The UI already has a pattern for
 explaining a refusal, so it gets a sentence rather than a boolean.
 
+## The plan column is an enum, and that is the point
+
+`User.plan` used to be a `String`, which meant a typo could store a plan nobody
+priced and the only symptom was an account quietly resolving to the trial. It is
+now a Prisma `Plan` enum with exactly the three values the product offers:
+
+```prisma
+enum Plan { trial  personal  agency }
+```
+
+The database now rejects any other value. A test pins the enum against
+`PLANS` in both directions (`pricing.test.ts`), so adding a tier to the pricing
+model without a migration is a failing test rather than a runtime rejection
+from the driver.
+
 ## Changing a customer's plan
 
-There is still no checkout, so the `plan` column on `User` *is* billing. The
-dashboard, sidebar chip and profile page all read it on every load, which means
-editing it is effective immediately — nothing needs deploying.
+There is still no checkout, so the `plan` column on `User` *is* billing. Two
+paths reach it, and both apply the same rules:
+
+**In the app** — `/admin/users` has a plan menu per row (see Part 10).
+
+**From a terminal**, which is the right tool for the two cases the app cannot
+cover: a customer who cannot sign in, and a mistake you need to undo:
 
 ```bash
 npm run plans:set -- user@example.com personal
@@ -665,22 +807,21 @@ npm run plans:set -- user@example.com trial --trial-days 14
 npm run plans:set -- user@example.com agency --trial-ends 2026-11-01
 ```
 
-The script refuses unknown plan ids rather than resolving them to the trial,
-stamps `trialEndsAt` whenever a trial is (re)issued, and clears it on paid
-plans so a paid row can never also carry a trial date. New signups get
-`trialEndsAt` stamped automatically by a Better Auth hook; accounts created
-before that display the trial from account creation plus `TRIAL_DAYS`.
+Both refuse unknown plan ids rather than resolving them to the trial, stamp
+`trialEndsAt` whenever a trial is (re)issued, and clear it on paid plans so a
+paid row can never also carry a trial date. New signups get `trialEndsAt` stamped
+automatically by a Better Auth hook; accounts created before that display the
+trial from account creation plus `TRIAL_DAYS`.
 
 For one-off edits, Prisma Studio (`npm run db:studio`) or SQL works just as
 well — the script is a guard-railed version of the same two columns, not a
-separate system. Trial expiry is currently display-only: nothing blocks an
-expired trial yet, so treat the dashboard's "expired" state as the prompt to
-run this script, not as enforcement.
+separate system. Trial expiry is enforced by `src/lib/security/plan-gate.ts`, so
+an expired trial's limits really do stop applying.
 
 ## What is not built yet
 
-**There is no authentication and no payment processor.** A plan is currently
-something the *operator* applies, not something a visitor can buy.
+**There is no payment processor.** A plan is something a person applies after a
+customer asks, not something a visitor can buy.
 
 This is a deliberate line rather than an oversight. A card form that silently
 does nothing is worse than no card form: it takes a customer's money-shaped
@@ -688,23 +829,20 @@ detail and produces a support ticket about it. The trial runs in full and the
 limits are real, but there is no checkout to complete and no card details
 collected. The pricing page says so on it rather than hiding it in a footnote.
 
-To take money, in order:
+Accounts, sessions and per-tenant site scoping all landed in Parts 7–9, and
+limit enforcement landed with them. What remains is:
 
-1. **Auth.** No `User` model exists and `Site` has no owner column. Sessions,
-   password reset, and per-user site scoping are the real work here — the
-   dashboard currently shows every site in the database to anyone who loads it.
-   That is correct for a single-operator tool and wrong the moment there are two
-   customers.
-2. **An `ownerId` on `Site`**, so a query can be scoped to a session. Every
-   `loadAllSites` call site needs it.
-3. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
+1. **Stripe.** Checkout Sessions per plan, a webhook to move the account's plan,
    and the customer portal for cancellation. `pricing.ts` already carries the
-   plan ids this needs.
-4. **Limit enforcement at the call sites** — `createStrategyReport` for reports,
-   the audit endpoint for crawl pages, `loadAllSites` for the site count.
+   plan ids this needs, and `UpgradeRequest` is the queue a webhook would
+   resolve instead of an email.
+2. **A paid-plan invoice trail.** Approving a request today records who approved
+   it, when, and what it moved — enough to answer "why is this account on
+   Agency", but not enough to be the system of record for money.
 
-Until step 2 lands, do not deploy this as multi-tenant. Step 1 alone does not
-fix the data leak; the scoping is the load-bearing part.
+The admin console (Part 10) is what a real checkout would sit behind: it is
+already the place plans are decided, and it already refuses to offer a tier that
+is not in the pricing model.
 
 ---
 
@@ -823,7 +961,7 @@ Guards, all tested:
 
 - Rate limited to 20 requests/minute (`src/lib/intel/http-guard.ts`). Refuses
   rather than queueing, so an expansion stops rather than blocking.
-- Identifies itself as `TechiaSEO/1.0` rather than impersonating Chrome.
+- Identifies itself as `teChiaSEO/1.0` rather than impersonating Chrome.
 - `hl`/`gl` are sent explicitly. **They influence but do not pin geo** — a live
   `en-GB` request returned Mexico and Turkey suggestions alongside UK ones.
 - A changed response shape fails loudly rather than returning `[]`, which would
@@ -1292,9 +1430,9 @@ impossible to see, and it turned out that was not an artefact of testing.
 
 ### The logo announced itself twice to a screen reader
 
-`LogoMark` defaulted its `<title>` to "Techia SEO", and `Logo` rendered it
-immediately before a wordmark reading "Techia SEO". Every screen reader
-announced the logo as "Techia SEO Techia SEO".
+`LogoMark` defaulted its `<title>` to "teChia SEO", and `Logo` rendered it
+immediately before a wordmark reading "teChia SEO". Every screen reader
+announced the logo as "teChia SEO teChia SEO".
 
 Fixed by making the title opt-in rather than opt-out, so forgetting to suppress
 it produces silence rather than a stutter.
@@ -1316,10 +1454,10 @@ outline was `h2 → h3` with no `h1` anywhere. Both files had the same bug
 because both had the same markup, so the markup is now shared in
 `components/legal-page.tsx` and fixed once.
 
-### The homepage title read `Techia SEO — Know what to fix first. · Techia SEO`
+### The homepage title read `teChia SEO — Know what to fix first. · teChia SEO`
 
-The root layout declares `title.template: "%s · Techia SEO"`, which is right for
-inner pages (`Pricing · Techia SEO`) but re-appends the brand to a homepage title
+The root layout declares `title.template: "%s · teChia SEO"`, which is right for
+inner pages (`Pricing · teChia SEO`) but re-appends the brand to a homepage title
 that already contains it.
 
 Fixed with `title: { absolute: ... }` on the homepage — the root of the site
@@ -1640,7 +1778,7 @@ findings.
 reads as though the field is pre-filled with the site owner, which is odd for
 every other user and quietly identifying for one. Now "Your name".
 
-**The company is Techia Digital Solutions**, not "Techia Digital". Changed in
+**The company is teChia Digital Solutions**, not "teChia Digital". Changed in
 `brand.ts` (the single source of truth), the `<meta name="author">`, both legal
 documents and `BRAND.md`. The footer credit is not a place to be casual about who
 is contracting.
@@ -1681,7 +1819,7 @@ your reset email" would itself be an account-existence oracle. So the failure
 goes to the server log, where the operator can see it:
 
 ```
-[email] no provider configured; would have sent "Reset your Techia SEO password" to …
+[email] no provider configured; would have sent "Reset your teChia SEO password" to …
 [auth] password reset email not delivered to …: Email is not configured on this deployment.
 ```
 
@@ -1721,3 +1859,541 @@ path for an expired link rather than a dead form.
   (Part 8).
 - **Verification tokens are not swept.** `Verification` rows accumulate; Better
   Auth expires them on use, but there is no cleanup job.
+
+---
+
+# Part 10 — the admin console
+
+Until this landed, answering "which plan is this customer on" meant opening
+Prisma Studio or remembering `npm run plans:set`. Every operational question had
+a database query behind it, and the only way to grant someone access to the
+product's internals was to edit a boolean column by hand.
+
+`/admin` is now that surface: four live counts and three places to act.
+
+| Page | What it is for |
+| --- | --- |
+| `/admin` | Counts — accounts, requests waiting, trials ending this week, sites |
+| `/admin/users` | Every account, with a plan menu per row |
+| `/admin/requests` | Upgrade requests with approve / reject |
+| `/admin/sites` | Every site, its owner, its latest crawl |
+| `/admin/admins` | Who holds the admin role. **Superadmin only** |
+
+## Two roles, and why there are exactly two
+
+**Admin** (`User.isAdmin`) can move plans, close upgrade requests and read every
+site. It is granted in Prisma or from `/admin/admins`. There is no signup
+checkbox, no self-service promotion, and no public endpoint that can set it.
+
+Admin is *not* the same power as the pre-existing `isOperator` flag, and the two
+are deliberately separate. `isOperator` widens the tenancy scope on site
+deletion, competitor lookups and Search Console property listing — it is the
+broadest privilege in the product. Admin cannot delete anyone's site. Keep them
+that way unless you have a specific reason not to.
+
+**Superadmin** is one account named by the `SUPERADMIN_EMAIL` environment
+variable. It is the only role that can grant or revoke admin.
+
+The superadmin is resolved *from the environment on every read*, not from a
+column. Two consequences, both deliberate:
+
+- **It cannot be locked out.** If every `isAdmin` row is lost, or the last admin
+  is demoted, the env-named account still reaches the console. The flag is
+  belt-and-braces for everyone else.
+- **It cannot be revoked through the app.** `/admin/admins` shows that row with
+  no toggle, and `setAdminFlag` refuses to clear it. A control that appears to
+  work and does not is worse than no control, and a demotion that silently fails
+  is how an operator ends up believing a former superadmin is powerless.
+
+`SUPERADMIN_EMAIL` must be an address that has actually signed up. The role is
+granted on read, so an address with no `User` row has no login to be granted to.
+
+```bash
+# The recovery path, and the bootstrap path. Both are guard-railed:
+# refuses an unknown account, refuses to clear the superadmin.
+npm run admin:set -- user@example.com on
+npm run admin:set -- user@example.com off
+
+# Create the superadmin's login, or rotate its password.
+npm run admin:bootstrap              # prompts, muted
+npm run admin:bootstrap -- --stdin   # for CI or a piped secret
+npm run admin:bootstrap -- --create  # provision an address that never signed up
+```
+
+### Why the superadmin password is not an environment variable
+
+`SUPERADMIN_PASSWORD` was the obvious next step after `SUPERADMIN_EMAIL` and it
+was rejected, for one decisive reason: **the app would have to be able to read
+the plaintext.** A password in a config file has to be usable as a password, so
+every env leak — a crash dump, a support bundle, an `/api/debug`-shaped mistake
+— hands over a superadmin login instead of a useless hash. A scrypt hash in env
+is marginally better and still wrong, for a sharper reason: **write access to
+the environment would become password-reset capability**, which is strictly more
+power than holding the password. There is no version of "the password is in the
+environment" that is not a standing credential.
+
+`npm run admin:bootstrap` gives the capability that was actually wanted —
+provision the superadmin and rotate its password without a database GUI — with
+no standing secret anywhere. The password is typed at the terminal, hashed
+immediately by Better Auth's own `hashPassword`, and never written to a file, an
+env var or a log. `SUPERADMIN_EMAIL` stays the single source of truth for *who*
+the superadmin is; the command refuses to run without it, and refuses to create
+an account for an address that has never signed up unless you pass `--create`.
+
+## Creating and deleting accounts
+
+Superadmin only — not merely admin. Creating an account is how you get into the
+product, so it belongs to the authority that can grant admin and to no lower
+one.
+
+**Create** generates a 20-character password and shows it **once**. It is never
+stored in plaintext and there is no way to read it back, so the UI presents it
+as final rather than implying it can be retrieved. If the operator loses it, the
+answer is a reset, not a lookup. New accounts are **not** email-verified,
+because nothing has proved they control the address — claiming otherwise would
+leave a password reset as the only remaining proof.
+
+**Delete** cascades, and permanently: `Site.ownerId` is `onDelete: Cascade`, and
+`Site` cascades to `CrawlRun`, `PageSnapshot`, `QueryPerformance`,
+`TargetKeyword`, `StrategyReport`, `SyncRun`, `Competitor`, `CompetitorSerp`,
+`KeywordMetric` and `PropertyAccess`. One `User` row therefore destroys every
+site that customer owns, every crawl of it, every stored page and every strategy
+report they ever generated. Three accounts are refused outright:
+
+| Refusal | Why |
+| --- | --- |
+| the superadmin named by `SUPERADMIN_EMAIL` | deleting it leaves the environment naming an account that does not exist |
+| the account you are signed in as | self-deletion from the session you are signed in with is how an operator locks themselves out mid-task |
+| the last admin | fewer than that and nobody can promote anyone again |
+
+The exact address must be typed to confirm — not a prefix, not a substring. And
+the control shows the inventory first, so the operator knows what is about to go.
+
+One consequence worth stating: `GoogleAccount` is keyed by the Google address,
+not by `userId`, so those rows **survive** an account deletion with their
+encrypted refresh tokens intact. Re-linking works if the same Google address
+connects again. That is a deliberate choice — dropping the row would revoke a
+token the person did not ask us to revoke — but it is not obvious, so the UI
+says it rather than leaving the operator to guess.
+
+The refusals live in `src/lib/admin/accounts.ts` and are duplicated in the
+buttons. That is not redundancy for its own sake: the button is the affordance,
+the module is the enforcement, and an HTTP request can walk past the first.
+
+## The guards, and the one that was wrong first
+
+`src/lib/auth/admin-guard.ts` exports four functions, and the split between them
+is load-bearing:
+
+| | Pages | API |
+| --- | --- | --- |
+| Admin | `requireAdminUser` → redirect | `adminApiUser` → **403 JSON** |
+| Superadmin | `requireSuperadminUser` → redirect | `superadminApiUser` → **403 JSON** |
+
+The first version used the redirecting guard in the API routes. That was a real
+bug, not a style question: `fetch` follows a redirect by default, so an API
+route answering `307` sent the client to `/signin`, which serves **200 with an
+HTML body**. The client saw `response.ok === true`, called `router.refresh()`,
+and reported a saved plan that had never been saved. The only symptom would have
+been a plan that quietly did not move.
+
+Every admin control now checks `response.ok` and shows the server's own error
+in the cell that failed, and none of them flip their label before the server
+confirms — this is billing and privilege, where an optimistic update that is
+wrong is worse than a slow one.
+
+Refusals are logged, with the route that was tried and the caller's address:
+
+```json
+{"event":"auth_denied","surface":"admin","route":"admin/users/plan","email":"…"}
+```
+
+An admin reaching for `/admin/admins` logs at `info` — that is an admin who has
+not been told they cannot do it. A signed-in non-admin reaching any admin route
+logs at `warn`, because that is what a hijacked session probing for a way in
+looks like, and nothing else in the logs would show it.
+
+## Upgrade requests are a queue now
+
+`/api/upgrade-request` writes an `UpgradeRequest` row **before** it sends the
+email. The queue is the mechanism; the email is the notification that someone
+should look at it. When the mail provider is unset, rate-limited or broken, the
+request still exists and the customer is told exactly that — the old behaviour
+deleted nothing because there was nothing to delete, and it claimed the request
+was "logged in the server log", which is not a queue anyone works from.
+
+The customer picks the tier. The profile page renders one button per tier they
+could actually move to, with the price in the label, because "Upgrade" with no
+target leaves the choice to the customer's guesswork and the admin to guess which
+tier they meant — and approve moves the plan.
+
+Approve and reject are one transaction (`src/app/api/admin/requests/route.ts`):
+
+- **Approve** moves the account to the requested tier and closes the request.
+  Half-applied is not representable: either both commits or neither does.
+- **Reject** closes the request and never touches the account.
+- Approving an already-closed request is `409`, not a second success, so two
+  admins with the same row open cannot both believe they moved it.
+
+## What the plan menu cannot do wrong
+
+The options in `/admin/users` are rendered from `PLANS`, not typed out, so the
+tiers on screen are the tiers the pricing page advertises and the tiers
+`plan-gate.ts` enforces. There is no fourth place to add a plan by hand, and the
+select cannot produce a value the database would reject.
+
+Moving to Trial restamps the clock; moving to a paid tier clears `trialEndsAt`,
+so a paid row can never carry a trial date. Both rules live in the API route and
+in `plans:set`, not in the UI, so a second caller cannot skip them.
+
+## Verified
+
+Against a real database and a real session, not by reading the code:
+
+| | |
+| --- | --- |
+| Tests | **601** passing (33 new: 15 admin role rules, 15 account lifecycle guards, 1 plan-enum contract, 2 others) |
+| Typecheck / build | clean |
+| Anonymous → any `/admin` page | 307 to `/signin?next=/admin` |
+| Signed-in non-admin → `/admin` | 307 to `/app`; API 403 JSON, no redirect |
+| Non-admin → admin API | 403 and an `auth_denied` event naming the route |
+| Request → approve | plan moves, `trialEndsAt` cleared, row `approved` |
+| Request → reject | row `rejected`, plan **unchanged** |
+| Approve twice | 409 "no longer open" |
+| Grant admin as superadmin | 200; that account then reaches `/admin/users` but `/admin/admins` redirects |
+| Grant admin as a plain admin | 403 |
+| Revoke the superadmin | 400, refused in the app and in `admin:set` |
+| Unknown plan / `plan: "trial"` on upgrade | 400 with the reason |
+| Failed fetch in every control | error shown in the row; label does not flip |
+| `admin:bootstrap` rotation | old password 401, new password 200, role still resolves |
+| `admin:bootstrap` on an unknown address | refuses without `--create` |
+| `admin:bootstrap` on a short password | refuses, minimum 12 |
+| Created account signs in | 200 with the returned password; reaches `/app`, 403 on `/api/admin/*` |
+| Created account's ids | `accountId === user.id`, 32 chars, `credential` — what Better Auth looks up |
+| Created account's stored password | scrypt envelope, never the plaintext |
+| Created account's email | normalised to lowercase before insert |
+| Delete: prefix / substring of the address | 400, refused |
+| Delete: exact address, different case and padding | accepted, by design |
+| Delete: superadmin / yourself / last admin | 409, refused in all three, and 403 for a non-superadmin caller |
+| Delete cascade | user, site and crawl all confirmed gone afterwards |
+| Delete inventory | matched reality (1 site, 1 crawl) before the confirm |
+| Non-superadmin view | no create form, no delete column, plan editor still present |
+| Audit | `admin_user_created` and `admin_user_deleted` with the actor and the counts |
+
+## Still not done
+
+- **Deleting an account is not reversible and there is no trash.** The cascade
+  is permanent by design — a soft delete across eleven tables is a second schema
+  to keep correct — but "no undo" is a real operational limit. The guards stop
+  the catastrophic cases; nothing stops a correct deletion of the wrong account.
+- **No invitation.** A created account gets a generated password that a human
+  must pass on. The right flow is an emailed invite, which needs
+  `RESEND_API_KEY` — already the single highest-value missing key, and now
+  blocking three features rather than one.
+- **No audit history for plan changes.** Creating and deleting an account writes
+  a log line, but there is no table of who moved which account, when. Deletion in
+  particular is destructive and the only record is stdout JSON.
+- **No search or paging.** Users and requests are capped at 200 rows and say so
+  on screen. At a few hundred accounts the honest fix is search, which is a
+  feature with its own tests.
+- **Admins can read every site's data but cannot delete it.** The site list is
+  read-only by design. Cross-tenant deletion, competitor lookups and Search
+  Console property listing stay behind the pre-existing `isOperator` flag, which
+  is the broadest privilege in the product. Admin was deliberately *not* bundled
+  with it: an admin who fat-fingers a site id cannot remove a customer's data.
+  Whether an admin should ever be able to act on another tenant's site is a
+  product call, not a technical one.
+- **The upgrade queue is still a human handoff.** Approving moves a plan without
+  taking payment. That is correct while there is no checkout (Part 5) and wrong
+  the moment there is one: the approve button must become the webhook's job
+  before a card is ever charged.
+
+---
+
+# Part 11 — the email console
+
+## What was actually blocked
+
+Three features depend on `RESEND_API_KEY`, and all three failed **silently**, in
+ways that were indistinguishable from each other:
+
+| Feature | Degradation | How bad |
+| --- | --- | --- |
+| **Password reset** | The flow reports success and nothing is sent | **Worst.** An account that cannot be recovered into, with nobody alerted |
+| **Free scan report** | The scan runs and the report is on screen | Visible |
+| **Upgrade notices** | The queue exists but nobody is told to work it | Silent |
+
+The password reset is the one that mattered. Its failure is deliberately hidden
+from the user — telling someone "we could not send your reset email" is itself an
+account-existence oracle — which meant the only place the truth existed was
+stdout. "Password resets are broken" was not knowable from the product.
+
+Four states all produced the same useless message:
+
+1. No `RESEND_API_KEY`.
+2. No `EMAIL_FROM`.
+3. `EMAIL_FROM` on Resend's shared `onboarding@resend.dev`, which delivers
+   **only to the address owning the API key**. Configured, and useless for every
+   customer.
+4. `EMAIL_FROM` on a domain not verified in Resend, so every send is rejected.
+
+Buying a domain and setting `EMAIL_FROM` to it does **not** fix this. The domain
+also has to be verified in Resend, and SPF/DKIM are DNS records this application
+cannot read.
+
+## The readiness report
+
+`src/lib/email/readiness.ts` tells those four apart, and separates two kinds of
+bad news that were previously conflated:
+
+- **`problems`** — wrong and fixable. This is what the red count is.
+- **`caveats`** — what cannot be checked from here. Verification lives in Resend
+  and DNS is outside this application.
+
+That split matters. A red count an operator can do nothing about teaches people
+to ignore red counts, so a correctly configured deployment shows **zero**
+problems and one caveat.
+
+It also refuses to call the onboarding domain "sending". That is the trap worth
+naming: it passes every configured-ness check and fails 100% of customer-facing
+sends.
+
+## `/admin/email`
+
+**Read** is available to any admin — diagnosing a mail problem is the ordinary
+case, and a customer saying "I never got the reset link" needs it. **Sending**
+is superadmin-only, because a message that reaches a stranger is not a read-only
+act.
+
+### Send a test
+
+Sends the password-reset template to an address you type. Two deliberate choices:
+
+- **It sends the reset template, not a "test" template.** The reset email has the
+  most that can go wrong — an absolute link, your branded sender, an expiry claim,
+  a preheader — so if it arrives, the other two will too. A test template would
+  prove less.
+- **There is no default recipient.** Sending to yourself is the one case the
+  onboarding domain permits, so a self-send would pass while every customer-facing
+  send failed. That is the bug you would ship.
+
+The link in the console email is inert. A tool that minted live reset tokens for
+an arbitrary address would be an account-takeover endpoint behind a login.
+
+### The self-test escape hatch
+
+While still on the onboarding domain, everything refuses to send — which is
+correct, and makes setup untestable. So `EMAIL_SELF_TEST_TO` names **one** address
+you control, and the console's test send is permitted to that address only.
+
+The rule is enforced in `sendEmail`, not in the route that calls it, because a
+route handler is one refactor away from passing the wrong flag:
+
+> No customer-facing message ever leaves through Resend's shared onboarding
+> domain.
+
+A customer's password reset is refused rather than attempted, even when the
+recipient happens to be the API key's owner — because the rule is about the
+*kind*, and a customer-facing kind pointed at the owner today becomes a
+customer-facing send the moment the recipient changes.
+
+### The delivery log
+
+Every attempt, with the reason it failed, and the **exact text as composed**.
+Re-rendering would use current data — a rescored site, a consumed reset token —
+so "send it again" would send something different from what was originally sent.
+For a support tool that quotes a customer what they received, that is worse than
+useless.
+
+Each row can be closed by hand: copy the body, paste it into your own mail
+client, send it, then mark it. That endpoint does **not** send anything — it
+records that a human did. A "send manually" button that secretly used the same
+broken provider would report success while nothing left, which is precisely the
+bug the table exists to expose.
+
+## The templates were rebuilt
+
+They were written during the dark era and still carried `#0b0d12` backgrounds
+while the product is bright and white. That is not cosmetic: the inbox is where
+a customer meets the brand first, and an email that looks like a different
+product than the site it came from reads as phishing to anyone paying attention.
+
+All three now share one frame (`src/lib/email/template.ts`) — inline CSS only,
+because mail clients strip `<style>` and ignore `class`, so a stylesheet-based
+email renders correctly in exactly the client its author tested in. The palette
+is the same one `globals.css` uses.
+
+Behaviour the original tests pinned was **restored, not weakened**: findings
+sorted worst-first, at most five with "Plus N more", the "a score is not a
+promise" limitation stated with its backlinks caveat, and — held as a hard line —
+no opt-out link on a report someone explicitly asked for.
+
+The upgrade-request template no longer tells the operator to open a terminal when
+there is a button in front of them. It leads with `/admin/requests`.
+
+## One leak, closed
+
+`/api/leads` returned the provider's failure reason to the public scan form, so
+a stranger submitting a free scan saw *"Email is not configured on this
+deployment"* — a free map of how the deployment is misconfigured. The response
+now carries a boolean and one safe sentence; the reason is in `/admin/email`.
+
+## Your setup, in order
+
+You already have a working `RESEND_API_KEY` in `.env.local`. From here:
+
+1. **Today, before any domain exists.** Set `EMAIL_FROM` to
+   `onboarding@resend.dev` and `EMAIL_SELF_TEST_TO` to your own address. Both are
+   in your `.env.local` now. `/admin/email` → *Send a test* proves the key, the
+   templates and the console end to end, and the test email arrives.
+2. **When you buy the domain.** Add it under Resend → Domains, publish the SPF
+   and DKIM records it gives you, and set `NEXT_PUBLIC_SITE_URL` to the real
+   origin — the reset link must match the origin customers sign in on.
+3. **Then** set `EMAIL_FROM` to that domain and delete `EMAIL_SELF_TEST_TO`.
+   `/admin/email` will stop reporting problems, and all three blocked features
+   start working with nothing else deployed.
+
+## Verified
+
+| | |
+| --- | --- |
+| Tests | **628** passing (42 in the email suite, 24 new) |
+| Typecheck / build | clean |
+| Real send via the onboarding domain | accepted by Resend, `01a1081d-882e-75c2-855c-c8d0980daa36` |
+| Customer reset while on the onboarding domain | **refused**, recorded with the reason, `email_failed` event |
+| Self-test to a non-allow-listed address | 400, with the allow-list named |
+| Self-test with a near-miss address (`owner@example.co`, prefix, suffix) | refused |
+| Self-test with pasted whitespace / different case | accepted |
+| Manual closure | `failed` → `sent by hand`, count moved 0 → 1 |
+| Public `/api/leads` response | boolean + safe sentence; no env var names |
+| Readiness on a correct config | `sending: true`, **0 problems**, 1 caveat |
+| Overflow at 800px | none |
+
+## Still not done
+
+- **`NEXT_PUBLIC_SITE_URL` and `BETTER_AUTH_URL` are not cross-checked.** They
+  are separate variables with separate jobs — canonical URLs and the links
+  inside every email, versus cookie origin and Better Auth's own redirects. When
+  they disagree, a password reset triggered on localhost emails a link to
+  production, which is a different database with different accounts. `.env.example`
+  and the operator commands section both say so, but nothing in code refuses to
+  run when they disagree. That is a real gap, not a documentation fix.
+- **Sending a password reset manually means copying a link that may have
+  expired.** Tokens last an hour. A stored delivery from yesterday is a dead
+  link, and the operator's only fix is to ask the customer to request again,
+  which creates a second row. Minting a fresh token on demand would need
+  Better Auth's token internals, which is a coupling worth more than the feature.
+- **No bounce or complaint handling.** Resend reports delivery events; nothing
+  consumes them. A hard bounce is invisible here.
+- **No unsubscribe footer that actually unsubscribes.** The scan report is
+  transactional and deliberately has no opt-out, which is correct. The moment a
+  genuinely marketing email exists it needs a real preference centre, not a link
+  that goes nowhere.
+- **The delivery log is unbounded.** 200 rows shown, no retention job, no
+  pagination. At pilot volume that is fine and at real volume it is not.
+
+---
+
+# Part 12 — the crawl was silently broken
+
+## What it looked like
+
+Every site crawled since 4 October returned **0 pages, score 92, one HIGH
+finding** — including sites that had crawled perfectly the day before. 92 looked
+like a hardcoded fallback, and the same number on unrelated sites is what made it
+look like one.
+
+It was not a hardcode. `pagesFailed: 1` produced exactly one HIGH finding
+(`sitemap.missing`, weight 5) against a penalty budget of 60, because there were
+no pages to scale the budget with:
+
+```
+100 − (5 ÷ 60) × 100 = 91.67 → 92
+```
+
+Every broken crawl had **identical input**, so every one produced an identical
+score. A constant is what a constant input produces.
+
+## The actual bug
+
+The SSRF hardening replaced `fetch` with a pinned transport: DNS is resolved,
+every address is checked to be publicly routable, and the socket is forced to
+dial the validated address via Node's `lookup` hook. That closes the DNS
+rebinding window, where a hostname resolves to a public IP during validation and
+an internal one at connect time.
+
+Node's `lookup` hook has **two signatures**, and picks between them from the
+`options` argument it passes:
+
+| `options.all` | Expected callback |
+| --- | --- |
+| falsy | `callback(err, address, family)` |
+| `true` | `callback(err, [{ address, family }])` |
+
+`pinnedLookup` ignored `options` and always used the first form. Since Node 20,
+`net.connect` defaults `autoSelectFamily` to true and therefore calls the hook
+with `all: true` for Happy Eyeballs. Node read the returned string as the array,
+took `addresses[0].address`, found `undefined`, and every request died with:
+
+```
+ERR_INVALID_IP_ADDRESS: undefined
+```
+
+which the transport reported as `FETCH_FAILED` — **"That page could not be
+reached."**
+
+## Why it was so hard to see
+
+- It presented as the target site being unreachable, which is indistinguishable
+  from the site being down. Both redirect-following sites and a plain static site
+  failed identically.
+- Sites crawled on 1–2 October worked. The trigger was Node's behaviour change,
+  not a code edit — so "it worked yesterday" was true and useless.
+- No test covered the `lookup` contract. The suite pinned what the transport
+  *refuses* (loopback, private ranges, rebinding) and never that it can
+  successfully dial, so a total failure was invisible to CI.
+- The one HIGH finding was `sitemap.missing`, which is itself a symptom of a
+  failed fetch. A crawler that cannot fetch reports that the site has no sitemap.
+
+The fix branches on `options.all`, and still returns only the validated address
+in both forms — handing Node a list we had not checked would reopen the very hole
+the pinning exists to close.
+
+## The lesson worth keeping
+
+**A guard that cannot be exercised as a success path is not tested.** This suite
+proved the transport refuses bad input very thoroughly and never proved it works.
+Five tests now pin the `lookup` contract in both directions, and they were
+confirmed to fail with the fix reverted.
+
+## Also in this part: the brand
+
+`Techia SEO` is now **`teChia SEO`**, from `BRAND` in `src/lib/brand.ts` — one
+constant, so the rename was one edit rather than a grep across the app.
+
+Deliberately **not** renamed:
+
+- `techiadigital.com` and `techiacourses@gmail.com` — real domains and addresses.
+  Changing the string would not change the domain, only break the link.
+- Test fixtures that represent *other* websites (`Techiadigital` as crawled page
+  content, `www.TechiaDigital.com` as a URL-normalisation case).
+- `docs/PRIVACY.md` and `docs/TERMS.md`, which name the **legal entity** rather
+  than the product. If that entity is wrong, it needs a human and a solicitor —
+  silently restyling a legal name would be worse than leaving it visibly stale.
+
+`CRAWLER_USER_AGENT` is still `OC-SEO-Audit/0.1`. It never carried the old brand,
+and changing it would alter what site owners see in their logs and any allowlist
+they have built around it. Worth changing deliberately, not as a side effect of
+a rename.
+
+## Verified
+
+| | |
+| --- | --- |
+| Tests | **633** passing (+5 for the `lookup` contract) |
+| Typecheck / build | clean |
+| Regression tests fail without the fix | confirmed by reverting it |
+| Crawl before | 0 pages, 1 failed, score 92, phantom `sitemap.missing` |
+| Crawl after, same site | 5 pages, 0 failed, 24 real issues, score 69 |
+| Through the real API (`POST /api/audits`) | 201, 5 crawled, 0 failed, score 69 |
+| Brand | `teChia SEO` in `<title>`, wordmark, dashboard, footer; 0 occurrences of the old name in rendered output |

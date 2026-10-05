@@ -377,6 +377,14 @@ enum Severity {
   INFO
 }
 
+/// The plans teChia SEO offers. The only source of allowed plan names:
+/// a typo is a bug the database rejects, not a setting that resolves.
+enum Plan {
+  trial
+  personal
+  agency
+}
+
 /// A keyword a site is trying to rank for.
 model TargetKeyword {
   id          String   @id @default(cuid())
@@ -424,18 +432,26 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  /// Commercial plan. Null in the database but defaulted to "trial" on read, so
-  /// an account created before pricing existed still resolves to a real plan
-  /// rather than throwing on a lookup.
-  plan String @default("trial")
+  /// Commercial plan. Set only via the plan enum — a value outside
+  /// `trial|personal|agency` cannot be stored at all. Operators change it
+  /// through the admin console or `npm run plans:set`.
+  plan Plan @default(trial)
 
   /// When the trial ends. Null on a paid plan, which is how "expired trial" is
   /// told apart from "never had one".
   trialEndsAt DateTime?
 
-  /// Set when the account is operated by us rather than a paying customer.
-  /// The operator sees unowned sites and can claim them.
+  /// Cross-tenant access for our own account, and a *separate* power from the
+  /// admin role below: an operator can read and delete any site regardless of
+  /// owner, an admin cannot. Kept as-is because site deletion, competitors and
+  /// Search Console property listing all widen their tenancy scope on it. Do
+  /// not grant it casually — it is the broadest privilege in the product.
   isOperator Boolean @default(false)
+
+  /// Admin role for the operator console: plans, upgrade requests, the
+  /// cross-tenant site list. Set through Prisma or the superadmin console —
+  /// never at signup, never by a public endpoint. See README Part 10.
+  isAdmin Boolean @default(false)
 
   /// Opt-in to product email. Separate from account email, because a transactional
   /// receipt and a marketing list are different consents under GDPR.
@@ -445,6 +461,8 @@ model User {
   sessions  Session[]
   accounts  Account[]
   leads     Lead[]
+  upgradeRequests UpgradeRequest[]
+  emails    EmailDelivery[]
 
   @@index([plan])
 }
@@ -510,6 +528,136 @@ model Verification {
   @@index([identifier])
 }
 
+/// Every outbound email this product has tried to send.
+///
+/// ## Why a table exists for something a provider already stores
+///
+/// Resend keeps its own log, but three of this product's failure modes are
+/// invisible from inside a provider dashboard and must not be swallowed:
+///
+/// 1. **`RESEND_API_KEY` unset.** The single biggest one. The provider is a
+///    `NullProvider` that returns `{ ok: false }`, and two of the three callers
+///    cannot tell the user — a password-reset failure must not, or it becomes an
+///    account-existence oracle. So before this table existed, "passwords resets
+///    are broken" was knowable only by grepping stdout.
+/// 2. **A swallowed rejection.** A 402 from Resend (quota) looks identical to
+///    an unconfigured deployment unless somebody checked the logs.
+/// 3. **A send that was never attempted.** Not applicable to the three callers
+///    today, but the moment rate limiting or a queue lands it will be, and the
+///    difference between "failed" and "never tried" is the whole diagnosis.
+///
+/// The rendered `subject`, `text` and `html` are stored rather than regenerated
+/// on demand. Re-rendering would use *current* data — a rescored site, a
+/// withdrawn tier, a consumed reset token — so "send it again" would send
+/// something different from what was originally sent. For a support tool that
+/// quotes a customer what they received, that is worse than useless.
+///
+/// This is transactional mail only. Nothing marketing goes through here, and
+/// the table is not a subscribe list: it records what we sent to people who
+/// asked us to send it.
+model EmailDelivery {
+  id     String @id @default(cuid())
+  /// Where it was headed. Kept even after the address is deleted, because the
+  /// record of what we sent is the point.
+  to     String
+  subject String
+  /// Which template, so the console can group and re-send by kind.
+  kind   EmailKind
+  status EmailStatus @default(queued)
+
+  /// Provider's own id, when the message was accepted.
+  providerId String?
+  /// Why it did not send. Truncated: a provider error body can be enormous and
+  /// can echo the key back.
+  error     String?
+  /// Set when an operator sent this by hand instead — through their own mail
+  /// client, or by pasting the text into a support chat. The row is then
+  /// closed by a person rather than by a provider.
+  manualAt  DateTime?
+
+  text String
+  html String
+
+  createdAt DateTime @default(now())
+  sentAt    DateTime?
+
+  /// Optional links to whatever prompted the message, so "why was this sent"
+  /// and "what happened to this customer" are one query rather than a join
+  /// across three tables.
+  userId           String?
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  leadId           String?
+  lead             Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  upgradeRequestId String?
+  upgradeRequest   UpgradeRequest? @relation(fields: [upgradeRequestId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([kind, createdAt])
+  @@index([to])
+  @@index([userId])
+}
+
+enum EmailKind {
+  /// The free scan report a visitor asked for.
+  scan_report
+  /// Better Auth's password reset link.
+  password_reset
+  /// The operator notification when a customer asks to change tier.
+  upgrade_request
+  /// An account created from the admin console.
+  account_created
+  /// A delivery test from the email console.
+  test
+}
+
+enum EmailStatus {
+  /// Handed to the provider, outcome unknown until it reports back.
+  queued
+  /// Accepted by the provider.
+  sent
+  /// The provider refused it, or none was configured.
+  failed
+  /// An operator sent it by hand. Terminal, like `sent`, but ours.
+  manual
+}
+
+/// Someone asking to move to a different tier.
+///
+/// Checkout does not exist yet, so an upgrade is a row in this queue plus an
+/// email to the operator. Nothing on the account changes until an admin
+/// approves it in `/admin/requests` (which moves the plan and closes this row in
+/// one transaction) or an operator runs `npm run plans:set`. Rejecting closes
+/// the row and leaves the account untouched.
+model UpgradeRequest {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Copied from the session at request time, never from the request body: the
+  /// queue has to survive the customer changing their address or deleting the
+  /// account before we answer.
+  email  String
+  /// The tier they asked for. Enum-typed, so a request for a plan we do not
+  /// offer cannot be recorded in the first place.
+  plan   Plan
+  /// Free-form note. Length capped by the request schema, not by this column.
+  note   String?
+  status UpgradeRequestStatus @default(pending)
+  createdAt   DateTime @default(now())
+  processedAt DateTime?
+
+  /// Operator notifications we tried to send about this request.
+  emails EmailDelivery[]
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+enum UpgradeRequestStatus {
+  pending
+  approved
+  rejected
+}
+
 /// Someone who gave us an email address for a free scan.
 ///
 /// Separate from `User` on purpose: a lead has not signed up, has no password,
@@ -530,6 +678,10 @@ model Lead {
 
   ownerId String?
   owner   User?   @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
+  /// Report emails we tried to send for this lead. Set-null on delete so the
+  /// record of "we emailed this person a report" outlives the lead row.
+  emails EmailDelivery[]
 
   @@index([email])
   @@index([createdAt])

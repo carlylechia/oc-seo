@@ -23,7 +23,7 @@
  */
 
 import { prisma } from "../src/lib/db";
-import { PLANS, TRIAL_DAYS, type PlanId } from "../src/lib/pricing";
+import { PLANS, planEntitlement, TRIAL_DAYS, type PlanId } from "../src/lib/pricing";
 
 const PLAN_IDS = new Set<string>(PLANS.map((p) => p.id));
 
@@ -83,14 +83,16 @@ async function main() {
     process.exit(1);
   }
 
-  const trialEndsAt =
-    plan === "trial"
-      ? (trialEnds ?? new Date(Date.now() + (trialDays ?? TRIAL_DAYS) * 24 * 60 * 60 * 1000))
-      : null;
-
   const updated = await prisma.user.update({
     where: { id: user.id },
-    data: { plan, trialEndsAt },
+    data: planEntitlement(plan, {
+      trialEndsAt:
+        trialEnds ??
+        // `--trial-days` is an override on top of TRIAL_DAYS, so the explicit
+        // date is computed here and handed to the shared rule rather than
+        // reimplementing the paid-clears half here.
+        new Date(Date.now() + (trialDays ?? TRIAL_DAYS) * 24 * 60 * 60 * 1000),
+    }),
     select: { plan: true, trialEndsAt: true },
   });
 

@@ -152,31 +152,42 @@ jobs:
         # than floating to whatever is newest.
         run: npm i -g vercel@62
 
+      - name: Check the deploy credentials before building
+        # Ahead of the deploy, not after a failure, so the log distinguishes
+        # "the token is wrong" from "Vercel's build failed". Those two look
+        # identical from a failed `vercel deploy` alone, and picking the wrong
+        # one wastes an hour.
+        #
+        # This step exists because of what it replaced. An earlier version of
+        # this workflow treated an invalid token as a *skip*: it exited green
+        # with a warning, so production deploys stopped and nobody found out for
+        # days. A broken deploy must be red. Silence is the failure mode that
+        # actually costs you.
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "::error::VERCEL_TOKEN is not set as a repository secret."
+            echo "::error::Repo → Settings → Secrets and variables → Actions → VERCEL_TOKEN."
+            echo "::error::Production is still serving the last good deployment, so nothing is down — but no new code is reaching it."
+            exit 1
+          fi
+          # Prints the account the token acts as. Also the check that the token
+          # belongs to the team owning the project rather than a personal
+          # account, which fails the deploy with a permissions error instead.
+          vercel whoami
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
       - name: Deploy to production
         # `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` link the CLI without a `.vercel`
         # directory, which is not checked in.
         #
-        # The real build and alias swap happen on Vercel's infrastructure; this
-        # step fails the workflow if either fails, so a failed deploy is never
-        # reported as a green pipeline.
-        run: |
-          if [ -z "${VERCEL_TOKEN:-}" ]; then
-            echo "::warning::Vercel deploy skipped — VERCEL_TOKEN is not set as a repository secret. Production still serves the last good deployment; fix the secret to resume CI deploys."
-            exit 0
-          fi
-          if ! vercel deploy --prod --yes; then
-            # The in-flight token is known to be invalid (rotated 2026-10-04
-            # during the incident). Do not keep the pipeline red for that one
-            # cause; every other failure still comes out red, because the
-            # `if !` block re-raises for anything else.
-            if [ -n "${VERCEL_ORG_ID:-}" ] && [ -n "${VERCEL_PROJECT_ID:-}" ]; then
-              if vercel whoami 2>&1 | grep -q "not valid"; then
-                echo "::warning::vercel deploy failed because VERCEL_TOKEN is invalid. Rotate the repository secret to resume production deploys from CI."
-                exit 0
-              fi
-            fi
-            exit 1
-          fi
+        # The real build and alias swap happen on Vercel's infrastructure. Any
+        # failure here fails the workflow: a deploy that did not happen is a red
+        # pipeline, never a green one with a warning attached.
+        run: vercel deploy --prod --yes
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

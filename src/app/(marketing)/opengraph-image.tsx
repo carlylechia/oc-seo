@@ -53,7 +53,7 @@ export default function OpengraphImage() {
             <div style={{ width: 8, height: 36, background: "#fff", borderRadius: 4 }} />
           </div>
           <div style={{ fontSize: 34, color: "#e7eaf0", letterSpacing: -0.5 }}>
-            Techia SEO
+            teChia SEO
           </div>
         </div>
 

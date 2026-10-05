@@ -25,7 +25,8 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
     reportUrl: string;
     score?: number;
     emailSent: boolean;
-    emailReason?: string;
+    /** Public-safe copy only. Never the provider's reason. */
+    emailMessage?: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -61,7 +62,7 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
         reportUrl: body.reportUrl,
         score: body.score,
         emailSent: body.emailSent,
-        emailReason: body.emailReason,
+        emailMessage: body.emailMessage,
       });
     } catch {
       setError("Something went wrong. Try again.");
@@ -85,10 +86,11 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
             </>
           ) : (
             <>
-              <strong>We could not send the email</strong>
-              {result.emailReason ? ` — ${result.emailReason}` : "."} Nothing was
-              charged and your address was not passed to anyone. The full report is
-              on the link below, and this page stays live.
+              <strong>We could not send the email just now.</strong>{" "}
+              {result.emailMessage ?? "Nothing is wrong with your request."}{" "}
+              Nothing was charged, your address was not passed to anyone, and the
+              full report is on the link below — which stays live whether or not
+              the email arrives.
             </>
           )}
         </p>

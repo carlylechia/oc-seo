@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND } from "@/lib/brand";
 import {
   AUTOCOMPLETE_ENABLED,
   expandSeed,
@@ -112,7 +113,10 @@ describe("suggest", () => {
     await suggest("dental implants", { market: "en-GB" });
 
     const headers = fetchSpy.mock.calls[0]![1]!.headers as Record<string, string>;
-    expect(headers["user-agent"]).toContain("TechiaSEO");
+    // Read from the brand constant rather than a literal, so a rename cannot
+    // turn this into a false failure — or worse, leave it asserting a name the
+    // product no longer uses.
+    expect(headers["user-agent"]).toContain(BRAND.replace(/\s+/g, ""));
     // A Chrome UA string is what a scraper sends; this is not a scraper.
     expect(headers["user-agent"]).not.toMatch(/Chrome|Mozilla/);
   });

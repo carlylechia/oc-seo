@@ -47,6 +47,8 @@ interface AppShellProps {
   /** Display name. The email lives only in the profile page, never in chrome. */
   userName: string | null;
   planLabel: string;
+  /** Set when the account is an admin: only those see the Admin rail link. */
+  isAdmin?: boolean;
   children: React.ReactNode;
 }
 
@@ -54,6 +56,20 @@ interface AppShellProps {
 function titleFor(pathname: string, sites: SidebarSite[]): string {
   if (pathname === "/app") return "Overview";
   if (pathname === "/profile") return "Profile";
+  // One entry per admin screen rather than a blanket "/admin" match: with six of
+  // them, a top bar that always said "Admin" gave no way to tell which page you
+  // were on, and these are the pages where that matters most.
+  const adminTitles: [string, string][] = [
+    ["/admin/users", "Users"],
+    ["/admin/requests", "Upgrade requests"],
+    ["/admin/sites", "Sites"],
+    ["/admin/admins", "Admins"],
+    ["/admin/email", "Email"],
+  ];
+  for (const [prefix, title] of adminTitles) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return title;
+  }
+  if (pathname.startsWith("/admin")) return "Admin";
 
   const site = sites.find((s) => pathname.startsWith(`/sites/${s.id}`));
   if (site) return site.name ?? site.origin;
@@ -63,7 +79,7 @@ function titleFor(pathname: string, sites: SidebarSite[]): string {
   return "";
 }
 
-export function AppShell({ sites, userName, planLabel, children }: AppShellProps) {
+export function AppShell({ sites, userName, planLabel, isAdmin = false, children }: AppShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -192,6 +208,17 @@ export function AppShell({ sites, userName, planLabel, children }: AppShellProps
         </nav>
 
         <div className="app-sidebar-foot">
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className={`side-link${pathname.startsWith("/admin") ? " is-current" : ""}`}
+              aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+              title="Admin"
+            >
+              <Icon name="settings" size={18} />
+              <span>Admin</span>
+            </Link>
+          ) : null}
           <Link
             href="/profile"
             className={`side-link${onProfile ? " is-current" : ""}`}
@@ -275,7 +302,7 @@ export function AppShell({ sites, userName, planLabel, children }: AppShellProps
             <Link href="/">Back to the website</Link>
           </p>
           <p className="small muted footer-disclaimer">
-            Techia SEO describes issues verifiable from a page source. It is not
+            teChia SEO describes issues verifiable from a page source. It is not
             a guarantee of search rankings.
           </p>
         </footer>
