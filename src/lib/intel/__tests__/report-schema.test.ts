@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseStoredReport } from "@/app/(app)/sites/[id]/report-schema";
+import { parseStoredReport } from "@/lib/intel/report-schema";
 
 const validRow = {
   id: "report-1",

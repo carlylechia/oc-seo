@@ -606,6 +606,8 @@ enum EmailKind {
   upgrade_request
   /// An account created from the admin console.
   account_created
+  /// A site's SEO report, emailed to a client with the PDF attached.
+  site_report
   /// A delivery test from the email console.
   test
 }

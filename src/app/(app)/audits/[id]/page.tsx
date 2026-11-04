@@ -9,6 +9,7 @@ import {
   type ReportIssue,
 } from "@/app/(app)/report-parts";
 import { IssueGroups, type RuleGroup } from "@/app/(app)/issue-groups";
+import { ReportActions } from "@/app/(app)/sites/[id]/report-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +121,7 @@ export default async function AuditResultsPage({
         <p className="section-label">Technical audit</p>
         <h2>Audit of {new URL(run.site.origin).hostname}</h2>
         <p className="progress-note">{run.summary}</p>
+        <ReportActions siteId={run.siteId} crawlRunId={run.id} />
       </div>
 
       <ScoreCard

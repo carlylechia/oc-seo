@@ -60,7 +60,7 @@ afterEach(() => {
 describe("on the onboarding domain", () => {
   it("refuses every customer-facing kind, whatever the recipient", async () => {
     const { selfTestAllowed } = await load();
-    for (const kind of ["password_reset", "scan_report", "upgrade_request", "account_created"] as const) {
+    for (const kind of ["password_reset", "scan_report", "upgrade_request", "account_created", "site_report"] as const) {
       const result = selfTestAllowed(OWNER, kind);
       expect(result.ok, `${kind} must be refused`).toBe(false);
       // Even to the owner's own address: the rule is about the *kind*, because
