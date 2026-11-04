@@ -47,11 +47,27 @@ import { securityEvent } from "@/lib/security/events";
  * sender exists yet.
  */
 
+export interface EmailAttachment {
+  filename: string;
+  /**
+   * Base64-encoded bytes. Resend's HTTP API takes base64 here; the SDK accepts
+   * a Buffer, but this layer talks to the API directly.
+   */
+  content: string;
+}
+
 export interface EmailMessage {
   to: string;
   subject: string;
   html: string;
   text: string;
+  /**
+   * Optional attachments. Only the site-report email uses these today, and the
+   * delivery row deliberately stores the message body rather than the bytes:
+   * a report can be regenerated, and keeping every PDF in the database would
+   * turn the delivery log into a file store.
+   */
+  attachments?: EmailAttachment[];
 }
 
 export interface EmailResult {
@@ -81,6 +97,35 @@ class NullProvider implements EmailProvider {
   }
 }
 
+/**
+ * The exact JSON Resend receives.
+ *
+ * Exported so the attachment shape can be tested without a network call or a
+ * database row. Getting this wrong is silent: the API accepts a message with an
+ * `attachments` field it does not recognise and simply delivers the mail
+ * without the document.
+ */
+export function toResendPayload(message: EmailMessage, from: string) {
+  return {
+    from,
+    to: [message.to],
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
+    ...(message.attachments?.length
+      ? {
+          attachments: message.attachments.map((attachment) => ({
+            filename: attachment.filename,
+            content: attachment.content,
+          })),
+        }
+      : {}),
+    // Transactional, not marketing. Saying so explicitly keeps it out of
+    // campaign audiences and documents that no opt-out is expected.
+    tags: [{ name: "category", value: "transactional" }],
+  };
+}
+
 class ResendProvider implements EmailProvider {
   readonly name = "resend";
 
@@ -96,16 +141,7 @@ class ResendProvider implements EmailProvider {
         authorization: `Bearer ${this.apiKey}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        from: this.from,
-        to: [message.to],
-        subject: message.subject,
-        html: message.html,
-        text: message.text,
-        // Transactional, not marketing. Saying so explicitly keeps it out of
-        // campaign audiences and documents that no opt-out is expected.
-        tags: [{ name: "category", value: "transactional" }],
-      }),
+      body: JSON.stringify(toResendPayload(message, this.from)),
     });
 
     if (!response.ok) {
@@ -219,6 +255,7 @@ export type EmailKind =
   | "password_reset"
   | "upgrade_request"
   | "account_created"
+  | "site_report"
   | "test";
 
 export interface SendOptions {

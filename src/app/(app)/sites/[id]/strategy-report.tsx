@@ -1,4 +1,4 @@
-import type { StoredReport } from "./report-schema";
+import type { StoredReport } from "@/lib/intel/report-schema";
 import { isHttpHref } from "@/lib/security/urls";
 
 /**

@@ -10,7 +10,7 @@ import { loadSiteTrend, loadPageTrends, loadSyncHealth } from "@/lib/site/trend"
 import { loadLatestReport, loadConsentState } from "@/lib/intel/strategy-service";
 import { listAccountsForOwner } from "@/lib/gsc/service";
 import { getSession, isOperator } from "@/lib/auth/session";
-import { parseStoredReport, type StoredReport } from "./report-schema";
+import { parseStoredReport, type StoredReport } from "@/lib/intel/report-schema";
 import { scoreBand } from "@/lib/audit/scoring";
 import { GscPanel } from "./gsc-panel";
 import { ConsentPanel } from "./consent-panel";
@@ -30,6 +30,7 @@ import { loadContentBriefs } from "@/lib/intel/brief-service";
 import { loadKeywordInsights } from "@/lib/intel/keyword-service";
 import { Icon } from "@/components/icon";
 import { isHttpHref } from "@/lib/security/urls";
+import { ReportActions } from "./report-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -323,6 +324,8 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
               </>
             ) : null}
           </p>
+
+          <ReportActions siteId={overview.site.id} />
         </div>
 
         {/* Every entry points at a section that is unconditionally rendered
