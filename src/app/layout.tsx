@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { BRAND, COMPANY, DESCRIPTION, SITE_URL } from "@/lib/brand";
 import { CookieNotice } from "@/components/cookie-notice";
@@ -32,6 +32,28 @@ const inter = Inter({
   // Trimmed to Latin. The full character set is several hundred kilobytes we
   // would never render, and the automatic fallback metric keeps the
   // system-substitute from being visibly wider while the font loads.
+  adjustFontFallback: true,
+});
+
+/**
+ * Playfair Display, for the display voice.
+ *
+ * A high-contrast transitional serif: delicate hairlines, dramatic thick/thin
+ * modulation, and an italic with the calligraphic swashes the brief asks for.
+ * It is loaded as a variable face with both styles, so a heading can move from
+ * roman to italic without a second family or a synthesised slant.
+ *
+ * Deliberately scoped to display type — headings, the wordmark, prices, scores
+ * and the ticker. Body copy, controls, tables and labels stay in Inter, because
+ * Playfair's hairlines are beautiful at 68px and disappear at 13px on a dark
+ * canvas. That split is what keeps the editorial character without trading
+ * away the legibility the product needs.
+ */
+const display = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+  style: ["normal", "italic"],
   adjustFontFallback: true,
 });
 
@@ -118,7 +140,7 @@ export default function RootLayout({
     // intentionally differ on this element.
     <html
       lang="en-GB"
-      className={`${inter.variable} ${mono.variable}`}
+      className={`${inter.variable} ${mono.variable} ${display.variable}`}
       suppressHydrationWarning
     >
       <head>

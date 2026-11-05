@@ -412,11 +412,21 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   color: var(--text);
-  letter-spacing: -0.022em;
   text-wrap: balance;
 }
 
-h4, h5, h6 {
+/* Display type. Playfair's thick/thin contrast needs air: the old sans
+   tracking (-0.022em) was tuned for Inter's even strokes and closes the
+   serif's counters at large sizes. */
+h1, h2, h3, h4 {
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  letter-spacing: -0.012em;
+}
+
+/* Small headings stay sans. At 13–15px the hairlines that make Playfair
+   distinctive are the first thing to vanish, and these are labels, not
+   headlines. */
+h5, h6 {
   letter-spacing: -0.014em;
 }
 
@@ -538,7 +548,7 @@ td a,
 .app-hero-title {
   margin: 0 0 6px;
   font-size: 26px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.012em;
 }
 
 .app-hero p {
@@ -590,9 +600,10 @@ td a,
 }
 
 .logo-word {
-  font-size: 17px;
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: var(--text);
   white-space: nowrap;
 }
@@ -760,10 +771,11 @@ td a,
 }
 
 .score-figure {
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
   font-size: 54px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
 }
 
 .score-band {
@@ -1818,9 +1830,18 @@ td a,
 .hero-title {
   font-size: clamp(38px, 7vw, 68px);
   line-height: 1.04;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.018em;
   margin: 0 0 20px;
   max-width: 16ch;
+}
+
+/* The italic is the swash voice: one phrase per page, not a costume for the
+   whole headline. A lighter weight keeps the swashes from reading as a
+   different typeface shouting beside the roman. */
+.hero-title em {
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.005em;
 }
 
 .hero-lede {
@@ -1885,7 +1906,7 @@ td a,
 .section-heading {
   font-size: clamp(27px, 3.4vw, 38px);
   line-height: 1.14;
-  letter-spacing: -0.028em;
+  letter-spacing: -0.015em;
   font-weight: 700;
   margin: 0 0 14px;
 }
@@ -1905,7 +1926,7 @@ td a,
 
 .page-title {
   font-size: clamp(32px, 5.5vw, 52px);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.018em;
   margin: 0 0 16px;
 }
 
@@ -2172,9 +2193,10 @@ td a,
 }
 
 .price-figure {
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
   font-size: clamp(34px, 4.5vw, 44px);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.1;
   margin: 0 0 6px;
   display: flex;
@@ -2692,7 +2714,7 @@ code.inline {
 
 .scan-result-title {
   font-size: 24px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.012em;
   margin: 0 0 12px;
 }
 
@@ -3970,9 +3992,10 @@ code.inline {
 
 .app-topbar-title {
   margin: 0;
+  font-family: var(--font-sans), ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 17px;
   font-weight: 650;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5152,7 +5175,7 @@ code.inline {
 
 .auth-title {
   font-size: clamp(22px, 3vw, 26px);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
   margin: 0 0 8px;
 }
 
@@ -5356,7 +5379,7 @@ code.inline {
 
 .panel-section > .section-title:first-child {
   font-size: clamp(18px, 2.4vw, 21px);
-  letter-spacing: -0.018em;
+  letter-spacing: -0.012em;
   margin-bottom: 4px;
 }
 
@@ -7309,9 +7332,10 @@ code.inline {
   align-items: center;
   gap: 56px;
   padding-right: 56px;
-  font-size: clamp(19px, 2.4vw, 27px);
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  font-size: clamp(20px, 2.5vw, 28px);
   font-weight: 650;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.005em;
   color: #ffffff;
   white-space: nowrap;
 }
