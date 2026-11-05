@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { Icon, type IconName } from "@/components/icon";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { TRIAL_DAYS } from "@/lib/pricing";
 
 /**
@@ -98,6 +99,8 @@ export default function AuthLayout({
       </aside>
 
       <div className="auth-form-pane">
+        <ThemeToggle className="auth-theme-toggle" />
+
         <Link href="/" className="auth-logo">
           <Logo href={null} />
         </Link>

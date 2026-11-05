@@ -68,7 +68,10 @@ export type IconName =
   | "external"
   | "clock"
   | "card"
-  | "sparkle";
+  | "sparkle"
+  // theme
+  | "sun"
+  | "moon";
 
 /**
  * Path data only — the stroke presentation is shared, which is what keeps the
@@ -127,6 +130,10 @@ const PATHS: Record<IconName, string> = {
   // payment", which is not the claim.
   card: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM2 10.5h20M5.5 15h4",
   sparkle: "M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9L12 3.5ZM18.5 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z",
+
+  // --- theme ------------------------------------------------------------
+  sun: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  moon: "M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z",
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {

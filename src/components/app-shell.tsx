@@ -7,6 +7,7 @@ import { APP_NAV } from "@/lib/brand";
 import { Logo } from "@/components/logo";
 import { Icon, type IconName } from "@/components/icon";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The signed-in shell: sidebar, top bar, main.
@@ -289,6 +290,7 @@ export function AppShell({ sites, userName, planLabel, isAdmin = false, children
               information twice, and the top bar's job is to say *where* you
               are, not *who* you are. */}
           <div className="app-topbar-meta">
+            <ThemeToggle />
             <span className="plan-chip">{planLabel}</span>
           </div>
         </header>
