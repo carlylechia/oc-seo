@@ -124,7 +124,7 @@ export function BrandGraphic() {
               rx="255"
               ry="160"
               fill="none"
-              stroke="#94a3b8"
+              stroke="var(--art-soft-2)"
               strokeOpacity="0.42"
               strokeWidth="1.5"
               strokeDasharray="2 10"
@@ -153,7 +153,7 @@ export function BrandGraphic() {
         <g transform="translate(300 258) scale(1.12) translate(-300 -280)">
           {/* Stand, drawn first so the bezel swallows its top. */}
           <g className="brand-stand">
-            <rect x="268" y="440" width="24" height="44" fill="#94a3b8" />
+            <rect x="268" y="440" width="24" height="44" fill="var(--art-soft-2)" />
             <rect x="204" y="480" width="152" height="16" rx="8" fill="#64748b" />
           </g>
 
@@ -376,8 +376,8 @@ export function BrandGraphic() {
 
         {/* Rug and a small stack of books: the room reads as worked-in rather
             than staged. The rug sits under the chair; the books wait their turn. */}
-        <ellipse className="brand-rug" cx="545" cy="500" rx="102" ry="15" fill="#dfe8ff" />
-        <ellipse className="brand-rug" cx="545" cy="500" rx="74" ry="10" fill="#eef3ff" />
+        <ellipse className="brand-rug" cx="545" cy="500" rx="102" ry="15" fill="var(--art-rug)" />
+        <ellipse className="brand-rug" cx="545" cy="500" rx="74" ry="10" fill="var(--art-rug-2)" />
         <g className="brand-books">
           <rect x="600" y="478" width="56" height="18" rx="4" fill="#4f7cff" />
           <rect x="614" y="481" width="20" height="8" rx="2" fill="#ffffff" opacity="0.85" />
@@ -392,7 +392,7 @@ export function BrandGraphic() {
             one. The hand rotates about the clock centre via an explicit
             origin: it is a line, so fill-box centring would orbit it wrongly. */}
         <g className="brand-clock">
-          <circle cx="608" cy="88" r="27" fill="#ffffff" stroke="#cbd5e1" strokeWidth="3" />
+          <circle cx="608" cy="88" r="27" fill="var(--art-paper)" stroke="var(--art-soft)" strokeWidth="3" />
           <line x1="608" y1="66" x2="608" y2="72" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
           <line x1="608" y1="104" x2="608" y2="110" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
           <line x1="586" y1="88" x2="592" y2="88" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
@@ -412,10 +412,10 @@ export function BrandGraphic() {
           <ellipse cx="447" cy="494" rx="26" ry="6" fill="#0f172a" opacity="0.08" />
 
           {/* Chair. */}
-          <rect x="568" y="282" width="20" height="150" rx="10" fill="#cbd5e1" />
-          <rect x="498" y="428" width="94" height="18" rx="9" fill="#cbd5e1" />
-          <line x1="520" y1="446" x2="514" y2="496" stroke="#94a3b8" strokeWidth="6" strokeLinecap="round" />
-          <line x1="572" y1="446" x2="578" y2="496" stroke="#94a3b8" strokeWidth="6" strokeLinecap="round" />
+          <rect x="568" y="282" width="20" height="150" rx="10" fill="var(--art-soft)" />
+          <rect x="498" y="428" width="94" height="18" rx="9" fill="var(--art-soft)" />
+          <line x1="520" y1="446" x2="514" y2="496" stroke="var(--art-soft-2)" strokeWidth="6" strokeLinecap="round" />
+          <line x1="572" y1="446" x2="578" y2="496" stroke="var(--art-soft-2)" strokeWidth="6" strokeLinecap="round" />
 
           {/* Legs: thigh out, calf down, shoe forward. */}
           <line x1="524" y1="404" x2="462" y2="404" stroke="#16263f" strokeWidth="26" strokeLinecap="round" />
@@ -501,15 +501,15 @@ export function BrandGraphic() {
             width="28"
             height="34"
             rx="7"
-            fill="#ffffff"
-            stroke="#cbd5e1"
+            fill="var(--art-paper)"
+            stroke="var(--art-soft)"
             strokeWidth="2"
           />
           <ellipse cx="455" cy="317" rx="11" ry="4.5" fill="#b45309" />
           <path
             d="M469 320 a10 10 0 1 1 -2 15"
             fill="none"
-            stroke="#cbd5e1"
+            stroke="var(--art-soft)"
             strokeWidth="3"
           />
           <path
@@ -517,7 +517,7 @@ export function BrandGraphic() {
             style={{ "--i": 0 } as CSSProperties}
             d="M449 296 C 443 282, 455 270, 449 256 C 445 246, 451 238, 449 228"
             fill="none"
-            stroke="#94a3b8"
+            stroke="var(--art-soft-2)"
             strokeWidth="3"
             strokeLinecap="round"
           />
@@ -526,7 +526,7 @@ export function BrandGraphic() {
             style={{ "--i": 2 } as CSSProperties}
             d="M455 296 C 452 286, 458 278, 455 268"
             fill="none"
-            stroke="#94a3b8"
+            stroke="var(--art-soft-2)"
             strokeWidth="3"
             strokeLinecap="round"
           />
@@ -535,7 +535,7 @@ export function BrandGraphic() {
             style={{ "--i": 1 } as CSSProperties}
             d="M461 296 C 457 284, 467 274, 462 262 C 459 252, 464 246, 462 238"
             fill="none"
-            stroke="#94a3b8"
+            stroke="var(--art-soft-2)"
             strokeWidth="3"
             strokeLinecap="round"
           />

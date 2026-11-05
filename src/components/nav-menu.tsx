@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import type { MARKETING_NAV } from "@/lib/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 /**
  * The public header: links, the account control, and the mobile toggle.
@@ -165,6 +166,12 @@ export function SiteHeader({ items, authed, children }: SiteHeaderProps) {
             )}
           </div>
         </div>
+
+        {/* Outside the drawer on purpose: the theme is a page-wide setting,
+            not a navigation item, and it must be reachable without opening
+            the mobile menu first. On desktop it sits after the action links;
+            on mobile it sits beside the disclosure button. */}
+        <ThemeToggle />
       </div>
     </header>
   );

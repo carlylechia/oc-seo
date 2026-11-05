@@ -77,19 +77,53 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f7f9fc",
+  // Two values rather than one: the browser chrome should match the theme the
+  // page is about to paint, and `prefers-color-scheme` is the only signal
+  // available before JavaScript runs. The toggle rewrites these tags when a
+  // stored choice differs from the OS.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f9fc" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1120" },
+  ],
   width: "device-width",
   initialScale: 1,
   // Zoom is not disabled — pinch-zoom staying available is an accessibility
   // requirement, and disabling it is a WCAG 1.4.4 failure.
 };
 
+/**
+ * Runs before the first paint, in `<head>`.
+ *
+ * A theme chosen in React cannot paint until the bundle has parsed, which is
+ * long enough to show a white page to someone who chose dark — the flash is
+ * worse than having no dark mode. This is the smallest possible script that
+ * reads the stored choice (falling back to the OS) and puts it on `<html>`
+ * before the body exists.
+ *
+ * It is inline rather than a module on purpose: an external file would need a
+ * round trip, which is exactly the delay being avoided. The `try` covers
+ * browsers that throw on `localStorage` access in private mode; the CSS default
+ * is a working light theme, so failure is graceful.
+ *
+ * Keep in step with `ThemeToggle`, which writes the same key.
+ */
+const THEME_SCRIPT = `(function(){try{var k="theme";var s=localStorage.getItem(k);var t=s==="light"||s==="dark"?s:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");var r=document.documentElement;r.dataset.theme=t;r.style.colorScheme=t;}catch(e){}})();`;
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-GB" className={`${inter.variable} ${mono.variable}`}>
+    // The pre-paint script adds `data-theme` and an inline `color-scheme`
+    // before React hydrates, so the server HTML and the first client render
+    // intentionally differ on this element.
+    <html
+      lang="en-GB"
+      className={`${inter.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         {children}
         <CookieNotice />
