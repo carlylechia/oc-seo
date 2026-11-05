@@ -208,7 +208,9 @@ export default function LandingPage() {
                 Technical SEO · Search Console · Prioritised fixes
               </p>
 
-              <h1 className="hero-title">Find the SEO fixes worth doing first.</h1>
+              <h1 className="hero-title">
+                Find the SEO fixes <em>worth doing first</em>.
+              </h1>
 
               <p className="hero-lede">
                 Audit your site, connect Search Console, and see which fixes can
