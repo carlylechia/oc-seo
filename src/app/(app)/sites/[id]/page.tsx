@@ -32,6 +32,8 @@ import { Icon } from "@/components/icon";
 import { isHttpHref } from "@/lib/security/urls";
 import { ReportActions } from "./report-actions";
 import { RerunAuditButton } from "@/components/rerun-audit-button";
+import { CopyToLlmButton } from "@/components/copy-to-llm-button";
+import { buildLlmPrompt } from "@/lib/audit/llm-prompt";
 
 export const dynamic = "force-dynamic";
 
@@ -311,6 +313,25 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
     findings.map((finding) => finding.opportunity.pages[0]).filter((url): url is string => Boolean(url)),
   );
 
+  const llmPrompt = buildLlmPrompt({
+    origin: overview.site.origin,
+    score: overview.latestCrawl?.score ?? null,
+    summary: overview.latestCrawl
+      ? `${overview.latestCrawl.pagesCrawled} pages crawled`
+      : null,
+    opportunities: findings.map((finding) => ({
+      title: finding.opportunity.title,
+      type: finding.opportunity.type,
+      score: finding.opportunity.score,
+      estimatedMonthlyClicks: finding.opportunity.estimatedMonthlyClicks,
+      action: finding.opportunity.action,
+      pages: finding.opportunity.pages,
+      technicalIssues: finding.technicalIssues.map(
+        (issue) => `${issue.ruleCode}: ${issue.message}`,
+      ),
+    })),
+  });
+
   return (
     <>
       <div className="workspace-head" id="overview">
@@ -329,6 +350,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
           <div className="workspace-actions">
             <RerunAuditButton siteId={overview.site.id} />
             <ReportActions siteId={overview.site.id} />
+            <CopyToLlmButton prompt={llmPrompt} />
           </div>
         </div>
 
