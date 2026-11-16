@@ -5,7 +5,9 @@ import { useState } from "react";
 
 export function AuditForm() {
   const router = useRouter();
-  const [url, setUrl] = useState("");
+  // A bare domain. The `https://` prefix is shown beside the field, so nobody
+  // has to type a scheme to audit their own site.
+  const [domain, setDomain] = useState("");
   const [maxPages, setMaxPages] = useState(25);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -14,8 +16,8 @@ export function AuditForm() {
     event.preventDefault();
     setError(null);
 
-    if (!url.trim()) {
-      setError("Enter a website address to audit.");
+    if (!domain.trim()) {
+      setError("Enter a domain to audit.");
       return;
     }
 
@@ -25,7 +27,7 @@ export function AuditForm() {
       const response = await fetch("/api/audits", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), maxPages }),
+        body: JSON.stringify({ url: domain.trim(), maxPages }),
       });
 
       const data = await response.json();
@@ -48,15 +50,25 @@ export function AuditForm() {
 
   return (
     <form className="audit-form" onSubmit={onSubmit}>
-      <input
-        type="url"
-        value={url}
-        onChange={(event) => setUrl(event.target.value)}
-        placeholder="https://techiadigital.com"
-        aria-label="Website address"
-        disabled={running}
-        required
-      />
+      <div className="domain-input audit-domain">
+        <span className="domain-prefix" aria-hidden="true">
+          https://
+        </span>
+        <input
+          type="text"
+          value={domain}
+          onChange={(event) => setDomain(event.target.value)}
+          placeholder="techiadigital.com"
+          aria-label="Website domain"
+          autoComplete="url"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          disabled={running}
+          required
+        />
+      </div>
 
       <select
         value={maxPages}
@@ -74,6 +86,11 @@ export function AuditForm() {
       <button className="button" type="submit" disabled={running}>
         {running ? "Auditing…" : "Run audit"}
       </button>
+
+      <p className="form-hint audit-domain-note">
+        Enter the domain only — we add <code className="inline">https://</code>.
+        Only secure sites are supported for now.
+      </p>
 
       {error ? <p className="form-error">{error}</p> : null}
     </form>

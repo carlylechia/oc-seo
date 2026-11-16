@@ -1,7 +1,42 @@
 import { z } from "zod";
 
-/** Public hostnames we accept for an audit. */
-const ALLOWED_PROTOCOLS = ["http:", "https:"];
+/**
+ * Normalise what a person typed into the https URL we crawl.
+ *
+ * The website fields take a bare domain — `example.com`, not
+ * `https://example.com` — because asking someone to type a scheme is a question
+ * about our implementation, not about their website. A value with no scheme
+ * gets `https://` prepended here, so the browser and the crawler can both rely
+ * on one normalised form.
+ *
+ * Plain `http://` is refused rather than silently upgraded. Only secure sites
+ * are audited for now, and quietly changing the scheme would report on a
+ * different URL than the one the user asked about.
+ */
+export function normalizeAuditUrl(
+  input: string,
+): { url: string } | { error: string } {
+  const raw = input.trim();
+  if (!raw) return { error: "Enter a website address to audit" };
+
+  // A value that already declares a protocol. A bare domain has no `://`, and
+  // `example.com/about` must not be mistaken for one.
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
+  const candidate = hasScheme ? raw : `https://${raw}`;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { error: "Enter a website address such as example.com" };
+  }
+
+  if (parsed.protocol !== "https:") {
+    return { error: "Only secure sites (https://) can be audited" };
+  }
+
+  return { url: candidate };
+}
 
 /**
  * Input for requesting an audit.
@@ -12,7 +47,21 @@ const ALLOWED_PROTOCOLS = ["http:", "https:"];
  */
 export const AuditRequestSchema = z
   .object({
-    url: z.string().min(1).max(2048),
+    url: z
+      .string()
+      .min(1)
+      .max(2048)
+      .transform((value, ctx) => {
+        const normalised = normalizeAuditUrl(value);
+        if ("error" in normalised) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: normalised.error,
+          });
+          return z.NEVER;
+        }
+        return normalised.url;
+      }),
     maxPages: z.number().int().min(1).max(500).default(25),
   })
   .superRefine((value, ctx) => {
@@ -23,16 +72,18 @@ export const AuditRequestSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["url"],
-        message: "Enter a full URL including https://",
+        message: "Enter a website address such as example.com",
       });
       return;
     }
 
-    if (!ALLOWED_PROTOCOLS.includes(parsed.protocol)) {
+    // Defence in depth. `normalizeAuditUrl` has already refused anything but
+    // https, but this is the single gate every crawl path shares.
+    if (parsed.protocol !== "https:") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["url"],
-        message: "Only http and https URLs can be audited",
+        message: "Only secure sites (https://) can be audited",
       });
       return;
     }

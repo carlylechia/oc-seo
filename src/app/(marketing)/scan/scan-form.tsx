@@ -35,7 +35,7 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
     setError(null);
 
     if (!url.trim()) {
-      setError("Enter the address of the site you want scanned.");
+      setError("Enter the domain of the site you want scanned.");
       return;
     }
     if (!email.trim()) {
@@ -116,14 +116,23 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
       <div className="scan-row">
         <label className="field scan-url">
           <span className="field-label">Your website</span>
-          <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://example.com"
-            required
-            autoComplete="url"
-          />
+          <span className="domain-input">
+            <span className="domain-prefix" aria-hidden="true">
+              https://
+            </span>
+            <input
+              type="text"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="example.com"
+              required
+              autoComplete="url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          </span>
         </label>
 
         <label className="field scan-email">
@@ -162,8 +171,9 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
       ) : null}
 
       <p className="small muted scan-footnote">
-        Ten pages, no account, no card. We do not sell addresses or pass them to
-        anyone.
+        Ten pages, no account, no card. Enter the domain only — we add{" "}
+        <code className="inline">https://</code>, and only secure sites are
+        supported for now. We do not sell addresses or pass them to anyone.
       </p>
     </form>
   );
