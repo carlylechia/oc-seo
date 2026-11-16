@@ -31,6 +31,7 @@ import { loadKeywordInsights } from "@/lib/intel/keyword-service";
 import { Icon } from "@/components/icon";
 import { isHttpHref } from "@/lib/security/urls";
 import { ReportActions } from "./report-actions";
+import { RerunAuditButton } from "@/components/rerun-audit-button";
 
 export const dynamic = "force-dynamic";
 
@@ -325,7 +326,10 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
             ) : null}
           </p>
 
-          <ReportActions siteId={overview.site.id} />
+          <div className="workspace-actions">
+            <RerunAuditButton siteId={overview.site.id} />
+            <ReportActions siteId={overview.site.id} />
+          </div>
         </div>
 
         {/* Every entry points at a section that is unconditionally rendered

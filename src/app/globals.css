@@ -1301,6 +1301,7 @@ td a,
   font-weight: 600;
   padding: 14px 10px 8px;
   border-bottom: 1px solid var(--border);
+  position: relative;
 }
 
 .sites td {
@@ -4105,6 +4106,12 @@ code.inline {
 @media (max-width: 900px) {
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
+    overflow-x: hidden;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
   }
 
   /* The rail becomes a drawer rather than being squeezed to 40px, which is
@@ -7878,4 +7885,115 @@ a.stat-card:focus-visible,
 .report-email-foot p {
   margin: 0;
   max-width: 320px;
+}
+
+/* ---------- domain fields ----------
+ *
+ * Every website field now asks for a domain, not a URL. The `https://` the
+ * product supplies is shown as a prefix inside the control so the boundary
+ * between what the user types and what we add is visible, rather than the
+ * value silently changing after submit.
+ *
+ * The border and focus ring live on the wrapper so the prefix and the input
+ * read as one field. The inner input's own chrome is removed, including the
+ * `.field input` border it would otherwise inherit.
+ */
+
+.domain-input {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color 0.16s ease, outline-color 0.16s ease;
+}
+
+.domain-input:focus-within {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -1px;
+  border-color: var(--accent-strong);
+}
+
+.domain-prefix {
+  flex: 0 0 auto;
+  padding: 0 0 0 14px;
+  color: var(--muted);
+  font-size: 15px;
+  user-select: none;
+}
+
+.domain-input input,
+.domain-input input:focus {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 12px 14px 12px 2px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.domain-input input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+/* The dashboard form is a flex row; the field has to claim the same space the
+   old full-URL input did. The note sits beneath the whole row. */
+.audit-form .domain-input {
+  flex: 1 1 340px;
+}
+
+.audit-form .domain-input input {
+  padding-top: 13px;
+  padding-bottom: 13px;
+}
+
+.audit-domain-note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* ---------- rerun audit ---------- */
+
+.rerun-audit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rerun-error {
+  max-width: 220px;
+  text-align: left;
+}
+
+/* The final table cell holds two controls. Keeping them on one line at desktop
+   and allowing a wrap on narrow screens stops "Rerun audit" and "Remove" from
+   colliding in the dashboard's already-dense last column. */
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Site workspace: rerun sits beside the report actions, not inside their
+   margin, so the two groups share one baseline. */
+.workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.workspace-actions .report-actions {
+  margin-top: 0;
 }

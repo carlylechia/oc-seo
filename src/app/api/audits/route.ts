@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuditRequestSchema } from "@/lib/audit/input";
+import { toOrigin } from "@/lib/audit/url";
 import { runAndSaveAudit } from "@/lib/audit/service";
 import { getSession, getAccountSummary } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
@@ -16,10 +17,20 @@ import { planRefused, trialExpiredResponse } from "@/lib/security/plan-gate";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const BodySchema = z.object({
-  url: z.string().min(1).max(2048),
-  maxPages: z.coerce.number().int().min(1).max(200).optional(),
-});
+const BodySchema = z
+  .object({
+    url: z.string().min(1).max(2048).optional(),
+    /**
+     * Rerun an existing site by id. The origin is read from the database, so
+     * the client can neither retype it wrong nor point a rerun at a different
+     * domain than the one the button belonged to.
+     */
+    siteId: z.string().min(1).max(64).optional(),
+    maxPages: z.coerce.number().int().min(1).max(200).optional(),
+  })
+  .refine((value) => Boolean(value.url ?? value.siteId), {
+    message: "Provide a website address or a site to rerun",
+  });
 
 export async function POST(request: Request) {
   // Authenticated. This route creates a `Site`, and an unauthenticated caller
@@ -74,10 +85,26 @@ export async function POST(request: Request) {
     );
   }
 
+  // A rerun arrives as a site id from the site page or the all-sites table.
+  // Resolve its stored origin here rather than accepting a URL from the client:
+  // the id is ownership-checked, and the crawl is guaranteed to target the site
+  // the button was attached to.
+  let targetUrl = parsed.data.url ?? "";
+  if (parsed.data.siteId) {
+    const site = await prisma.site.findFirst({
+      where: { id: parsed.data.siteId, ownerId: session.user.id },
+      select: { origin: true },
+    });
+    if (!site) {
+      return NextResponse.json({ error: "That site was not found." }, { status: 404 });
+    }
+    targetUrl = site.origin;
+  }
+
   // Reuse the shared validation so the API and the crawler agree on what is
   // an acceptable target, including the SSRF guards.
   const validated = AuditRequestSchema.safeParse({
-    url: parsed.data.url,
+    url: targetUrl,
     maxPages: parsed.data.maxPages ?? 25,
   });
 
@@ -99,11 +126,26 @@ export async function POST(request: Request) {
     securityEvent("plan_denied", { route: "audits", reason: "trial-expired" });
     return trialExpiredResponse(account.trial.expiry);
   }
-  const owned = await prisma.site.count({ where: { ownerId: account.id } });
-  const sitesCheck = checkSites(account.plan, owned);
-  if (!sitesCheck.allowed) {
-    securityEvent("plan_denied", { route: "audits", reason: "site-limit" });
-    return planRefused(sitesCheck.reason ?? "Site limit reached.");
+
+  // A site the account already owns is a rerun, not a new site. Charging the
+  // allowance for it would make "rerun" fail exactly when someone at their
+  // limit most wants to check whether their fixes worked. Only a genuinely new
+  // origin is counted.
+  const targetOrigin = toOrigin(validated.data.url);
+  const existingSite = targetOrigin
+    ? await prisma.site.findFirst({
+        where: { origin: targetOrigin, ownerId: account.id },
+        select: { id: true },
+      })
+    : null;
+
+  if (!existingSite) {
+    const owned = await prisma.site.count({ where: { ownerId: account.id } });
+    const sitesCheck = checkSites(account.plan, owned);
+    if (!sitesCheck.allowed) {
+      securityEvent("plan_denied", { route: "audits", reason: "site-limit" });
+      return planRefused(sitesCheck.reason ?? "Site limit reached.");
+    }
   }
   const pagesCheck = checkCrawlPages(account.plan, validated.data.maxPages);
   if (!pagesCheck.allowed) {

@@ -22,7 +22,7 @@ export function CompetitorPanel({ siteId }: { siteId: string }) {
     setError(null);
 
     if (!url.trim()) {
-      setError("Enter a competitor's website address.");
+      setError("Enter a competitor's domain.");
       return;
     }
 
@@ -55,13 +55,22 @@ export function CompetitorPanel({ siteId }: { siteId: string }) {
         <div className="scan-row">
           <label className="field scan-url">
             <span className="field-label">Competitor website</span>
-            <input
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://competitor.com"
-              required
-            />
+            <span className="domain-input">
+              <span className="domain-prefix" aria-hidden="true">
+                https://
+              </span>
+              <input
+                type="text"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="competitor.com"
+                required
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </span>
           </label>
           <button type="submit" className="button scan-submit" disabled={busy}>
             {busy ? "Crawling…" : "Compare"}
@@ -74,8 +83,10 @@ export function CompetitorPanel({ siteId }: { siteId: string }) {
         ) : null}
         <p className="small muted scan-footnote">
           Crawls up to 60 pages with the same checks we use on your site, so the
-          comparison is like-for-like. Nothing is submitted or changed on their
-          site — we only fetch pages, exactly as a visitor would.
+          comparison is like-for-like. Enter the domain only — we add{" "}
+          <code className="inline">https://</code>, and only secure sites are
+          supported for now. Nothing is submitted or changed on their site — we
+          only fetch pages, exactly as a visitor would.
         </p>
       </form>
 

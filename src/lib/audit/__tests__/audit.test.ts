@@ -470,6 +470,41 @@ describe("isBlockedHostname", () => {
   });
 });
 
+describe("AuditRequestSchema domain input", () => {
+  // The website fields ask for a bare domain; the schema is the one place that
+  // turns it into the https URL the crawler needs, so the API, the free scan and
+  // the competitor comparison all get the same normalisation.
+  it("adds https:// to a bare domain", async () => {
+    const { AuditRequestSchema } = await import("@/lib/audit/input");
+    const parsed = AuditRequestSchema.safeParse({ url: "  example.com  " });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.url).toBe("https://example.com");
+  });
+
+  it("keeps a path on a bare domain", async () => {
+    const { AuditRequestSchema } = await import("@/lib/audit/input");
+    const parsed = AuditRequestSchema.safeParse({ url: "example.com/blog" });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.url).toBe("https://example.com/blog");
+  });
+
+  it("refuses plain http rather than silently upgrading it", async () => {
+    const { AuditRequestSchema } = await import("@/lib/audit/input");
+    const parsed = AuditRequestSchema.safeParse({ url: "http://example.com" });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues[0]?.message).toMatch(/secure/i);
+    }
+  });
+
+  it("refuses non-web schemes", async () => {
+    const { AuditRequestSchema } = await import("@/lib/audit/input");
+    for (const url of ["ftp://example.com", "javascript://example.com"]) {
+      expect(AuditRequestSchema.safeParse({ url }).success).toBe(false);
+    }
+  });
+});
+
 describe("AuditRequestSchema transport gates", () => {
   // Ports and credentials are enforced at the schema as well as in
   // safe-fetch: the schema is what the routes and the competitor form share,

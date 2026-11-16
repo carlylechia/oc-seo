@@ -6,6 +6,7 @@ import { loadAllSites } from "@/lib/site/overview";
 import { scoreBand } from "@/lib/audit/scoring";
 import { AuditForm } from "./audit-form";
 import { RemoveSiteButton } from "@/components/remove-site-button";
+import { RerunAuditButton } from "@/components/rerun-audit-button";
 import { ClaimNotice } from "../claim-notice";
 
 /**
@@ -154,10 +155,16 @@ export default async function DashboardPage() {
                           {site.queryRows.toLocaleString()}
                         </td>
                         <td style={{ textAlign: "right" }}>
-                          <RemoveSiteButton
-                            siteId={site.id}
-                            origin={new URL(site.origin).hostname}
-                          />
+                          <div className="row-actions">
+                            <RerunAuditButton
+                              siteId={site.id}
+                              className="button button-ghost button-sm"
+                            />
+                            <RemoveSiteButton
+                              siteId={site.id}
+                              origin={new URL(site.origin).hostname}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
