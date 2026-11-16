@@ -10,6 +10,8 @@ import {
 } from "@/app/(app)/report-parts";
 import { IssueGroups, type RuleGroup } from "@/app/(app)/issue-groups";
 import { ReportActions } from "@/app/(app)/sites/[id]/report-actions";
+import { CopyToLlmButton } from "@/components/copy-to-llm-button";
+import { buildLlmPrompt } from "@/lib/audit/llm-prompt";
 
 export const dynamic = "force-dynamic";
 
@@ -109,11 +111,18 @@ export default async function AuditResultsPage({
     });
   }
 
-  grouped.sort(
-    (a, b) =>
-      SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||
-      b.count - a.count,
-  );
+  const llmPrompt = buildLlmPrompt({
+    origin: run.site.origin,
+    score: run.score,
+    summary: run.summary,
+    issues: grouped.map((group) => ({
+      severity: group.severity,
+      ruleCode: group.ruleCode,
+      message: group.message,
+      count: group.count,
+      pages: group.pages,
+    })),
+  });
 
   return (
     <>
@@ -121,7 +130,10 @@ export default async function AuditResultsPage({
         <p className="section-label">Technical audit</p>
         <h2>Audit of {new URL(run.site.origin).hostname}</h2>
         <p className="progress-note">{run.summary}</p>
-        <ReportActions siteId={run.siteId} crawlRunId={run.id} />
+        <div className="workspace-actions">
+          <ReportActions siteId={run.siteId} crawlRunId={run.id} />
+          <CopyToLlmButton prompt={llmPrompt} />
+        </div>
       </div>
 
       <ScoreCard
