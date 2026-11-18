@@ -1,6 +1,6 @@
-import type { CSSProperties } from "react";
 import { SEVERITY_ORDER, type Severity } from "@/lib/audit/types";
 import { scoreBand } from "@/lib/audit/scoring";
+import { ScoreRing } from "@/components/score-ring";
 
 export interface ReportIssue {
   id: string;
@@ -40,22 +40,11 @@ export function ScoreCard({
   origin: string;
 }) {
   const band = scoreBand(score ?? 0);
-  const progress = Math.max(0, Math.min(100, score ?? 0));
 
   return (
     <div className="card">
       <div className="score-row">
-        <div className="ring-wrap">
-          <span
-            className={`ring tone-${band.tone}`}
-            style={{ "--ring-progress": progress } as CSSProperties}
-            aria-hidden="true"
-          />
-          <span className="ring-centre">
-            <span className="ring-value">{score ?? "—"}</span>
-            <span className="ring-unit">score</span>
-          </span>
-        </div>
+        <ScoreRing score={score} tone={band.tone} />
 
         {/* flex: 1 rather than an inline style, so the block still collapses
             on a narrow screen where the ring stacks above it. */}
@@ -72,7 +61,19 @@ export function ScoreCard({
   );
 }
 
-/** Counts per severity, as pills. */
+/**
+ * Counts per severity — as a stacked bar first, pills second.
+ *
+ * The bar is the pictorial reading: the reader sees at a glance whether the
+ * site's problems are mostly critical or mostly cosmetic, without adding five
+ * numbers. The pills stay because they carry the exact counts, and the bar
+ * itself is `aria-hidden` — the pills already say everything the bar does, and
+ * a screen reader reading five proportions in a row would be noise.
+ *
+ * Each segment's width is its share of the total and grows in on mount. Under
+ * reduced motion the CSS stops the animation; the widths are inline either way,
+ * so the picture is identical.
+ */
 export function SeveritySummary({ issues }: { issues: ReportIssue[] }) {
   const counts = new Map<Severity, number>();
   for (const issue of issues) {
@@ -92,10 +93,25 @@ export function SeveritySummary({ issues }: { issues: ReportIssue[] }) {
     );
   }
 
+  const total = nonZero.reduce((sum, severity) => sum + (counts.get(severity) ?? 0), 0);
+
   return (
     <div className="severity-summary">
+      <span className="sev-bar" aria-hidden="true">
+        {nonZero.map((severity, index) => (
+          <span
+            key={severity}
+            className={`sev-seg sev-${severity}`}
+            style={{
+              width: `${((counts.get(severity) ?? 0) / total) * 100}%`,
+              animationDelay: `${index * 90}ms`,
+            }}
+          />
+        ))}
+      </span>
       {nonZero.map((severity) => (
         <span className="sev-pill" key={severity}>
+          <span className={`sev-dot sev-${severity}`} aria-hidden="true" />
           <span className="sev-count">{counts.get(severity)}</span>
           {severity.toLowerCase()}
         </span>

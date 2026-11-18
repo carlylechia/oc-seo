@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Spinner } from "@/components/spinner";
 
 /**
  * Download and email controls for the complete site report.
@@ -123,7 +124,13 @@ export function ReportActions({
 
           <div className="report-email-foot">
             <button type="submit" className="button" disabled={busy}>
-              {busy ? "Sending…" : "Send report with PDF"}
+              {busy ? (
+                <>
+                  <Spinner /> Sending…
+                </>
+              ) : (
+                "Send report with PDF"
+              )}
             </button>
             <p className="small muted">
               The complete report is attached as a PDF. The recipient does not
