@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/icon";
+import { Spinner } from "@/components/spinner";
+import { PROCESS_KIND_HEADER, PROCESS_LABEL_HEADER } from "@/lib/ui/process-store";
 
 interface ConnectedAccount {
   id: string;
@@ -56,7 +59,11 @@ export function GscPanel({
     try {
       const response = await fetch("/api/gsc/sync", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: "Syncing Search Console",
+          [PROCESS_KIND_HEADER]: "sync",
+        },
         body: JSON.stringify({ siteId, days: 90 }),
       });
 
@@ -89,7 +96,11 @@ export function GscPanel({
     try {
       await fetch("/api/gsc/disconnect", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: "Disconnecting Search Console",
+          [PROCESS_KIND_HEADER]: "sync",
+        },
         body: JSON.stringify({ siteId }),
       });
       router.refresh();
@@ -114,7 +125,11 @@ export function GscPanel({
     try {
       const available = await fetch("/api/gsc/properties", {
         method: "PUT",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: "Checking Search Console access",
+          [PROCESS_KIND_HEADER]: "sync",
+        },
         body: JSON.stringify({ accountId }),
       });
 
@@ -154,7 +169,11 @@ export function GscPanel({
     try {
       const response = await fetch("/api/gsc/properties", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: "Attaching Search Console property",
+          [PROCESS_KIND_HEADER]: "sync",
+        },
         body: JSON.stringify({ accountId, propertyUrl }),
       });
 
@@ -210,15 +229,23 @@ export function GscPanel({
                 className="button button-sm"
                 href={`/api/gsc/connect?siteId=${encodeURIComponent(siteId)}`}
               >
-                Reconnect Search Console
+                <Icon name="connect" size={15} /> Reconnect Search Console
               </a>
             ) : (
               <button className="button button-sm" onClick={sync} disabled={busy}>
-                {busy ? "Syncing…" : "Sync now"}
+                {busy ? (
+                  <>
+                    <Spinner /> Syncing…
+                  </>
+                ) : (
+                  <>
+                    <Icon name="refresh" size={15} /> Sync now
+                  </>
+                )}
               </button>
             )}
             <button className="button button-sm button-ghost" onClick={disconnect} disabled={busy}>
-              Unlink
+              <Icon name="unlink" size={15} /> Unlink
             </button>
           </div>
         </>
@@ -250,7 +277,7 @@ export function GscPanel({
                     onClick={() => attach(account.id)}
                     disabled={busy}
                   >
-                    Attach property
+                    <Icon name="connect" size={15} /> Attach property
                   </button>
                 </div>
               ))}
@@ -265,7 +292,7 @@ export function GscPanel({
             className="button button-sm"
             href={`/api/gsc/connect?siteId=${encodeURIComponent(siteId)}`}
           >
-            Connect a Google account
+            <Icon name="connect" size={15} /> Connect a Google account
           </a>
         </>
       )}

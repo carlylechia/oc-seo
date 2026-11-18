@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { CompetitorComparison } from "@/lib/intel/competitors";
 import { Spinner } from "@/components/spinner";
+import { Icon } from "@/components/icon";
+import { PROCESS_KIND_HEADER, PROCESS_LABEL_HEADER } from "@/lib/ui/process-store";
 
 /**
  * Competitor comparison UI.
@@ -31,7 +33,11 @@ export function CompetitorPanel({ siteId }: { siteId: string }) {
     try {
       const res = await fetch(`/api/sites/${siteId}/competitors`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: `Comparing ${url.trim()}`,
+          [PROCESS_KIND_HEADER]: "crawl",
+        },
         body: JSON.stringify({ url: url.trim() }),
       });
       const body = await res.json().catch(() => null);
@@ -79,7 +85,9 @@ export function CompetitorPanel({ siteId }: { siteId: string }) {
                 <Spinner /> Crawling…
               </>
             ) : (
-              "Compare"
+              <>
+                <Icon name="search" size={16} /> Compare
+              </>
             )}
           </button>
         </div>

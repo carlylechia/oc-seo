@@ -17,6 +17,8 @@ export interface SiteOverview {
     id: string;
     origin: string;
     name: string | null;
+    /** Remembered crawl budget for reruns. */
+    pageLimit: number;
   };
   latestCrawl: {
     id: string;
@@ -92,7 +94,12 @@ export async function loadSiteOverview(siteId: string): Promise<SiteOverview | n
   });
 
   return {
-    site: { id: site.id, origin: site.origin, name: site.name },
+    site: {
+      id: site.id,
+      origin: site.origin,
+      name: site.name,
+      pageLimit: site.pageLimit,
+    },
     latestCrawl,
     gsc: {
       connected: Boolean(site.propertyAccess),

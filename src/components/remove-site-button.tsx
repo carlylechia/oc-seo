@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/icon";
+import { Spinner } from "@/components/spinner";
+import { PROCESS_KIND_HEADER, PROCESS_LABEL_HEADER } from "@/lib/ui/process-store";
 
 /**
  * Remove a site from this account's list.
@@ -29,6 +32,10 @@ export function RemoveSiteButton({ siteId, origin }: { siteId: string; origin: s
     try {
       const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}`, {
         method: "DELETE",
+        headers: {
+          [PROCESS_LABEL_HEADER]: `Removing ${origin}`,
+          [PROCESS_KIND_HEADER]: "save",
+        },
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string };
@@ -59,7 +66,7 @@ export function RemoveSiteButton({ siteId, origin }: { siteId: string; origin: s
         onClick={() => setArmed(true)}
         aria-label={`Remove ${origin} from your sites`}
       >
-        Remove
+        <Icon name="trash" size={15} /> Remove
       </button>
     );
   }
@@ -73,7 +80,13 @@ export function RemoveSiteButton({ siteId, origin }: { siteId: string; origin: s
         onClick={doRemove}
         disabled={busy}
       >
-        {busy ? "Removing…" : "Yes, remove"}
+        {busy ? (
+          <>
+            <Spinner /> Removing…
+          </>
+        ) : (
+          "Yes, remove"
+        )}
       </button>
       <button
         type="button"

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Spinner } from "@/components/spinner";
+import { Icon } from "@/components/icon";
+import { PROCESS_KIND_HEADER, PROCESS_LABEL_HEADER } from "@/lib/ui/process-store";
 
 /**
  * Download and email controls for the complete site report.
@@ -51,7 +53,11 @@ export function ReportActions({
     try {
       const response = await fetch(`/api/sites/${siteId}/report/send`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: "Sending report",
+          [PROCESS_KIND_HEADER]: "report",
+        },
         body: JSON.stringify({
           to: to.trim(),
           note: note.trim() || undefined,
@@ -82,7 +88,7 @@ export function ReportActions({
     <div className="report-actions">
       <div className="report-actions-row">
         <a className="button button-ghost" href={downloadHref} download>
-          Download PDF
+          <Icon name="download" size={16} /> Download PDF
         </a>
         <button
           type="button"
@@ -93,6 +99,7 @@ export function ReportActions({
             setError(null);
           }}
         >
+          <Icon name={open ? "close" : "mail"} size={16} />
           {open ? "Close" : "Email to client"}
         </button>
       </div>
@@ -129,7 +136,9 @@ export function ReportActions({
                   <Spinner /> Sending…
                 </>
               ) : (
-                "Send report with PDF"
+                <>
+                  <Icon name="mail" size={16} /> Send report with PDF
+                </>
               )}
             </button>
             <p className="small muted">

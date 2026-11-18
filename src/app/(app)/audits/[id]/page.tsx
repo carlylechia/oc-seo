@@ -11,7 +11,9 @@ import {
 import { IssueGroups, type RuleGroup } from "@/app/(app)/issue-groups";
 import { ReportActions } from "@/app/(app)/sites/[id]/report-actions";
 import { CopyToLlmButton } from "@/components/copy-to-llm-button";
+import { AuditRunControls } from "@/components/audit-run-controls";
 import { buildLlmPrompt } from "@/lib/audit/llm-prompt";
+import { AuditPending } from "./audit-pending";
 
 export const dynamic = "force-dynamic";
 
@@ -60,12 +62,10 @@ export default async function AuditResultsPage({
 
   if (run.status === "PENDING" || run.status === "RUNNING") {
     return (
-      <div className="card">
-        <h2>Audit in progress</h2>
-        <p className="empty">
-          This crawl is still running. Refresh this page in a moment.
-        </p>
-      </div>
+      <AuditPending
+        status={run.status}
+        startedAt={run.startedAt ? run.startedAt.toISOString() : null}
+      />
     );
   }
 
@@ -131,6 +131,12 @@ export default async function AuditResultsPage({
         <h2>Audit of {new URL(run.site.origin).hostname}</h2>
         <p className="progress-note">{run.summary}</p>
         <div className="workspace-actions">
+          <AuditRunControls
+            siteId={run.siteId}
+            origin={run.site.origin}
+            pageLimit={run.site.pageLimit}
+            onComplete="new-run"
+          />
           <ReportActions siteId={run.siteId} crawlRunId={run.id} />
           <CopyToLlmButton prompt={llmPrompt} />
         </div>

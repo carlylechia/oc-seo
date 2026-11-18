@@ -73,6 +73,19 @@ model Site {
   /// Whoever granted it, for the record.
   aiConsentBy      String?
 
+  /// How many pages this site's audits crawl, remembered between runs.
+  ///
+  /// The crawl budget is a property of the site and the plan, not of a single
+  /// request: an agency auditing a 400-page store every week should set 100 once
+  /// and not re-pick it from a dropdown on every rerun. Updated whenever an
+  /// audit is started with an explicit page count, and used as the default when
+  /// a rerun only supplies a site id.
+  ///
+  /// 50 rather than 25 because the old fixed 25 stopped at the navigation and
+  /// the first handful of landing pages, which is not enough of a site to say
+  /// anything useful about it. Plans still cap the value.
+  pageLimit Int @default(50)
+
   /// A successful sync that needs explaining, e.g. a window with no data.
   /// Distinct from an error: nothing went wrong, but the user should know why
   /// the numbers are empty rather than assume the tool is broken.
