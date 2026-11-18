@@ -13,6 +13,12 @@ export const THRESHOLDS = {
   /** Google truncates around this pixel width. */
   ogImageWidth: 1200,
   ogImageHeight: 630,
+  /**
+   * How many headings a stored outline may list before it says it stopped.
+   * Large enough for an article's full structure, small enough that a
+   * pathological page (a heading per table row) cannot bloat every finding.
+   */
+  headingOutlineLimit: 80,
 } as const;
 
 const issue = (
@@ -201,12 +207,26 @@ export const headingRules: Rule[] = [
 
     if (jumps.size === 0) return [];
 
+    // The outline is what an agent needs to decide whether the h1 is wrong or a
+    // section heading is: a level list alone says "1,2,4" but not which heading
+    // sits at which level. The cap exists for pathological pages (a table of
+    // contents with a heading per row); when it bites, the outline says so, so
+    // it never silently disagrees with the level list beside it.
+    const shown = page.headings.slice(0, THRESHOLDS.headingOutlineLimit);
+    const outline = shown.map((heading) => `h${heading.level}: ${heading.text}`).join(" → ");
+    const hiddenHeadings = page.headings.length - shown.length;
+
     return [
       issue(
         "heading.level.skipped",
         Severity.LOW,
         `Heading levels skip one or more steps (after ${[...jumps].join(", ")}).`,
-        { actual: levels.join(","), expected: "Levels should increase one step at a time" },
+        {
+          actual: levels.join(","),
+          expected: "Levels should increase one step at a time",
+          outline:
+            hiddenHeadings > 0 ? `${outline} → … (${hiddenHeadings} more headings)` : outline,
+        },
       ),
     ];
   },
@@ -348,12 +368,32 @@ export const structuredDataRules: Rule[] = [
         issue("structured_data.invalid_json", Severity.HIGH, `${broken.length} of ${page.jsonLd.length} JSON-LD blocks are not valid JSON.`, {
           count: broken.length,
           actual: broken[0]?.error ?? "Invalid JSON",
+          // The parser's own message, so the agent knows whether this is a
+          // stray comma or a template that emitted nothing at all.
+          items: broken
+            .slice(0, 5)
+            .map((block) => block.error ?? "Invalid JSON"),
         }),
       ];
     }
     return [];
   },
 ];
+
+/**
+ * True for the site's front page: the path is empty or a single slash.
+ *
+ * Kept local to the rules because it is only used to decide whether a page can
+ * be excused as a link listing.
+ */
+function isRootPath(url: string): boolean {
+  try {
+    const { pathname } = new URL(url);
+    return pathname === "" || pathname === "/";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Heuristic: does this page look like a listing rather than an article?
@@ -363,8 +403,15 @@ export const structuredDataRules: Rule[] = [
  * article is prose, while a listing is mostly links to other pages. So we
  * combine a low word count with a high count of distinct internal targets.
  */
+
 function looksLikeListing(page: PageFacts, site: SiteContext): boolean {
   if (isArchivePage(page.url)) return true;
+
+  // The site root is never a listing. Nav and footer links make almost every
+  // homepage look link-heavy, so the structural test below would exempt the
+  // one page whose thin copy costs the most — a five-word homepage is a real
+  // finding, not an index page doing its job.
+  if (isRootPath(page.url)) return false;
 
   const distinctInternal = new Set(
     page.links
@@ -412,6 +459,10 @@ export const accessibilityRules: Rule[] = [
           count: missingAlt.length,
           actual: missingAlt[0]?.src || "unknown",
           expected: 'alt="descriptive text" (use alt="" only for decorative images)',
+          // A sample of the actual <img> sources. The whole list can be hundreds
+          // of entries on an image-heavy page, and the fix belongs in the image
+          // component anyway; the count above is the total.
+          items: missingAlt.slice(0, 10).map((image) => image.src),
         }),
       ];
     }
@@ -469,6 +520,7 @@ export const linkRules: Rule[] = [
           count: nofollowed.length,
           actual: nofollowed[0]?.href ?? "unknown",
           expected: "Internal links should pass link equity; reserve nofollow for untrusted or paid links",
+          items: nofollowed.slice(0, 10).map((link) => link.href),
         }),
       ];
     }
@@ -489,6 +541,7 @@ export const linkRules: Rule[] = [
           count: emptyAnchors.length,
           actual: emptyAnchors[0]?.href ?? "unknown",
           expected: "Descriptive anchor text, or an aria-label on icon links",
+          items: emptyAnchors.slice(0, 10).map((link) => link.href),
         }),
       ];
     }
@@ -577,14 +630,17 @@ export const performanceHintsRules: Rule[] = [
           count: unsized.length,
           actual: unsized[0]?.src || "unknown",
           expected: 'width="800" height="450" or an aspect-ratio style',
+          items: unsized.slice(0, 10).map((image) => image.src),
         }),
       );
     }
 
     if (page.byteSize > 2_000_000) {
+      const megabytes = (page.byteSize / 1024 / 1024).toFixed(2);
       findings.push(
-        issue("performance.document_large", Severity.LOW, `HTML document is large (${(page.byteSize / 1024 / 1024).toFixed(2)} MB).`, {
+        issue("performance.document_large", Severity.LOW, `HTML document is large (${megabytes} MB).`, {
           count: page.byteSize,
+          actual: `${megabytes} MB`,
           expected: "Under 2 MB of markup",
         }),
       );
