@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Spinner } from "@/components/spinner";
 
 /**
  * The free scan form.
@@ -148,7 +149,13 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
         </label>
 
         <button type="submit" className="button scan-submit" disabled={busy}>
-          {busy ? "Scanning…" : "Scan my site"}
+          {busy ? (
+            <>
+              <Spinner /> Scanning…
+            </>
+          ) : (
+            "Scan my site"
+          )}
         </button>
       </div>
 

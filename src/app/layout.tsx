@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { BRAND, COMPANY, DESCRIPTION, SITE_URL } from "@/lib/brand";
 import { CookieNotice } from "@/components/cookie-notice";
+import { GlobalLoader } from "@/components/global-loader";
 
 /**
  * Root layout.
@@ -147,6 +148,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        <GlobalLoader />
         {children}
         <CookieNotice />
       </body>

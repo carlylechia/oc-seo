@@ -34,6 +34,7 @@ import { ReportActions } from "./report-actions";
 import { RerunAuditButton } from "@/components/rerun-audit-button";
 import { CopyToLlmButton } from "@/components/copy-to-llm-button";
 import { buildLlmPrompt } from "@/lib/audit/llm-prompt";
+import { ScoreRing } from "@/components/score-ring";
 
 export const dynamic = "force-dynamic";
 
@@ -377,9 +378,11 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
 
       <div className="overview-grid">
         <div className="card stat-card">
-          <div className={`score-figure tone-${band.tone}`}>
-            {overview.latestCrawl?.score ?? "—"}
-          </div>
+          <ScoreRing
+            score={overview.latestCrawl?.score ?? null}
+            tone={band.tone}
+            size={96}
+          />
           <div className="stat-label">
             technical score{overview.latestCrawl ? ` · ${band.label}` : " · not yet audited"}
           </div>

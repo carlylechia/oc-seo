@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { CompetitorComparison } from "@/lib/intel/competitors";
+import { Spinner } from "@/components/spinner";
 
 /**
  * Competitor comparison UI.
@@ -73,7 +74,13 @@ export function CompetitorPanel({ siteId }: { siteId: string }) {
             </span>
           </label>
           <button type="submit" className="button scan-submit" disabled={busy}>
-            {busy ? "Crawling…" : "Compare"}
+            {busy ? (
+              <>
+                <Spinner /> Crawling…
+              </>
+            ) : (
+              "Compare"
+            )}
           </button>
         </div>
         {error ? (

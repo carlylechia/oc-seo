@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Spinner } from "@/components/spinner";
 
 export function AuditForm() {
   const router = useRouter();
@@ -84,7 +85,13 @@ export function AuditForm() {
       </select>
 
       <button className="button" type="submit" disabled={running}>
-        {running ? "Auditing…" : "Run audit"}
+        {running ? (
+          <>
+            <Spinner /> Auditing…
+          </>
+        ) : (
+          "Run audit"
+        )}
       </button>
 
       <p className="form-hint audit-domain-note">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Spinner } from "@/components/spinner";
 
 /**
  * Rerun an audit for a site the account already owns.
@@ -64,7 +65,13 @@ export function RerunAuditButton({
         disabled={busy}
         aria-describedby={error ? `rerun-error-${siteId}` : undefined}
       >
-        {busy ? "Auditing…" : "Rerun audit"}
+        {busy ? (
+          <>
+            <Spinner /> Auditing…
+          </>
+        ) : (
+          "Rerun audit"
+        )}
       </button>
       {error ? (
         <span className="form-error small rerun-error" id={`rerun-error-${siteId}`} role="alert">
