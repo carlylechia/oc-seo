@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/components/icon";
 
 /**
  * Copies a pre-built prompt (the full audit converted into an implementation
@@ -54,7 +55,19 @@ export function CopyToLlmButton({
       onClick={copy}
       title="Copy a prompt containing the full audit, ready to paste into any coding agent"
     >
-      {copied ? "Copied!" : failed ? "Copy failed" : "Copy to LLM"}
+      {copied ? (
+        <>
+          <Icon name="check" size={16} /> Copied!
+        </>
+      ) : failed ? (
+        <>
+          <Icon name="close" size={16} /> Copy failed
+        </>
+      ) : (
+        <>
+          <Icon name="copy" size={16} /> Copy to LLM
+        </>
+      )}
     </button>
   );
 }

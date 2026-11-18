@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Spinner } from "@/components/spinner";
+import { Icon } from "@/components/icon";
+import { PROCESS_KIND_HEADER, PROCESS_LABEL_HEADER } from "@/lib/ui/process-store";
 
 const DIRECTION_COPY: Record<string, { label: string; tone: string; glyph: string }> = {
   IMPROVING: { label: "Improving", tone: "trend-good", glyph: "▲" },
@@ -178,7 +181,11 @@ export function GenerateStrategyButton({
     try {
       const response = await fetch("/api/strategy", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: "Generating strategy plan",
+          [PROCESS_KIND_HEADER]: "strategy",
+        },
         body: JSON.stringify({ siteId }),
       });
 
@@ -200,11 +207,16 @@ export function GenerateStrategyButton({
   return (
     <div className="strategy-actions">
       <button className="button" onClick={generate} disabled={busy || blocked}>
-        {busy
-          ? "Writing plan…"
-          : hasReport
-            ? "Regenerate plan"
-            : "Generate strategy plan"}
+        {busy ? (
+          <>
+            <Spinner /> Writing plan…
+          </>
+        ) : (
+          <>
+            <Icon name="sparkle" size={16} />
+            {hasReport ? "Regenerate plan" : "Generate strategy plan"}
+          </>
+        )}
       </button>
 
       {!hasApiKey ? (

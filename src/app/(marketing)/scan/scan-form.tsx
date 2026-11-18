@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Spinner } from "@/components/spinner";
+import { Icon } from "@/components/icon";
+import { PROCESS_KIND_HEADER, PROCESS_LABEL_HEADER } from "@/lib/ui/process-store";
 
 /**
  * The free scan form.
@@ -48,7 +50,11 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
     try {
       const res = await fetch("/api/leads", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: `Scanning ${url.trim()}`,
+          [PROCESS_KIND_HEADER]: "audit",
+        },
         body: JSON.stringify({ url: url.trim(), email: email.trim(), marketingOptIn }),
       });
 
@@ -154,7 +160,9 @@ export function ScanForm({ compact = false }: { compact?: boolean }) {
               <Spinner /> Scanning…
             </>
           ) : (
-            "Scan my site"
+            <>
+              <Icon name="radar" size={17} /> Scan my site
+            </>
           )}
         </button>
       </div>

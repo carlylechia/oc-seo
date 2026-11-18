@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/spinner";
+import { Icon } from "@/components/icon";
+import {
+  PROCESS_DETAIL_HEADER,
+  PROCESS_KIND_HEADER,
+  PROCESS_LABEL_HEADER,
+} from "@/lib/ui/process-store";
 
 /**
  * Rerun an audit for a site the account already owns.
@@ -34,7 +40,12 @@ export function RerunAuditButton({
     try {
       const response = await fetch("/api/audits", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: "Rerunning audit",
+          [PROCESS_KIND_HEADER]: "audit",
+          [PROCESS_DETAIL_HEADER]: "saved page budget",
+        },
         body: JSON.stringify({ siteId }),
       });
       const body = (await response.json().catch(() => null)) as
@@ -70,7 +81,9 @@ export function RerunAuditButton({
             <Spinner /> Auditing…
           </>
         ) : (
-          "Rerun audit"
+          <>
+            <Icon name="refresh" size={16} /> Rerun audit
+          </>
         )}
       </button>
       {error ? (

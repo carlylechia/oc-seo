@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { AuditRequestSchema } from "@/lib/audit/input";
+import { AuditRequestSchema, DEFAULT_AUDIT_PAGE_LIMIT } from "@/lib/audit/input";
 import { toOrigin } from "@/lib/audit/url";
 import { runAndSaveAudit } from "@/lib/audit/service";
 import { getSession, getAccountSummary } from "@/lib/auth/session";
@@ -26,7 +26,7 @@ const BodySchema = z
      * domain than the one the button belonged to.
      */
     siteId: z.string().min(1).max(64).optional(),
-    maxPages: z.coerce.number().int().min(1).max(200).optional(),
+    maxPages: z.coerce.number().int().min(1).max(500).optional(),
   })
   .refine((value) => Boolean(value.url ?? value.siteId), {
     message: "Provide a website address or a site to rerun",
@@ -90,22 +90,29 @@ export async function POST(request: Request) {
   // the id is ownership-checked, and the crawl is guaranteed to target the site
   // the button was attached to.
   let targetUrl = parsed.data.url ?? "";
+  // The remembered budget for a rerun. A caller that sends only a site id gets
+  // the same page count the site was last audited with, not a fallback constant.
+  let storedPageLimit: number | null = null;
   if (parsed.data.siteId) {
     const site = await prisma.site.findFirst({
       where: { id: parsed.data.siteId, ownerId: session.user.id },
-      select: { origin: true },
+      select: { origin: true, pageLimit: true },
     });
     if (!site) {
       return NextResponse.json({ error: "That site was not found." }, { status: 404 });
     }
     targetUrl = site.origin;
+    storedPageLimit = site.pageLimit;
   }
+
+  const requestedPages =
+    parsed.data.maxPages ?? storedPageLimit ?? DEFAULT_AUDIT_PAGE_LIMIT;
 
   // Reuse the shared validation so the API and the crawler agree on what is
   // an acceptable target, including the SSRF guards.
   const validated = AuditRequestSchema.safeParse({
     url: targetUrl,
-    maxPages: parsed.data.maxPages ?? 25,
+    maxPages: requestedPages,
   });
 
   if (!validated.success) {

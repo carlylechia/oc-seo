@@ -69,6 +69,16 @@ export type IconName =
   | "clock"
   | "card"
   | "sparkle"
+  | "refresh"
+  | "download"
+  | "mail"
+  | "copy"
+  | "trash"
+  | "search"
+  | "bolt"
+  | "shield"
+  | "play"
+  | "radar"
   // theme
   | "sun"
   | "moon";
@@ -130,6 +140,19 @@ const PATHS: Record<IconName, string> = {
   // payment", which is not the claim.
   card: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM2 10.5h20M5.5 15h4",
   sparkle: "M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9L12 3.5ZM18.5 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z",
+
+  // A circular arrow: the universal "do it again" for a rerun.
+  refresh: "M20 11.5a8 8 0 1 0-2.4 5.9M20 4.5v7h-7",
+  download: "M12 4v11M7 10.5l5 5 5-5M5 20h14",
+  mail: "M3 6.5h18v11H3zM3.5 7.5 12 13.5l8.5-6",
+  // Two offset leaves: copy, not a window.
+  copy: "M8.5 8.5h11v12h-11zM15.5 8.5V4h-11v12h4",
+  trash: "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3",
+  bolt: "M13 2.5 5 14h6l-1 7.5L18 10h-6z",
+  shield: "M12 3l7 3v6c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6z",
+  play: "M8 5.5v13l11-6.5z",
+  radar: "M12 3.5a8.5 8.5 0 1 0 8.5 8.5M12 7.5a4.5 4.5 0 1 0 4.5 4.5M12 12l6.5-6.5M12 12h.01",
 
   // --- theme ------------------------------------------------------------
   sun: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",

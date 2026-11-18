@@ -39,6 +39,13 @@ export function normalizeAuditUrl(
 }
 
 /**
+ * The page budget used when a request does not name one and the site has no
+ * remembered value. 50 clears the templates and primary landing pages; 25 used
+ * to stop inside the navigation. Plan limits are enforced separately.
+ */
+export const DEFAULT_AUDIT_PAGE_LIMIT = 50;
+
+/**
  * Input for requesting an audit.
  *
  * Guarded against SSRF: we crawl arbitrary URLs on request, so we must never
@@ -62,7 +69,7 @@ export const AuditRequestSchema = z
         }
         return normalised.url;
       }),
-    maxPages: z.number().int().min(1).max(500).default(25),
+    maxPages: z.number().int().min(1).max(500).default(DEFAULT_AUDIT_PAGE_LIMIT),
   })
   .superRefine((value, ctx) => {
     let parsed: URL;

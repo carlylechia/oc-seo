@@ -5945,21 +5945,22 @@ code.inline {
 }
 
 @media (max-width: 400px) {
-  .container {
-    padding: 0 18px;
+  /* One gutter, owned by the shell.
+   *
+   * This block used to zero the main padding and hand the gutter to a direct
+   * `.container` child. Pages that do not wrap their content in a container —
+   * the site workspace, the audit report, the pending-crawl view — then sat
+   * flush against the screen edge at 360px, which reads as a broken layout
+   * rather than as a full-bleed design. The gutter belongs to `main`, so every
+   * page inherits it, and containers inside stop adding a second one. */
+  .app-main {
+    padding-left: 18px;
+    padding-right: 18px;
   }
 
-  /* `.app-main > .container { padding: 0 }` above outranks the plain
-     `.container` rule, so zeroing the main padding here used to leave the
-     content flush against both edges. The outer padding goes, the inner keeps
-     the gutter. */
-  .app-main {
+  .app-main .container {
     padding-left: 0;
     padding-right: 0;
-  }
-
-  .app-main > .container {
-    padding: 0 18px;
   }
 }
 
@@ -8062,10 +8063,14 @@ a.stat-card:focus-visible,
 
 /* ---------- global loader --------------------------------------------------
  *
- * A 3px bar pinned to the top of the viewport. It moves whenever any fetch is
- * in flight, so an audit, a rerun, a Search Console sync or a report email
- * all announce themselves the same way without each call site managing its own
- * flag. Non-blocking: the page stays usable while it runs.
+ * A bar pinned to the top of the viewport, above the app top bar. It moves
+ * whenever any API request is in flight, so an audit, a rerun, a Search Console
+ * sync or a report email all announce themselves the same way without each call
+ * site managing its own flag. Non-blocking: the page stays usable while it runs.
+ *
+ * It is deliberately taller than the first version's 3px and carries a glow:
+ * three hairline pixels at the very top of a page whose focal point is a button
+ * halfway down were easy to miss, which made a 40-second crawl look frozen.
  */
 
 .global-loader {
@@ -8073,28 +8078,41 @@ a.stat-card:focus-visible,
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
-  z-index: 100;
+  height: 4px;
+  z-index: 1000;
   pointer-events: none;
   overflow: hidden;
-  background: transparent;
+  background: linear-gradient(90deg, transparent, rgba(59, 102, 240, 0.18), transparent);
 }
 
 .global-loader-bar {
   display: block;
   height: 100%;
-  width: 40%;
+  width: 38%;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--accent) 30%,
-    var(--accent-strong) 50%,
-    var(--accent) 70%,
+    var(--accent) 25%,
+    #9db6ff 50%,
+    var(--accent) 75%,
     transparent 100%
   );
-  border-radius: 0 2px 2px 0;
-  animation: global-loader-slide 1.1s ease-in-out infinite;
+  border-radius: 0 999px 999px 0;
+  animation: global-loader-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   transform-origin: left center;
+}
+
+.global-loader-glow {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 26px;
+  background: radial-gradient(
+    60% 100% at 50% 0%,
+    rgba(59, 102, 240, 0.35),
+    transparent 75%
+  );
+  animation: global-loader-breathe 1.8s ease-in-out infinite;
+  pointer-events: none;
 }
 
 @keyframes global-loader-slide {
@@ -8106,11 +8124,247 @@ a.stat-card:focus-visible,
   }
 }
 
+@keyframes global-loader-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .global-loader-bar {
     animation: none;
     width: 100%;
-    opacity: 0.6;
+    opacity: 0.65;
+  }
+  .global-loader-glow {
+    animation: none;
+    opacity: 0.25;
+  }
+}
+
+/* ---------- process dock ---------------------------------------------------
+ *
+ * The bar says "something is happening"; the dock says *what*. A crawl of 50
+ * pages takes minutes, and "Auditing techiadigital.com · 0:42" answers the
+ * question someone waiting actually has. It sits above the cookie notice and
+ * never blocks the page (pointer-events only on itself, and it has no controls).
+ */
+
+.process-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 230px;
+  max-width: min(360px, calc(100vw - 36px));
+  padding: 11px 14px 11px 11px;
+  border-radius: 16px;
+  border: 1px solid var(--accent-line);
+  background:
+    linear-gradient(180deg, rgba(29, 43, 71, 0.94), rgba(17, 26, 46, 0.96));
+  color: var(--text);
+  box-shadow:
+    0 20px 46px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(157, 182, 255, 0.06) inset,
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  animation: process-dock-in 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  overflow: hidden;
+}
+
+[data-theme="light"] .process-dock {
+  background: linear-gradient(180deg, #ffffff, #f4f7ff);
+  border-color: #c9d6f6;
+  box-shadow:
+    0 18px 40px rgba(30, 47, 86, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+}
+
+.process-dock.is-done {
+  border-color: var(--good-line);
+}
+
+@keyframes process-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Two rings turning at different speeds plus a glyph: an instrument rather
+   than a generic spinner, and it reads at 30px. */
+.process-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.process-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-top-color: var(--accent-strong);
+  border-right-color: var(--accent);
+  animation: process-orbit-spin 1.1s linear infinite;
+}
+
+.process-orbit-ring.is-outer {
+  inset: -4px;
+  border-top-color: transparent;
+  border-right-color: var(--accent-line);
+  border-bottom-color: var(--accent-strong);
+  animation-duration: 2.2s;
+  animation-direction: reverse;
+  opacity: 0.65;
+}
+
+.process-dock.is-done .process-orbit-ring {
+  animation: none;
+  border-color: var(--good-line);
+}
+
+.process-orbit.tone-audit {
+  color: var(--accent-strong);
+}
+.process-orbit.tone-sync {
+  color: #67e8f9;
+  background: #0c2833;
+}
+.process-orbit.tone-report {
+  color: #c4b5fd;
+  background: #1d1836;
+}
+.process-orbit.tone-strategy {
+  color: var(--medium);
+  background: var(--medium-soft);
+}
+.process-orbit.tone-save,
+.process-orbit.tone-auth {
+  color: var(--good);
+  background: var(--good-soft);
+}
+
+@keyframes process-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.process-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.process-label {
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.process-more {
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.process-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.process-timer {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--accent-strong);
+}
+
+.process-detail {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.process-sheen {
+  position: absolute;
+  inset: -40% auto -40% -30%;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(157, 182, 255, 0.18), transparent);
+  transform: skewX(-18deg);
+  animation: process-sheen 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.process-dock.is-done .process-sheen {
+  display: none;
+}
+
+@keyframes process-sheen {
+  0% {
+    left: -30%;
+  }
+  60%,
+  100% {
+    left: 120%;
+  }
+}
+
+/* While the cookie notice is on screen it owns the bottom of the viewport, so
+   the dock steps above it. The notice is ~62px tall at desktop widths; 80px
+   clears it with the same 18px margin the dock uses elsewhere. */
+body:has(.cookie-notice) .process-dock {
+  bottom: 80px;
+}
+
+@media (max-width: 520px) {
+  .process-dock {
+    right: 12px;
+    bottom: 74px;
+    left: 12px;
+    max-width: none;
+  }
+
+  /* The cookie notice is fixed to the same corner and wraps to three lines on a
+     phone, so the dock would sit on top of it — the status of a crawl covering
+     the one control the page is asking you to press. While that notice is up,
+     the dock moves under the top bar instead. It unmounts on dismissal, so the
+     dock returns to the bottom for the rest of the session. */
+  body:has(.cookie-notice) .process-dock {
+    top: 76px;
+    bottom: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .process-dock,
+  .process-orbit-ring,
+  .process-sheen {
+    animation: none;
   }
 }
 
@@ -8124,6 +8378,7 @@ a.stat-card:focus-visible,
   animation: spinner-rotate 0.7s linear infinite;
   vertical-align: middle;
   opacity: 0.85;
+  flex: 0 0 auto;
 }
 
 @keyframes spinner-rotate {
@@ -8140,6 +8395,180 @@ a.stat-card:focus-visible,
   }
 }
 
+/* ---------- audit run controls -------------------------------------------- */
+
+.audit-run-controls {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.audit-run-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.audit-run-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  min-height: 42px;
+}
+
+.audit-run-pages-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.audit-run-pages select {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 4px;
+  min-width: 52px;
+  cursor: pointer;
+}
+
+.audit-run-pages:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.audit-run-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- audit pending (radar) ----------------------------------------- */
+
+.audit-pending {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 3vw, 30px);
+  padding: clamp(20px, 3vw, 30px);
+}
+
+.audit-radar {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1px solid var(--accent-line);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(59, 102, 240, 0.16), transparent 68%),
+    var(--surface-2);
+  overflow: hidden;
+}
+
+.audit-radar-grid {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 17px, var(--accent-line) 17px 18px),
+    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--accent-line) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(0deg, transparent calc(50% - 0.5px), var(--accent-line) 50%, transparent calc(50% + 0.5px));
+  opacity: 0.55;
+}
+
+.audit-radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(59, 102, 240, 0.55),
+    rgba(59, 102, 240, 0.06) 60deg,
+    transparent 120deg
+  );
+  animation: radar-sweep 2.1s linear infinite;
+}
+
+.audit-radar-blip {
+  position: absolute;
+  top: 26%;
+  left: 63%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-strong);
+  box-shadow: 0 0 0 0 rgba(59, 102, 240, 0.5);
+  animation: radar-blip 2.1s ease-out infinite;
+}
+
+@keyframes radar-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes radar-blip {
+  0%,
+  55% {
+    opacity: 0;
+    box-shadow: 0 0 0 0 rgba(59, 102, 240, 0.55);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    box-shadow: 0 0 0 14px rgba(59, 102, 240, 0);
+  }
+}
+
+.audit-pending-copy h2 {
+  margin: 2px 0 6px;
+}
+
+.audit-pending-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.audit-pending-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .audit-pending {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audit-radar-sweep,
+  .audit-radar-blip {
+    animation: none;
+  }
+  .audit-radar-sweep {
+    opacity: 0.35;
+  }
+}
+
 /* ---------- score ring animation ----------------------------------------- */
 
 /* Registering the custom property lets the browser interpolate it, so the ring
@@ -8152,6 +8581,177 @@ a.stat-card:focus-visible,
 
 .ring {
   transition: --ring-progress 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* A soft halo in the ring's own tone. Drawn behind the ring, not on it, so the
+   masked conic gradient keeps its crisp edge. */
+.ring-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ring-glow, transparent), transparent 70%);
+  filter: blur(10px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.ring-wrap:has(.ring.tone-good)::before {
+  --ring-glow: rgba(74, 222, 128, 0.28);
+}
+.ring-wrap:has(.ring.tone-medium)::before {
+  --ring-glow: rgba(251, 191, 36, 0.26);
+}
+.ring-wrap:has(.ring.tone-high)::before {
+  --ring-glow: rgba(251, 146, 60, 0.26);
+}
+.ring-wrap:has(.ring.tone-critical)::before {
+  --ring-glow: rgba(248, 113, 113, 0.26);
+}
+
+/* ---------- app atmosphere ------------------------------------------------
+ *
+ * The workspace gets the same light the marketing hero has: two slow radial
+ * washes behind the content, a hairline grid that fades at the edges, and one
+ * vertical light seam under the top bar. All decorative, all pointer-events
+ * none, all behind the content. Reduced motion removes the drift but keeps the
+ * still gradient — the atmosphere is not the animation.
+ */
+
+.app-body {
+  position: relative;
+  isolation: isolate;
+}
+
+.app-body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48rem 30rem at 12% -10%, rgba(59, 102, 240, 0.16), transparent 60%),
+    radial-gradient(38rem 26rem at 92% 4%, rgba(103, 232, 249, 0.09), transparent 62%),
+    radial-gradient(34rem 24rem at 60% 110%, rgba(157, 182, 255, 0.07), transparent 60%);
+  animation: app-atmosphere 26s ease-in-out infinite alternate;
+}
+
+.app-body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(157, 182, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(157, 182, 255, 0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 0%, transparent 72%);
+}
+
+[data-theme="light"] .app-body::before {
+  background:
+    radial-gradient(48rem 30rem at 12% -10%, rgba(59, 102, 240, 0.12), transparent 60%),
+    radial-gradient(38rem 26rem at 92% 4%, rgba(14, 165, 233, 0.08), transparent 62%);
+}
+
+@keyframes app-atmosphere {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-1.5%, 1.2%, 0) scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-body::before {
+    animation: none;
+  }
+}
+
+/* ---------- premium touches ----------------------------------------------- */
+
+/* A hairline of light along the top of every card. On a dark canvas this is the
+   difference between a panel and a hole: the border alone reads flat. */
+.card {
+  position: relative;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(157, 182, 255, 0.22), transparent);
+  pointer-events: none;
+}
+
+[data-theme="light"] .card::before {
+  background: linear-gradient(90deg, transparent, rgba(59, 102, 240, 0.18), transparent);
+}
+
+/* The priorities bars arrive rather than being placed. The width stays inline
+   (it is data), and the transform makes it grow from the left without touching
+   layout. */
+.priority-fill {
+  transform-origin: left center;
+  animation: priority-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes priority-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .priority-fill {
+    animation: none;
+  }
+}
+
+/* The section nav's current pill gets a faint glow so the position is legible
+   at a glance without another border. */
+.panel-nav a.is-current {
+  box-shadow: 0 0 0 1px var(--accent-line) inset, 0 6px 18px -10px rgba(59, 102, 240, 0.65);
+}
+
+/* Top bar: a light seam under the blurred header, so content passing beneath
+   it reads as depth rather than as a flat sticky strip. */
+.app-topbar {
+  box-shadow: 0 1px 0 rgba(157, 182, 255, 0.06), 0 14px 34px -30px rgba(0, 0, 0, 0.8);
+}
+
+/* Sidebar: the current site gets an accent bar and a soft gradient, not just a
+   background tint. */
+.side-link.is-current {
+  position: relative;
+  background: linear-gradient(90deg, var(--accent-soft), transparent 140%);
+}
+
+.side-link.is-current::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent));
+}
+
+/* Icons inside buttons sit on the label's optical centre, not the text
+   baseline. */
+.button > svg {
+  flex: 0 0 auto;
 }
 
 /* ---------- press feedback -------------------------------------------------

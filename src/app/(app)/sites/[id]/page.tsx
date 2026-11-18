@@ -31,7 +31,7 @@ import { loadKeywordInsights } from "@/lib/intel/keyword-service";
 import { Icon } from "@/components/icon";
 import { isHttpHref } from "@/lib/security/urls";
 import { ReportActions } from "./report-actions";
-import { RerunAuditButton } from "@/components/rerun-audit-button";
+import { AuditRunControls } from "@/components/audit-run-controls";
 import { CopyToLlmButton } from "@/components/copy-to-llm-button";
 import { buildLlmPrompt } from "@/lib/audit/llm-prompt";
 import { ScoreRing } from "@/components/score-ring";
@@ -349,7 +349,11 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
           </p>
 
           <div className="workspace-actions">
-            <RerunAuditButton siteId={overview.site.id} />
+            <AuditRunControls
+              siteId={overview.site.id}
+              origin={overview.site.origin}
+              pageLimit={overview.site.pageLimit}
+            />
             <ReportActions siteId={overview.site.id} />
             <CopyToLlmButton prompt={llmPrompt} />
           </div>

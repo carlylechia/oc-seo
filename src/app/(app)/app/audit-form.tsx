@@ -1,17 +1,55 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Spinner } from "@/components/spinner";
+import { Icon } from "@/components/icon";
+import {
+  PROCESS_DETAIL_HEADER,
+  PROCESS_KIND_HEADER,
+  PROCESS_LABEL_HEADER,
+} from "@/lib/ui/process-store";
+
+/** Where the last chosen page budget is remembered between visits. */
+const PAGES_KEY = "oc-seo:audit-pages";
+const PAGE_OPTIONS = [5, 10, 25, 50, 100, 200, 500];
+
+function readStoredPages(): number | null {
+  try {
+    const raw = window.localStorage.getItem(PAGES_KEY);
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isInteger(value) && value > 0 && value <= 500 ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 export function AuditForm() {
   const router = useRouter();
   // A bare domain. The `https://` prefix is shown beside the field, so nobody
   // has to type a scheme to audit their own site.
   const [domain, setDomain] = useState("");
-  const [maxPages, setMaxPages] = useState(25);
+  // The last budget this browser used, not a hard-coded 25. Read in an effect
+  // rather than in the initial state so server and client render the same
+  // markup before hydration.
+  const [maxPages, setMaxPages] = useState(50);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+
+  useEffect(() => {
+    const stored = readStoredPages();
+    if (stored) setMaxPages(stored);
+  }, []);
+
+  function choosePages(value: number) {
+    setMaxPages(value);
+    try {
+      window.localStorage.setItem(PAGES_KEY, String(value));
+    } catch {
+      // A blocked storage area is not a reason to stop the audit.
+    }
+  }
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -27,7 +65,12 @@ export function AuditForm() {
     try {
       const response = await fetch("/api/audits", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [PROCESS_LABEL_HEADER]: `Auditing ${domain.trim()}`,
+          [PROCESS_KIND_HEADER]: "audit",
+          [PROCESS_DETAIL_HEADER]: `up to ${maxPages} pages`,
+        },
         body: JSON.stringify({ url: domain.trim(), maxPages }),
       });
 
@@ -73,15 +116,15 @@ export function AuditForm() {
 
       <select
         value={maxPages}
-        onChange={(event) => setMaxPages(Number(event.target.value))}
+        onChange={(event) => choosePages(Number(event.target.value))}
         aria-label="Maximum pages to crawl"
         disabled={running}
       >
-        <option value={5}>Up to 5 pages</option>
-        <option value={10}>Up to 10 pages</option>
-        <option value={25}>Up to 25 pages</option>
-        <option value={50}>Up to 50 pages</option>
-        <option value={100}>Up to 100 pages</option>
+        {PAGE_OPTIONS.map((option) => (
+          <option key={option} value={option}>
+            Up to {option} pages
+          </option>
+        ))}
       </select>
 
       <button className="button" type="submit" disabled={running}>
@@ -90,13 +133,15 @@ export function AuditForm() {
             <Spinner /> Auditing…
           </>
         ) : (
-          "Run audit"
+          <>
+            <Icon name="radar" size={17} /> Run audit
+          </>
         )}
       </button>
 
       <p className="form-hint audit-domain-note">
         Enter the domain only — we add <code className="inline">https://</code>.
-        Only secure sites are supported for now.
+        Only secure sites are supported for now. Your page count is remembered.
       </p>
 
       {error ? <p className="form-error">{error}</p> : null}

@@ -36,6 +36,14 @@ export async function runAndSaveAudit(
   // accounts auditing the same domain each get their own row.
   const site = await resolveSiteForScan(origin, ownerId);
 
+  // Remember the budget. Doing it before the crawl means a run that fails
+  // halfway still leaves the chosen page count in place for the next attempt,
+  // which is what someone retrying actually wants.
+  await prisma.site.update({
+    where: { id: site.id },
+    data: { pageLimit: request.maxPages },
+  });
+
   const crawlRun = await prisma.crawlRun.create({
     data: { siteId: site.id, status: "RUNNING", startedAt: new Date() },
   });

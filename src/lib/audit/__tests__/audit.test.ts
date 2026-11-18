@@ -503,6 +503,25 @@ describe("AuditRequestSchema domain input", () => {
       expect(AuditRequestSchema.safeParse({ url }).success).toBe(false);
     }
   });
+
+  it("defaults to a page budget that clears the templates", async () => {
+    const { AuditRequestSchema, DEFAULT_AUDIT_PAGE_LIMIT } = await import(
+      "@/lib/audit/input"
+    );
+    const parsed = AuditRequestSchema.safeParse({ url: "example.com" });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.maxPages).toBe(DEFAULT_AUDIT_PAGE_LIMIT);
+      expect(parsed.data.maxPages).toBeGreaterThanOrEqual(50);
+    }
+  });
+
+  it("keeps an explicit page budget", async () => {
+    const { AuditRequestSchema } = await import("@/lib/audit/input");
+    const parsed = AuditRequestSchema.safeParse({ url: "example.com", maxPages: 100 });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.maxPages).toBe(100);
+  });
 });
 
 describe("AuditRequestSchema transport gates", () => {
