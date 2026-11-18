@@ -12,6 +12,7 @@ import { listAccountsForOwner } from "@/lib/gsc/service";
 import { getSession, isOperator } from "@/lib/auth/session";
 import { parseStoredReport, type StoredReport } from "@/lib/intel/report-schema";
 import { scoreBand } from "@/lib/audit/scoring";
+import { loadPromptReport } from "@/lib/audit/service";
 import { GscPanel } from "./gsc-panel";
 import { ConsentPanel } from "./consent-panel";
 import {
@@ -297,7 +298,7 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
   // Trend, staleness and the stored report are independent of the findings, so
   // load them together rather than in sequence. Keywords reads the same crawl
   // and query rows, so it rides along here rather than costing a second round.
-  const [siteTrend, syncHealth, storedReportRow, consent, keywords, briefs] =
+  const [siteTrend, syncHealth, storedReportRow, consent, keywords, briefs, promptReport] =
     await Promise.all([
       loadSiteTrend(id),
       loadSyncHealth(id),
@@ -305,6 +306,12 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
       loadConsentState(id),
       loadKeywordInsights(id),
       loadContentBriefs(id),
+      // The audit brief is a complete export, so it needs the last finished
+      // crawl rather than the opportunity rollup alone. Loaded with the rest so
+      // the workspace does not pay an extra round trip for it.
+      overview.latestCrawl && overview.latestCrawl.status === "COMPLETE"
+        ? loadPromptReport(overview.latestCrawl.id)
+        : Promise.resolve(null),
     ]);
 
   const storedReport = storedReportRow ? parseStoredReport(storedReportRow) : null;
@@ -320,6 +327,36 @@ export default async function SiteWorkspace({ params }: { params: Promise<{ id: 
     summary: overview.latestCrawl
       ? `${overview.latestCrawl.pagesCrawled} pages crawled`
       : null,
+    crawl: promptReport
+      ? {
+          id: promptReport.id,
+          startedAt: promptReport.startedAt,
+          pagesCrawled: promptReport.pagesCrawled,
+          pagesFailed: promptReport.pagesFailed,
+          pageLimit: promptReport.site.pageLimit,
+        }
+      : null,
+    findings: (promptReport?.issues ?? []).map((issue) => ({
+      ruleCode: issue.ruleCode,
+      severity: issue.severity,
+      message: issue.message,
+      detail: (issue.detail ?? null) as Record<string, unknown> | null,
+      relatedUrl: issue.relatedUrl,
+      pageUrl: issue.page?.url ?? null,
+    })),
+    pages: (promptReport?.pages ?? []).map((page) => ({
+      url: page.url,
+      statusCode: page.statusCode,
+      title: page.title,
+      metaDescription: page.metaDescription,
+      canonicalUrl: page.canonicalUrl,
+      wordCount: page.wordCount,
+      headings: (page.headings ?? null) as Array<{ level: number; text: string }> | null,
+      isIndexable: page.isIndexable,
+      inboundInternalLinks: page.inboundInternalLinks,
+      structuredTypes: page.structuredTypes,
+      jsonLdValid: page.jsonLdValid,
+    })),
     opportunities: findings.map((finding) => ({
       title: finding.opportunity.title,
       type: finding.opportunity.type,

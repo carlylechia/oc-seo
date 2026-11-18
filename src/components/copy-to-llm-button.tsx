@@ -53,7 +53,7 @@ export function CopyToLlmButton({
       type="button"
       className={className}
       onClick={copy}
-      title="Copy a prompt containing the full audit, ready to paste into any coding agent"
+      title="Copy a complete implementation brief — every finding, URL, selector, observed and expected value — ready to paste into a coding agent"
     >
       {copied ? (
         <>

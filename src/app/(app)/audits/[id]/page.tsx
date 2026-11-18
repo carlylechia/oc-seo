@@ -115,12 +115,36 @@ export default async function AuditResultsPage({
     origin: run.site.origin,
     score: run.score,
     summary: run.summary,
-    issues: grouped.map((group) => ({
-      severity: group.severity,
-      ruleCode: group.ruleCode,
-      message: group.message,
-      count: group.count,
-      pages: group.pages,
+    crawl: {
+      id: run.id,
+      startedAt: run.startedAt,
+      pagesCrawled: run.pagesCrawled,
+      pagesFailed: run.pagesFailed,
+      pageLimit: run.site.pageLimit,
+    },
+    // Every stored finding, with the page it belongs to and the evidence the
+    // rule recorded. The brief is only as good as this list: grouping it first
+    // would throw away the per-URL values an agent needs to implement the fix.
+    findings: run.issues.map((issue) => ({
+      ruleCode: issue.ruleCode,
+      severity: issue.severity,
+      message: issue.message,
+      detail: (issue.detail ?? null) as Record<string, unknown> | null,
+      relatedUrl: issue.relatedUrl,
+      pageUrl: issue.page?.url ?? null,
+    })),
+    pages: run.pages.map((page) => ({
+      url: page.url,
+      statusCode: page.statusCode,
+      title: page.title,
+      metaDescription: page.metaDescription,
+      canonicalUrl: page.canonicalUrl,
+      wordCount: page.wordCount,
+      headings: (page.headings ?? null) as Array<{ level: number; text: string }> | null,
+      isIndexable: page.isIndexable,
+      inboundInternalLinks: page.inboundInternalLinks,
+      structuredTypes: page.structuredTypes,
+      jsonLdValid: page.jsonLdValid,
     })),
   });
 

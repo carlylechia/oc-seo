@@ -220,3 +220,53 @@ export async function loadReport(crawlRunId: string) {
   });
   return run;
 }
+
+/**
+ * The rows the LLM brief needs, and nothing else.
+ *
+ * The workspace asks for this on every render so the "Copy to LLM" button is
+ * one click away with a complete export. `loadReport` would work, but it drags
+ * in columns the brief never prints (byte sizes, fetch timestamps, site
+ * settings) and those travel through the RSC payload for no reason.
+ */
+export async function loadPromptReport(crawlRunId: string) {
+  return prisma.crawlRun.findUnique({
+    where: { id: crawlRunId },
+    select: {
+      id: true,
+      startedAt: true,
+      score: true,
+      summary: true,
+      pagesCrawled: true,
+      pagesFailed: true,
+      site: { select: { origin: true, pageLimit: true } },
+      pages: {
+        orderBy: { url: "asc" },
+        select: {
+          url: true,
+          statusCode: true,
+          title: true,
+          metaDescription: true,
+          canonicalUrl: true,
+          wordCount: true,
+          headings: true,
+          isIndexable: true,
+          inboundInternalLinks: true,
+          structuredTypes: true,
+          jsonLdValid: true,
+        },
+      },
+      issues: {
+        select: {
+          ruleCode: true,
+          severity: true,
+          message: true,
+          detail: true,
+          relatedUrl: true,
+          page: { select: { url: true } },
+        },
+        orderBy: [{ severity: "asc" }, { ruleCode: "asc" }],
+      },
+    },
+  });
+}

@@ -173,6 +173,18 @@ describe("listing detection", () => {
 
     expect(codes).toContain("content.thin");
   });
+
+  it("still flags a link-heavy front page as thin", () => {
+    const codes = auditPage(
+      facts(listingHtml(15), {
+        url: `${BASE}/`,
+        finalUrl: `${BASE}/`,
+      }),
+      emptySite,
+    ).map((issue) => issue.ruleCode);
+
+    expect(codes).toContain("content.thin");
+  });
 });
 
 describe("archive pages", () => {
