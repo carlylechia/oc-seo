@@ -3764,7 +3764,9 @@ code.inline {
   --accent-line: rgba(122, 166, 255, 0.36);
   --accent-strong: #a6c0ff;
   --grid-line: rgba(148, 178, 255, 0.08);
-  background: #080f1f;
+  /* No underlay: the image is the stage. A near-black fallback only shows
+     while the background image loads. */
+  background: #050a14;
   color: var(--text);
 }
 
@@ -3809,6 +3811,14 @@ code.inline {
 
 .marketing-hero-photo .hero-copy {
   max-width: 600px;
+}
+
+/* The copy sits directly on the photograph, so a hair of shadow keeps every
+   line crisp against the image's dark left side without a visible underlay. */
+.marketing-hero-photo .hero-title,
+.marketing-hero-photo .hero-lede,
+.marketing-hero-photo .hero-note {
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
 }
 
 

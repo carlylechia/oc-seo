@@ -213,7 +213,6 @@ export default function LandingPage() {
             sizes="100vw"
             className="hero-photo-bg-image"
           />
-          <span className="hero-photo-scrim" />
         </div>
         <div className="container hero-photo-content">
           <div className="hero-copy">
