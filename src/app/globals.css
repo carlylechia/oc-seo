@@ -4046,7 +4046,9 @@ code.inline {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100vh;
-  background: var(--bg);
+  /* Transparent so the global flower background + overlay (set on `body`)
+     shows through the workspace, matching the rest of the app. */
+  background: transparent;
 }
 
 .app-sidebar {
