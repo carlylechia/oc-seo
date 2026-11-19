@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { BRAND, DESCRIPTION, PITCH, SITE_URL, TAGLINE } from "@/lib/brand";
 import { LogoMark } from "@/components/logo";
 import { Icon, type IconName } from "@/components/icon";
-import { BrandGraphic } from "@/components/brand-graphic";
+import Image from "next/image";
 import { Reveal } from "@/components/reveal";
 import { PLANS, TRIAL_DAYS } from "@/lib/pricing";
 
@@ -234,12 +234,21 @@ export default function LandingPage() {
               </p>
             </div>
 
-            {/* Identity beside the argument. See the component for why the
-                emblem carries no figures and needs no qualifier. */}
-            <div className="hero-visual">
+            {/* The product is for people: someone sits with the report and reads
+                it over coffee. The photo carries that human, while the glow and
+                overlay keep it inside the brand's colour world. */}
+            <div className="hero-visual hero-visual-photo">
               <span className="hero-visual-glow" />
-              <span className="hero-rings" />
-              <BrandGraphic />
+              <Image
+                src="/images/hero-audit.jpg"
+                alt="A professional reviewing SEO audit data on a laptop, with charts and notes on the desk"
+                className="hero-photo"
+                width={1200}
+                height={800}
+                priority
+                sizes="(max-width: 980px) 100vw, 50vw"
+              />
+              <span className="hero-photo-overlay" aria-hidden="true" />
             </div>
           </div>
         </div>

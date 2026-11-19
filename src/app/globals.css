@@ -387,7 +387,20 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  /* The texture is the base and the theme colour is the overlay: a mostly
+     opaque wash of --bg sits on top of the image, so the surface keeps its
+     contrast and readability while the faint pattern shows through for depth.
+     color-mix keeps the overlay in sync with whichever theme is active. */
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--bg) 86%, transparent),
+      color-mix(in srgb, var(--bg) 86%, transparent)
+    ),
+    url("/images/bg-texture.jpg");
+  background-size: cover, cover;
+  background-position: center, center;
+  background-attachment: fixed, fixed;
+  background-repeat: no-repeat, no-repeat;
   color: var(--text);
   /* Inter, self-hosted by next/font. The literal stack after it is the
      pre-existing fallback: if the font file ever fails to load, the page still
@@ -3719,6 +3732,39 @@ code.inline {
   filter: blur(28px);
   z-index: 0;
   pointer-events: none;
+}
+
+/* The hero photograph. Cropped to a calm, wide frame so the figure and the
+   screen read at a glance, with rounded corners and a soft shadow that lifts
+   it off the page without competing with the glow behind it. */
+.hero-photo {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  object-position: center 40%;
+  border-radius: 20px;
+  box-shadow:
+    0 30px 60px -20px rgba(16, 28, 51, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* A colour wash over the photograph so it lives inside the brand palette
+   rather than as a stock photo dropped onto the page. The image stays visible
+   underneath; the wash only tints it. */
+.hero-photo-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 20px;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(79, 124, 255, 0.18), rgba(139, 92, 246, 0.14)),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 60%, rgba(16, 28, 51, 0.25));
+  mix-blend-mode: soft-light;
 }
 
 
