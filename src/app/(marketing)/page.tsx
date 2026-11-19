@@ -199,57 +199,52 @@ const SECURITY: {
 export default function LandingPage() {
   return (
     <>
-      <section className="hero marketing-hero">
-        <div className="container">
-          <div className="hero-grid">
-            <div className="hero-copy">
-              <p className="eyebrow">
-                <LogoMark size={16} />
-                Technical SEO · Search Console · Prioritised fixes
-              </p>
+      <section className="hero marketing-hero marketing-hero-photo">
+        {/* Full-bleed background: the dashboard scene rises on the right, the
+            text sits over it on the left. Decorative, so the image is
+            aria-hidden and the section keeps its heading as the accessible
+            content. */}
+        <div className="hero-photo-bg" aria-hidden="true">
+          <Image
+            src="/images/hero-dashboard.jpg"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="hero-photo-bg-image"
+          />
+        </div>
+        <div className="container hero-photo-content">
+          <div className="hero-copy">
+            <p className="eyebrow">
+              <LogoMark size={16} />
+              Technical SEO · Search Console · Prioritised fixes
+            </p>
 
-              <h1 className="hero-title">
-                Find the SEO fixes <em>worth doing first</em>.
-              </h1>
+            <h1 className="hero-title">
+              Find the SEO fixes <em>worth doing first</em>.
+            </h1>
 
-              <p className="hero-lede">
-                Audit your site, connect Search Console, and see which fixes can
-                recover the most traffic for the least effort.
-              </p>
+            <p className="hero-lede">
+              Audit your site, connect Search Console, and see which fixes can
+              recover the most traffic for the least effort.
+            </p>
 
-              <div className="hero-actions">
-                <Link href="/scan" className="button button-lg">
-                  Scan your site free
-                  <Icon name="arrow-right" size={17} />
-                </Link>
-                <Link href="/#how-it-works" className="button button-ghost button-lg">
-                  See how it works
-                </Link>
-              </div>
-
-              <p className="small muted hero-note">
-                No account needed for the first scan. {TRIAL_DAYS} days free after
-                that, no card. Your client&apos;s Search Console data is never used
-                to train anything.
-              </p>
+            <div className="hero-actions">
+              <Link href="/scan" className="button button-lg">
+                Scan your site free
+                <Icon name="arrow-right" size={17} />
+              </Link>
+              <Link href="/#how-it-works" className="button button-ghost button-lg">
+                See how it works
+              </Link>
             </div>
 
-            {/* The product is for people: someone sits with the report and reads
-                it over coffee. The photo carries that human, while the glow and
-                overlay keep it inside the brand's colour world. */}
-            <div className="hero-visual hero-visual-photo">
-              <span className="hero-visual-glow" />
-              <Image
-                src="/images/hero-audit.jpg"
-                alt="A professional reviewing SEO audit data on a laptop, with charts and notes on the desk"
-                className="hero-photo"
-                width={1200}
-                height={800}
-                priority
-                sizes="(max-width: 980px) 100vw, 50vw"
-              />
-              <span className="hero-photo-overlay" aria-hidden="true" />
-            </div>
+            <p className="small muted hero-note">
+              No account needed for the first scan. {TRIAL_DAYS} days free after
+              that, no card. Your client&apos;s Search Console data is never used
+              to train anything.
+            </p>
           </div>
         </div>
       </section>

@@ -393,10 +393,10 @@ body {
      color-mix keeps the overlay in sync with whichever theme is active. */
   background:
     linear-gradient(
-      color-mix(in srgb, var(--bg) 86%, transparent),
-      color-mix(in srgb, var(--bg) 86%, transparent)
+      color-mix(in srgb, var(--bg) 90%, transparent),
+      color-mix(in srgb, var(--bg) 90%, transparent)
     ),
-    url("/images/bg-texture.jpg");
+    url("/images/flower-bg.jpg");
   background-size: cover, cover;
   background-position: center, center;
   background-attachment: fixed, fixed;
@@ -3734,37 +3734,91 @@ code.inline {
   pointer-events: none;
 }
 
-/* The hero photograph. Cropped to a calm, wide frame so the figure and the
-   screen read at a glance, with rounded corners and a soft shadow that lifts
-   it off the page without competing with the glow behind it. */
-.hero-photo {
+/* ---- full-bleed hero photograph -----------------------------------------
+ *
+ * The image is the stage, not a card: it fills the section and the copy sits
+ * over it. The composition keeps the dashboard scene on the right and the
+ * left calm for the headline, while the scrim carries the theme background
+ * across that left side so the text keeps its contrast in both themes.
+ */
+.marketing-hero-photo {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(540px, 68vh, 760px);
+  padding: clamp(72px, 8vw, 112px) 0;
+
+  /* The hero is its own dark stage, in both themes. A marketing front page
+     can afford one cinematic moment, and the dashboard scene only reads as
+     futuristic against deep navy. Token overrides keep every child (title,
+     lede, buttons, eyebrow, note) legible without page-specific rules. */
+  --text: #f3f7ff;
+  --muted: #aab9d8;
+  --border: rgba(148, 178, 255, 0.18);
+  --border-strong: rgba(148, 178, 255, 0.34);
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-2: rgba(255, 255, 255, 0.1);
+  --surface-3: rgba(255, 255, 255, 0.14);
+  --accent-soft: rgba(79, 124, 255, 0.18);
+  --accent-line: rgba(122, 166, 255, 0.36);
+  --accent-strong: #a6c0ff;
+  --grid-line: rgba(148, 178, 255, 0.08);
+  /* No underlay: the image is the stage. A near-black fallback only shows
+     while the background image loads. */
+  background: #050a14;
+  color: var(--text);
+}
+
+.hero-photo-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.hero-photo-bg-image {
+  object-fit: cover;
+  /* The screen and the figures live in the right half; pin them there so the
+     composition survives every viewport width. */
+  object-position: right center;
+  /* A hair of scale so the focal point never touches the section edge. */
+  transform: scale(1.02);
+}
+
+/* The theme colour is opaque under the copy and clears by the right edge, so
+   the dashboard stays visible where it matters and the headline stays legible
+   where it sits. The bottom fade hands the eye to the next section. */
+.hero-photo-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      #080f1f 0%,
+      rgba(8, 15, 31, 0.94) 26%,
+      rgba(8, 15, 31, 0.62) 50%,
+      transparent 76%
+    ),
+    linear-gradient(180deg, transparent 58%, rgba(8, 15, 31, 0.92) 100%);
+}
+
+.hero-photo-content {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 560px;
-  height: auto;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  object-position: center 40%;
-  border-radius: 20px;
-  box-shadow:
-    0 30px 60px -20px rgba(16, 28, 51, 0.35),
-    0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
-/* A colour wash over the photograph so it lives inside the brand palette
-   rather than as a stock photo dropped onto the page. The image stays visible
-   underneath; the wash only tints it. */
-.hero-photo-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: 20px;
-  pointer-events: none;
-  background:
-    linear-gradient(135deg, rgba(79, 124, 255, 0.18), rgba(139, 92, 246, 0.14)),
-    linear-gradient(180deg, rgba(0, 0, 0, 0) 60%, rgba(16, 28, 51, 0.25));
-  mix-blend-mode: soft-light;
+.marketing-hero-photo .hero-copy {
+  max-width: 600px;
+}
+
+/* The copy sits directly on the photograph, so a hair of shadow keeps every
+   line crisp against the image's dark left side without a visible underlay. */
+.marketing-hero-photo .hero-title,
+.marketing-hero-photo .hero-lede,
+.marketing-hero-photo .hero-note {
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
 }
 
 
@@ -3779,6 +3833,32 @@ code.inline {
     max-width: 18ch;
   }
 
+  /* The copy now spans the viewport, so the scene has to sit further back:
+     a uniform wash keeps every line readable while the dashboard still glows
+     through. */
+  .marketing-hero-photo {
+    min-height: auto;
+    align-items: flex-start;
+    padding: 64px 0 72px;
+  }
+
+  .hero-photo-bg-image {
+    object-position: 72% center;
+  }
+
+  .hero-photo-scrim {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(8, 15, 31, 0.84) 0%,
+        rgba(8, 15, 31, 0.7) 55%,
+        rgba(8, 15, 31, 0.94) 100%
+      );
+  }
+
+  .marketing-hero-photo .hero-copy {
+    max-width: 100%;
+  }
 }
 
 /* ==========================================================================
